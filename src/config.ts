@@ -21,6 +21,8 @@ export const CONFIG = {
     workflowParallelism: 5,
     maxEvidenceRows: 500,
     maxEvalCasesPerDoc: 200,
+    eventTimeoutMs: 3_000,
+    eventErrorChars: 500,
     listJobs: 50,
     fuzzyMaxQuoteChars: 500,
     fuzzyMaxWindows: 2_000,

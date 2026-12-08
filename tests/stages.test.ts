@@ -39,7 +39,7 @@ describe("runStages", () => {
 
   it("stops with a budget issue when the token limit is reached", async () => {
     const ops = memoryOps(golden.pages, recordedClient(golden));
-    ops.state.usage = { promptTokens: CONFIG.limits.maxTokensPerDoc, completionTokens: 0, costUsd: 0 };
+    ops.state.usage = { promptTokens: CONFIG.limits.maxTokensPerDoc, completionTokens: 0, cachedTokens: 0, costUsd: 0 };
     const r = await runStages(ops, "j");
     expect(r.status).toBe("needs_review");
     expect(r.issues.map((i) => i.code)).toContain("budget_exceeded");
@@ -49,7 +49,7 @@ describe("runStages", () => {
   it("stops with a budget issue when the cost limit is reached", async () => {
     const llm = recordedClient(golden);
     const ops = memoryOps(golden.pages, llm);
-    ops.state.usage = { promptTokens: 0, completionTokens: 0, costUsd: CONFIG.limits.maxCostUsdPerDoc };
+    ops.state.usage = { promptTokens: 0, completionTokens: 0, cachedTokens: 0, costUsd: CONFIG.limits.maxCostUsdPerDoc };
     expect((await runStages(ops, "j")).issues[0]?.code).toBe("budget_exceeded");
   });
 });
@@ -141,7 +141,7 @@ describe("evaluate", () => {
     };
     const scores = scoreFields({ name: "Jane", tin: "y", zip: "62701" }, fields);
     const total = { expected: 3, predicted: 2, correct: 1 };
-    expect(scores.zip).toEqual({ expected: 1, predicted: 0, correct: 0 });
+    expect(scores["zip"]).toEqual({ expected: 1, predicted: 0, correct: 0 });
     expect(metrics(total)).toEqual({ precision: 0.5, recall: 1 / 3, accuracy: 1 / 3 });
     expect(gate(metrics(total), { precision: 1, recall: 0.8 })).toHaveLength(2);
   });

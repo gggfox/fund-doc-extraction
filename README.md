@@ -74,6 +74,62 @@ Every limit is in `src/config.ts`.
 | `extractValidationRetries` | 1 | One retry with the validation error. |
 | `maxEvidenceRows`, `maxEvalCasesPerDoc` | 500, 200 | Bound the rows that one document writes. |
 
+## Wide events and PostHog
+
+The pipeline writes one structured event for each step and one for each document run. The code is in `src/lib/wideEvent.ts`.
+
+| Event | When | Main fields |
+| --- | --- | --- |
+| `pipeline_step` | One for each attempt of each step | `step`, `job.id`, `doc.type`, `llm.model`, `llm.prompt_tokens`, `llm.completion_tokens`, `llm.cached_tokens`, `llm.cost_usd`, `validation_retries`, `validation.issue_codes`, `duration_ms`, `outcome`, `error.*` |
+| `document_run` | One when the workflow ends (store or failure) | `job.id`, `doc.type`, `status`, `models`, `prompt_version`, `schema_version`, total tokens and cost, `validation.issue_count`, `duration_ms`, `outcome` |
+
+Rules:
+
+1. Events never hold file names, document text, quotes or field values. They hold identifiers, counts and codes.
+2. `error.message` has at most 500 characters.
+3. Action steps send the event from the action. Mutation steps schedule `events:emit`. A mutation that throws also drops its own event. The `document_run` event for a failed workflow still comes from `onDone`.
+4. With `POSTHOG_API_KEY` set, the event goes to `POSTHOG_HOST/capture/`. Without the key, the event goes to the Convex log as one JSON line. The code never prints a key.
+5. A failed send logs a status code and never stops a step.
+
+Owner steps to turn on PostHog:
+
+1. Create a PostHog project in the PostHog web app. Copy the project API key.
+2. Run `npx convex env set POSTHOG_API_KEY` and paste the key at the prompt.
+3. For an EU project, run `npx convex env set POSTHOG_HOST https://eu.i.posthog.com`. The default is `https://us.i.posthog.com`.
+4. Optional: run `npx convex env set ENVIRONMENT production` and `npx convex env set COMMIT_HASH <sha>`.
+
+## Standards
+
+The repo follows a subset of the standards table of the owner. The list below shows what applies to a small public repo.
+
+| Standard | Status | Evidence |
+| --- | --- | --- |
+| Lint with zero warnings, type-aware | partial | `eslint.config.js`, `--max-warnings 0`, floating promises are errors. `no-non-null-assertion` and a cast ban are off. |
+| Strict TypeScript flags | done | `tsconfig.json` and `convex/tsconfig.json` set `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noPropertyAccessFromIndexSignature`. |
+| Complexity and size limits | partial | `complexity` 16 and `max-params` 5. The target is 10 and 4. |
+| Typed env config | done | `src/lib/env.ts` parses env with Zod. |
+| Layer boundaries by lint | done | `src/lib` cannot import Convex, React or the UI. The UI cannot import server modules. |
+| Lint rules proven by canary tests | done | `tests/lintCanaries.test.ts`. |
+| Coverage floors | done | `vitest.config.ts` thresholds, `npm run test:coverage` in CI. |
+| Dependency audit and Dependabot | done | CI job `audit`, `.github/dependabot.yml`. No CODEOWNERS by design: one owner. |
+| Workflow hardening | done | Actions pinned to SHAs, job timeouts, read-only token, no stored credentials. |
+| PR template | partial | `.github/pull_request_template.md`. No evidence gate. |
+| Bug issue type | partial | `.github/ISSUE_TEMPLATE/bug.yml` sets the type `Bug`. |
+| Wide events | done | `src/lib/wideEvent.ts`, tests in `tests/wideEvent.test.ts`. |
+| PostHog | partial | Server-side events only. No browser SDK, no flags. |
+
+Skipped, with the reason:
+
+| Standard | Reason |
+| --- | --- |
+| Security headers and CSP | The repo has no server. Vite builds static files. Add the headers where the files are hosted. |
+| Main protection ruleset | The owner sets it in GitHub. |
+| Secret scan, AI review, PR evidence gate | Not set up yet. They need a workflow decision from the owner. |
+| Authorization test, table owner map | No authentication yet. Many functions write to the `jobs` table. |
+| Date ban, branded types, comment ratchet, cast ban | Not done. They need a larger change. |
+| Health gate, rollback runbook, flags, error tracking | The app has no production deploy. |
+| Accessibility gate, i18n, privacy, design files, performance budget | Not a product app yet. |
+
 ## Checks
 
 | Command | Purpose |
@@ -81,6 +137,8 @@ Every limit is in `src/config.ts`.
 | `npm run typecheck` | Types for the app and for Convex. |
 | `npm run lint` | ESLint. |
 | `npm test` | Unit tests. No network. The LLM client is mocked. |
+| `npm run test:coverage` | Unit tests with coverage floors. CI runs this. |
+| `npm run audit` | `npm audit` for high severity issues. |
 | `npm run eval` | Golden set with recorded LLM output. Prints precision and recall for each field. Exits with an error when precision is below 100% or recall is below 80%. |
 | `npm run eval -- --live` | Same golden set with the real model. Needs `OPENROUTER_API_KEY` in your shell. Costs money. |
 
