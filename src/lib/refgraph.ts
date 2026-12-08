@@ -16,8 +16,8 @@ const DEFINITION =
 
 export function splitSections(text: string): Section[] {
   const marks = [...text.matchAll(HEADING)].map((m) => ({
-    id: m[1]!,
-    title: m[2]!.trim(),
+    id: m[1] ?? "",
+    title: (m[2] ?? "").trim(),
     start: m.index,
   }));
   return marks.map((m, i) => {
@@ -29,7 +29,7 @@ export function splitSections(text: string): Section[] {
 function referencedIds(text: string): string[] {
   const ids: string[] = [];
   for (const m of text.matchAll(REF_LIST)) {
-    for (const n of m[1]!.matchAll(/\d+(?:\.\d+)*/g)) ids.push(n[0]);
+    for (const n of (m[1] ?? "").matchAll(/\d+(?:\.\d+)*/g)) ids.push(n[0]);
   }
   return ids;
 }
@@ -40,7 +40,7 @@ export function buildRefGraph(text: string): RefGraph {
   const definitions = new Map<string, string>();
   for (const s of sections) {
     for (const m of s.text.matchAll(DEFINITION)) {
-      const term = (m[1] ?? m[2])!.trim();
+      const term = (m[1] ?? m[2] ?? "").trim();
       if (!definitions.has(term)) definitions.set(term, s.id);
     }
   }
@@ -82,7 +82,8 @@ export function contextForSection(
         if (seen.has(r) || referenced.length >= maxSections) continue;
         seen.add(r);
         next.push(r);
-        referenced.push(byId.get(r)!);
+        const found = byId.get(r);
+        if (found) referenced.push(found);
       }
     }
     frontier = next;

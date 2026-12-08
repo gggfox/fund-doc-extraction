@@ -6,7 +6,7 @@ import { evaluateStage } from "../src/lib/stages/logic";
 import { collectFields } from "../src/lib/verify";
 import { reviewStatus } from "../src/lib/review";
 import type { Issue } from "../src/lib/types";
-import { readEnv } from "../src/lib/env";
+import { convexEnv } from "./env";
 import { buildEvent, instrument, type Enricher, type WideEvent } from "../src/lib/wideEvent";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -26,7 +26,7 @@ function mutationStep<T>(
   run: (enrich: Enricher) => Promise<T>,
 ): Promise<T> {
   return instrument(
-    { event: "pipeline_step", requestId: `${jobId}:${name}`, env: readEnv(process.env) },
+    { event: "pipeline_step", requestId: `${jobId}:${name}`, env: convexEnv() },
     { step: name, job: { id: jobId } },
     schedule(ctx),
     run,
@@ -136,7 +136,7 @@ export const store = internalMutation({
   handler: (ctx, { jobId, validationRetries, ...result }) => mutationStep(ctx, "store", jobId, async (enrich) => {
     const job = await ctx.db.get(jobId);
     if (!job) throw new Error("Job not found.");
-    const schemaVersions = CONFIG.versions.schema as Record<string, number>;
+    const schemaVersions: Record<string, number> = CONFIG.versions.schema;
     const runId = await ctx.db.insert("extractionRuns", {
       jobId,
       docType: result.docType,
@@ -179,7 +179,7 @@ export const store = internalMutation({
       {
         event: "document_run",
         requestId: `${jobId}:run`,
-        env: readEnv(process.env),
+        env: convexEnv(),
         startMs: job._creationTime,
         nowMs: Date.now,
       },
@@ -232,7 +232,7 @@ export const markFailed = internalMutation({
       {
         event: "document_run",
         requestId: `${jobId}:run`,
-        env: readEnv(process.env),
+        env: convexEnv(),
         startMs: job?._creationTime ?? Date.now(),
         nowMs: Date.now,
       },

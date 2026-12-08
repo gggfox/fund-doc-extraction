@@ -1,6 +1,6 @@
 "use node";
 import { v } from "convex/values";
-import { doclingConfig, readEnv, requireOpenRouterKey } from "../src/lib/env";
+import { doclingConfig, requireOpenRouterKey } from "../src/lib/env";
 import { openRouterClient, ZERO_USAGE } from "../src/lib/llm";
 import { parseWithDocling } from "../src/lib/docling";
 import { parsePdf } from "../src/lib/parse";
@@ -14,9 +14,10 @@ import type { Stage } from "../src/lib/stages/types";
 import type { LlmUsage } from "../src/lib/llm";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
+import { convexEnv } from "./env";
 
 function step<T>(name: Stage, jobId: string, run: (enrich: Enricher) => Promise<T>): Promise<T> {
-  const env = readEnv(process.env);
+  const env = convexEnv();
   return instrument(
     { event: "pipeline_step", requestId: crypto.randomUUID(), env },
     { step: name, job: { id: jobId } },
@@ -24,6 +25,8 @@ function step<T>(name: Stage, jobId: string, run: (enrich: Enricher) => Promise<
     run,
   );
 }
+
+const schemaVersions: Record<string, number> = CONFIG.versions.schema;
 
 const llmFields = (model: string, u: LlmUsage) => ({
   llm: {
@@ -36,7 +39,7 @@ const llmFields = (model: string, u: LlmUsage) => ({
 });
 
 function llmClient() {
-  return openRouterClient(requireOpenRouterKey(readEnv(process.env)));
+  return openRouterClient(requireOpenRouterKey(convexEnv()));
 }
 
 export const parse = internalAction({
@@ -46,7 +49,7 @@ export const parse = internalAction({
     if (!job) throw new Error("Job not found.");
     const blob = await ctx.storage.get(job.storageId);
     if (!blob) throw new Error("Stored file is missing.");
-    const docling = doclingConfig(readEnv(process.env));
+    const docling = doclingConfig(convexEnv());
     const data = new Uint8Array(await blob.arrayBuffer());
     const pages = docling ? await parseWithDocling(data, docling) : await parsePdf(data);
     await ctx.runMutation(internal.stages.savePages, { jobId, pages });
@@ -86,7 +89,7 @@ export const extract = internalAction({
   handler: (ctx, { jobId, docType, context }): Promise<ExtractOut> => step("extract", jobId, async (enrich) => {
     const job = await ctx.runQuery(internal.stages.getJob, { jobId });
     const out = await extractStage(context, docType as Exclude<DocType, "other">, llmClient(), job?.usage ?? ZERO_USAGE);
-    enrich({ doc: { type: docType }, budget_halt: !out.ok, schema_version: CONFIG.versions.schema[docType as "w9" | "lpa"] ?? 0 });
+    enrich({ doc: { type: docType }, budget_halt: !out.ok, schema_version: schemaVersions[docType] ?? 0 });
     if (out.ok) {
       enrich({ ...llmFields(CONFIG.models.extract, out.usage), validation_retries: out.validationRetries });
       await ctx.runMutation(internal.stages.addUsage, { jobId, usage: out.usage, stage: "extract" });

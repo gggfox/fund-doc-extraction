@@ -25,8 +25,14 @@ export default tseslint.config(
       "@typescript-eslint/no-unsafe-return": "off",
       "@typescript-eslint/no-unsafe-call": "off",
       "@typescript-eslint/require-await": "off",
-      complexity: ["error", 16],
-      "max-params": ["error", 5],
+      "@typescript-eslint/no-non-null-assertion": "error",
+      "@typescript-eslint/no-unnecessary-condition": "error",
+      "@typescript-eslint/prefer-nullish-coalescing": "error",
+      "@typescript-eslint/switch-exhaustiveness-check": "error",
+      complexity: ["error", 15],
+      "max-params": ["error", 4],
+      "max-lines-per-function": ["error", { max: 80, skipBlankLines: true, skipComments: true }],
+      "no-nested-ternary": "error",
       "no-console": "error",
     },
   },
@@ -43,8 +49,19 @@ export default tseslint.config(
     ]),
   },
   {
+    files: ["src/**/*.{ts,tsx}", "convex/**/*.ts", "scripts/**"],
+    ignores: ["convex/env.ts", "scripts/env.ts"],
+    rules: {
+      "no-restricted-properties": ["error", { object: "process", property: "env", message: "Read the environment through src/lib/env.ts or convex/env.ts." }],
+    },
+  },
+  {
     files: ["src/lib/wideEvent.ts", "scripts/**", "tests/**"],
     rules: { "no-console": "off" },
+  },
+  {
+    files: ["tests/**"],
+    rules: { "@typescript-eslint/no-non-null-assertion": "off", "max-lines-per-function": "off" },
   },
   { files: ["eslint.config.js"], ...tseslint.configs.disableTypeChecked },
 );

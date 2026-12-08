@@ -27,6 +27,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm run comment-ratchet
       - run: npm run test:coverage
       - run: npm run eval
       - run: npm run build
@@ -64,3 +65,82 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest -m "not slow"
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        run: |
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${tarball}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" gitleaks
+      - name: No secret anywhere in the history
+        run: |
+          if ! "$RUNNER_TEMP/gitleaks" git --config .gitleaks.toml --redact --no-banner --exit-code 1 .; then
+            echo "::error title=Secret in the history::gitleaks found a secret. Rotate it first, then remove it."
+            exit 1
+          fi
+
+  semgrep:
+    name: Code scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: mirror.gcr.io/semgrep/semgrep:1.179.0@sha256:93963d9295a366f59e4850127b1550400ee7b388f04fe144e4a1f6325d96e01b
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Semgrep
+        run: >-
+          semgrep scan
+          --config p/javascript
+          --config p/typescript
+          --config p/react
+          --config p/github-actions
+          --metrics=off
+          --error
+          --text
+
+  main-red:
+    name: Alert when main is red
+    if: ${{ always() && github.event_name == 'push' && contains(needs.*.result, 'failure') }}
+    needs: [check, audit, docling-service, secrets, semgrep]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          title="CI is red on main"
+          body="CI failed on main at commit ${COMMIT_SHA:0:7}. Run: ${RUN_URL}"
+          gh label create ci-failure --color B60205 --description "CI failed on main" 2>/dev/null || true
+          number="$(gh issue list --state open --label ci-failure --search "$title in:title" --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh api "repos/${GH_REPO}/issues" --method POST \
+              -f title="$title" -f type=Bug -f 'labels[]=ci-failure' \
+              -f body="$body Fix main first. Revert the pull request that broke it if the fix takes long." \
+              --silent
+          fi
+          echo "::error title=CI is red on main::${body}"
+          exit 1
