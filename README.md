@@ -119,6 +119,27 @@ The UI is a TanStack Start app in SPA mode. It uses the Convex React client for 
 
 Models are set in `src/config.ts` (`CONFIG.models`). Change the id to swap a model.
 
+## Sample documents
+
+The repo does not include SEC documents, because their copyright status is not clear. A script downloads them from the public URLs in `fixtures/samples.manifest.json`.
+
+1. Run `npm install`.
+2. Run `npm run fetch-samples`.
+3. Find the files in `fixtures/local/`. Git ignores this folder.
+
+The script sends one request at a time, with a 1 second delay. It sends a generic `User-Agent` header, as the SEC asks. Set your own contact address in `USER_AGENT` in `scripts/fetch-samples.ts` if you run it often.
+
+| Limit | Value |
+| --- | --- |
+| Files | 10 at most |
+| File size | 15 MB at most |
+| Request timeout | 30 seconds |
+| Chrome timeout | 120 seconds |
+
+If Chrome is installed, the script converts each HTML file to PDF. Set `CHROME_PATH` to use a different browser. Without Chrome, the script keeps the HTML file. The script skips a file that already exists.
+
+Some long LPAs print to more than the `maxPages` limit (100). The `parse` step rejects them. Use them to test that failure.
+
 ## Limits
 
 Every limit is in `src/config.ts`.
