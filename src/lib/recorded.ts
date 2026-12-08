@@ -1,0 +1,17 @@
+import type { LlmClient, LlmRequest } from "./llm";
+
+export function recordedLlm(
+  handlers: Record<string, (req: LlmRequest) => unknown>,
+): LlmClient & { calls: LlmRequest[] } {
+  const calls: LlmRequest[] = [];
+  return {
+    calls,
+    async completeJson(req) {
+      calls.push(req);
+      const h = handlers[req.schemaName];
+      if (!h) throw new Error(`No recorded response for ${req.schemaName}`);
+      const out = h(req);
+      return typeof out === "string" ? out : JSON.stringify(out);
+    },
+  };
+}
