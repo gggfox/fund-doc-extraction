@@ -9,9 +9,9 @@ def _int(name: str, default: int) -> int:
 @dataclass(frozen=True)
 class Settings:
     token: str
-    max_file_bytes: int = 20 * 1024 * 1024
-    max_pages: int = 100
-    timeout_s: float = 120
+    max_file_bytes: int = 50 * 1024 * 1024
+    max_pages: int = 150
+    timeout_s: float = 540
     max_concurrent: int = 1
     max_queued: int = 4
     ocr: bool = True
@@ -29,9 +29,9 @@ class Settings:
         )
         return Settings(
             token=token,
-            max_file_bytes=_int("DOCLING_MAX_FILE_BYTES", 20 * 1024 * 1024),
-            max_pages=_int("DOCLING_MAX_PAGES", 100),
-            timeout_s=_int("DOCLING_TIMEOUT_S", 120),
+            max_file_bytes=_int("DOCLING_MAX_FILE_BYTES", 50 * 1024 * 1024),
+            max_pages=_int("DOCLING_MAX_PAGES", 150),
+            timeout_s=_int("DOCLING_TIMEOUT_S", 540),
             max_concurrent=_int("DOCLING_MAX_CONCURRENT", 1),
             max_queued=_int("DOCLING_MAX_QUEUED", 4),
             ocr=os.environ.get("DOCLING_OCR", "true").lower() != "false",
