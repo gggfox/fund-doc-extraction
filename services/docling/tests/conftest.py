@@ -69,7 +69,7 @@ def sample_doc() -> DoclingDocument:
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(token=TOKEN, max_file_bytes=1_000_000, max_pages=5, timeout_s=2, max_queued=1)
+    return Settings(token=TOKEN, max_file_bytes=1_000_000, max_pages=10, timeout_s=2, max_queued=1)
 
 
 @pytest.fixture
