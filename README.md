@@ -49,6 +49,52 @@ Stubs are marked with `TODO` in the code: the OCR hook in `parse.ts`, `retrieveS
 
 Each field has this shape: `{ value | null, status: found | not_found | ambiguous, evidence: { quote, page }, confidence }`.
 
+## Document status
+
+The Convex workflow runs the durable steps. An XState statechart owns the document status. The machine is in `src/lib/docStatus.ts`. It is pure: no actors, no IO.
+
+```mermaid
+stateDiagram-v2
+  [*] --> uploaded
+  uploaded --> parsing: INGESTED
+  parsing --> classifying: PARSED
+  classifying --> extracting: CLASSIFIED
+  extracting --> verifying: EXTRACTED
+  classifying --> needs_review: REVIEWED (issues)
+  extracting --> needs_review: REVIEWED (issues)
+  verifying --> needs_review: REVIEWED (issues)
+  verifying --> approved: REVIEWED (no issues)
+  needs_review --> needs_review: CORRECTED (issues remain)
+  needs_review --> approved: CORRECTED (no issues) or APPROVE
+  needs_review --> rejected: REJECT
+  uploaded --> failed: FAIL
+  parsing --> failed: FAIL
+  classifying --> failed: FAIL
+  extracting --> failed: FAIL
+  verifying --> failed: FAIL
+  failed --> uploaded: RETRY
+  needs_review --> uploaded: RERUN
+  approved --> uploaded: RERUN
+  rejected --> uploaded: RERUN
+```
+
+Rules:
+
+1. Every status change goes through `sendDocEvent` in `convex/docStatus.ts`. It reads the stored status, calls `getNextSnapshot` and writes the new status.
+2. An event that the current status does not accept throws `InvalidTransitionError`. The mutation fails and nothing is written.
+3. The workflow steps send the events. No mutation writes `status` by itself.
+4. A re-run starts a new workflow and inserts a new `extractionRuns` row. Old runs stay unchanged.
+5. `markFailed` sets `failed` only from a running status. If the job is already in review, it only stores the error.
+
+Why XState and Convex workflow together:
+
+- **Explicit.** The allowed changes are in one table of states and events. No function has to know which function ran before it.
+- **Testable.** `tests/docStatus.test.ts` checks every transition, every invalid transition and the list of states. It needs no network and no Convex.
+- **Visualizable.** The diagram above comes from the machine. The same machine opens in the Stately editor.
+- **Durable steps stay in Convex.** The workflow component saves each step result and retries actions. XState does not replace it. The machine only decides the status.
+
+Not modeled: a per-field review state. Field status stays in `fieldEvidence`.
+
 ## Run it
 
 1. Run `npm install`.

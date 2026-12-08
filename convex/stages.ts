@@ -11,6 +11,8 @@ import { buildEvent, instrument, type Enricher, type WideEvent } from "../src/li
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
+import { canDocEvent } from "../src/lib/docStatus";
+import { sendDocEvent } from "./docStatus";
 import { vUsage } from "./schema";
 
 const schedule = (ctx: MutationCtx) => async (event: WideEvent): Promise<void> => {
@@ -41,8 +43,16 @@ export const ingest = internalMutation({
     if (meta.size > CONFIG.limits.maxFileBytes) throw new Error("File is too large.");
     if (meta.contentType !== "application/pdf") throw new Error("Only PDF files are allowed.");
     enrich({ doc: { size_bytes: meta.size } });
-    await ctx.db.patch(jobId, { status: "running", stage: "ingest", error: undefined });
+    await sendDocEvent(ctx, jobId, { type: "INGESTED" });
+    await ctx.db.patch(jobId, { stage: "ingest", error: undefined });
   }),
+});
+
+export const advance = internalMutation({
+  args: { jobId: v.id("jobs"), event: v.union(v.literal("PARSED"), v.literal("CLASSIFIED"), v.literal("EXTRACTED")) },
+  handler: async (ctx, { jobId, event }) => {
+    await sendDocEvent(ctx, jobId, { type: event });
+  },
 });
 
 export const setStage = internalMutation({
@@ -104,9 +114,11 @@ export const addUsage = internalMutation({
 export const review = internalMutation({
   args: { jobId: v.id("jobs"), issues: v.any() },
   handler: (ctx, { jobId, issues }) => mutationStep(ctx, "review", jobId, async (enrich) => {
-    const status = reviewStatus(issues as Issue[]);
-    enrich({ review: { status, issue_count: (issues as Issue[]).length } });
-    await ctx.db.patch(jobId, { stage: "review", status });
+    const list = issues as Issue[];
+    const status = reviewStatus(list);
+    enrich({ review: { status, issue_count: list.length } });
+    await sendDocEvent(ctx, jobId, { type: "REVIEWED", issueCount: list.length });
+    await ctx.db.patch(jobId, { stage: "review" });
     return { status };
   }),
 });
@@ -150,7 +162,15 @@ export const store = internalMutation({
         confidence: f.confidence,
       });
     }
-    await ctx.db.patch(jobId, { ...result, stage: "store", latestRunId: runId, error: undefined });
+    await ctx.db.patch(jobId, {
+      docType: result.docType,
+      classification: result.classification,
+      fields: result.fields,
+      issues: result.issues,
+      stage: "store",
+      latestRunId: runId,
+      error: undefined,
+    });
     const usage = job.usage ?? ZERO_USAGE;
     const issues = result.issues as Issue[];
     const schemaVersion = schemaVersions[result.docType] ?? 0;
@@ -206,7 +226,8 @@ export const markFailed = internalMutation({
   args: { jobId: v.id("jobs"), error: v.string() },
   handler: async (ctx, { jobId, error }) => {
     const job = await ctx.db.get(jobId);
-    await ctx.db.patch(jobId, { status: "failed", error: error.slice(0, CONFIG.limits.eventErrorChars) });
+    if (job && canDocEvent(job.status, { type: "FAIL" })) await sendDocEvent(ctx, jobId, { type: "FAIL" });
+    await ctx.db.patch(jobId, { error: error.slice(0, CONFIG.limits.eventErrorChars) });
     const event = buildEvent(
       {
         event: "document_run",

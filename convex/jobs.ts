@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
 import { mutation, query } from "./_generated/server";
+import { sendDocEvent } from "./docStatus";
 import { startProcessing } from "./workflow";
 
 export const generateUploadUrl = mutation({
@@ -36,7 +37,7 @@ export const register = mutation({
       storageId,
       filename: filename.slice(0, 200),
       sha256: meta.sha256,
-      status: "queued",
+      status: "uploaded",
       ...(parentDocumentId ? { parentDocumentId } : {}),
     });
     await startProcessing(ctx, jobId);
@@ -59,7 +60,7 @@ export const reprocess = mutation({
   handler: async (ctx, { jobId }) => {
     const job = await ctx.db.get(jobId);
     if (!job) throw new Error("Job not found.");
-    if (job.status === "queued" || job.status === "running") throw new Error("Job is still running.");
+    await sendDocEvent(ctx, jobId, { type: job.status === "failed" ? "RETRY" : "RERUN" });
     await startProcessing(ctx, jobId);
   },
 });
