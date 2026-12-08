@@ -1,7 +1,8 @@
 "use node";
 import { v } from "convex/values";
-import { readEnv, requireOpenRouterKey } from "../src/lib/env";
+import { doclingConfig, readEnv, requireOpenRouterKey } from "../src/lib/env";
 import { openRouterClient, ZERO_USAGE } from "../src/lib/llm";
+import { parseWithDocling } from "../src/lib/docling";
 import { parsePdf } from "../src/lib/parse";
 import { buildEvidence } from "../src/lib/stages/evidence";
 import { classifyStage, extractStage, verifyStage } from "../src/lib/stages/logic";
@@ -45,9 +46,11 @@ export const parse = internalAction({
     if (!job) throw new Error("Job not found.");
     const blob = await ctx.storage.get(job.storageId);
     if (!blob) throw new Error("Stored file is missing.");
-    const pages = await parsePdf(new Uint8Array(await blob.arrayBuffer()));
+    const docling = doclingConfig(readEnv(process.env));
+    const data = new Uint8Array(await blob.arrayBuffer());
+    const pages = docling ? await parseWithDocling(data, docling) : await parsePdf(data);
     await ctx.runMutation(internal.stages.savePages, { jobId, pages });
-    enrich({ doc: { page_count: pages.length } });
+    enrich({ doc: { page_count: pages.length }, parser: docling ? "docling" : "text_layer" });
     return { pageCount: pages.length };
   }),
 });
