@@ -1,0 +1,40 @@
+{
+  "samples": [
+    {
+      "name": "irs-fw9",
+      "url": "https://www.irs.gov/pub/irs-pdf/fw9.pdf",
+      "docType": "form",
+      "notes": "Blank IRS Form W-9 with instructions. Already a PDF."
+    },
+    {
+      "name": "lpa-private-equity-2026",
+      "url": "https://www.sec.gov/Archives/edgar/data/2060316/000119312526402689/d293378dex33.htm",
+      "docType": "lpa",
+      "notes": "Second amended and restated LPA of a private equity fund. Long document."
+    },
+    {
+      "name": "lpa-private-equity-opportunities",
+      "url": "https://www.sec.gov/Archives/edgar/data/2050260/000205026025000008/exhibit33-amendedandrestat.htm",
+      "docType": "lpa",
+      "notes": "Amended and restated LPA form. Blanks in brackets show missing fields. Over 100 PDF pages."
+    },
+    {
+      "name": "lpa-access-fund",
+      "url": "https://www.sec.gov/Archives/edgar/data/2082826/000119312525240555/d52065dex33.htm",
+      "docType": "lpa",
+      "notes": "Amended and restated LPA form. Has a side letter clause."
+    },
+    {
+      "name": "lpa-gp-seventh-amended",
+      "url": "https://www.sec.gov/Archives/edgar/data/1403528/000140352824000019/exhibit1077tharlpa6-30x21x.htm",
+      "docType": "amended_lpa",
+      "notes": "Seventh amended and restated LPA of a general partner entity. Has amendment history."
+    },
+    {
+      "name": "management-agreement-form",
+      "url": "https://www.sec.gov/Archives/edgar/data/2050260/000205026025000008/exhibit101-amendedandresta.htm",
+      "docType": "management_agreement",
+      "notes": "Form of management agreement between a fund and its manager. Short."
+    }
+  ]
+}
