@@ -7,7 +7,7 @@ const noCrossLayer = (patterns) => ({
 });
 
 export default tseslint.config(
-  { ignores: ["dist", "coverage", "convex/_generated", "node_modules"] },
+  { ignores: ["dist", "coverage", "convex/_generated", "node_modules", "src/routeTree.gen.ts", ".output"] },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {
@@ -37,7 +37,7 @@ export default tseslint.config(
     ]),
   },
   {
-    files: ["src/ui/**/*.{ts,tsx}"],
+    files: ["src/ui/**/*.{ts,tsx}", "src/routes/**/*.{ts,tsx}", "src/router.tsx"],
     rules: noCrossLayer([
       { group: ["**/lib/llm", "**/lib/stages/*", "**/lib/wideEvent", "**/lib/env"], message: "The UI must not import server-side modules." },
     ]),

@@ -2,7 +2,7 @@
 
 LLM document extraction pipeline. It classifies a PDF, extracts fields with evidence, checks the evidence in code, and marks the result for human review when a check fails.
 
-Stack: TypeScript, Convex (database, file storage, workflow component), Zod, React with Vite, OpenRouter for LLM calls.
+Stack: TypeScript, Convex (database, file storage, workflow component), Zod, TanStack Start and TanStack Router with plain CSS, OpenRouter for LLM calls.
 
 ## Architecture
 
@@ -10,7 +10,7 @@ The pipeline is a durable Convex workflow (`@convex-dev/workflow`). Each stage i
 
 ```mermaid
 flowchart LR
-  UI[React UI] -->|upload PDF| ST[(Convex file storage)]
+  UI[TanStack Start UI] -->|upload PDF| ST[(Convex file storage)]
   UI -->|register| J[jobs.register]
   J -->|SHA-256 dedupe| DB[(jobs table)]
   J -->|workflow.start| W{{processDocument workflow}}
@@ -102,6 +102,20 @@ Not modeled: a per-field review state. Field status stays in `fieldEvidence`.
 3. Set the key: `npx convex env set OPENROUTER_API_KEY`. Paste the key at the prompt.
 4. In a second terminal, run `npm run dev`. Open the URL that Vite prints.
 5. Upload a PDF. Try `fixtures/fw9.pdf`.
+6. To build the static app, run `npm run build`. The output is in `dist/client`.
+
+## UI
+
+The UI is a TanStack Start app in SPA mode. It uses the Convex React client for all data and actions. It has no server functions. The styles are plain CSS with custom properties in `src/ui/styles/app.css`. The theme follows `prefers-color-scheme`.
+
+| Route | Screen |
+| --- | --- |
+| `/` | Documents: upload a PDF, status, type, created time. |
+| `/documents/$id` | Document detail: fields, evidence quote, page text with the quote highlighted. |
+| `/review` | Review queue: approve a value or save a correction (`review.correct`). |
+| `/runs` | Immutable runs with `prompt_version` and `schema_version`. |
+
+![Document detail](docs/screenshots/document-detail.jpg)
 
 Models are set in `src/config.ts` (`CONFIG.models`). Change the id to swap a model.
 
@@ -231,6 +245,6 @@ The LPA schema in `src/lib/schemas/lpa.ts` is a stub: management fee schedule (r
 1. Read form field values and annotations in the parser.
 2. Add an OCR or layout parser for scanned pages (plug-in point in `parse.ts`).
 3. Finish the LPA extractor and the section retrieval stub in `evidence.ts` with the reference graph and chunking for long documents.
-4. Add human review actions in the UI (accept, edit, reject) and store the audit trail.
+4. Store an audit trail for human review actions. The UI can already approve and correct.
 5. Grow the golden set. Record real model output and track accuracy for each model.
 7. Add authentication and per-user access to jobs.
