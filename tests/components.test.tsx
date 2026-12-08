@@ -14,6 +14,12 @@ describe("components", () => {
     expect(renderToStaticMarkup(<Badge value="needs_review" />)).toContain("Needs review");
   });
 
+  it("labels every document status", () => {
+    for (const [value, label] of [["uploaded", "Uploaded"], ["approved", "Approved"], ["rejected", "Rejected"], ["verifying", "Verifying"]] as const) {
+      expect(renderToStaticMarkup(<Badge value={value} />)).toContain(label);
+    }
+  });
+
   it("renders field rows with status, confidence and a button per field", () => {
     const html = renderToStaticMarkup(
       <FieldsTable fields={fields} issues={[{ path: "tin", code: "ambiguous", message: "m" }]} selected="name" onSelect={() => {}} />,

@@ -1,6 +1,11 @@
 const LABELS: Record<string, string> = {
-  queued: "Queued",
-  running: "Running",
+  uploaded: "Uploaded",
+  parsing: "Parsing",
+  classifying: "Classifying",
+  extracting: "Extracting",
+  verifying: "Verifying",
+  approved: "Approved",
+  rejected: "Rejected",
   complete: "Complete",
   needs_review: "Needs review",
   failed: "Failed",

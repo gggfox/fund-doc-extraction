@@ -24,12 +24,36 @@ export function ReviewPage() {
           <h2 id={`doc-${job._id}`}>
             <Link to="/documents/$id" params={{ id: job._id }}>{job.filename}</Link>
           </h2>
+          <DocumentActions jobId={job._id} />
           <ul className="review-list">
             {items.map((item) => <ReviewRow key={item.path} jobId={job._id} item={item} />)}
           </ul>
         </section>
       ))}
     </>
+  );
+}
+
+function DocumentActions({ jobId }: { jobId: Id<"jobs"> }) {
+  const approve = useMutation(api.review.approve);
+  const reject = useMutation(api.review.reject);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(action: typeof approve) {
+    setError(null);
+    try {
+      await action({ jobId });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  return (
+    <div className="row">
+      <button type="button" onClick={() => void run(approve)}>Approve document</button>
+      <button type="button" className="secondary" onClick={() => void run(reject)}>Reject document</button>
+      {error && <p role="alert" className="error">{error}</p>}
+    </div>
   );
 }
 
