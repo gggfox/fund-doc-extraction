@@ -53,7 +53,7 @@ def _check_pdf(data: bytes, settings: Settings) -> None:
 def create_app(settings: Settings | None = None, converter: Converter | None = None) -> FastAPI:
     cfg = settings or Settings.from_env()
     state: dict[str, Converter] = {}
-    slots = asyncio.Semaphore(cfg.max_concurrent)
+    slots = asyncio.Semaphore(1)
     waiting = 0
 
     @asynccontextmanager
