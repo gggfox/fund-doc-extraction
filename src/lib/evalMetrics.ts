@@ -18,7 +18,7 @@ export function scoreFields(
   for (const [k, want] of Object.entries(expected)) {
     const got = fields[k];
     const predicted = got !== undefined && got.status !== "not_found" && got.value !== null;
-    out[k] = { expected: 1, predicted: predicted ? 1 : 0, correct: predicted && got!.value === want ? 1 : 0 };
+    out[k] = { expected: 1, predicted: predicted ? 1 : 0, correct: predicted && got.value === want ? 1 : 0 };
   }
   return out;
 }

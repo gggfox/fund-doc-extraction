@@ -5,7 +5,7 @@ import { scoreFields, total, metrics } from "../evalMetrics";
 import { getByPath } from "../paths";
 import { extract } from "../extract";
 import type { LlmClient, LlmUsage } from "../llm";
-import type { DocType, Issue, Page } from "../types";
+import type { DocType, Page } from "../types";
 import { verify } from "../verify";
 import type { ClassifyOut, EvaluateOut, ExtractOut, VerifyOut } from "./types";
 
@@ -29,7 +29,7 @@ export async function extractStage(
 }
 
 export function verifyStage(docType: Exclude<DocType, "other">, doc: unknown, pages: Page[]): VerifyOut {
-  return { issues: verify(doc, pages, DOC_TYPE_DEFS[docType].rules) as Issue[] };
+  return { issues: verify(doc, pages, DOC_TYPE_DEFS[docType].rules) };
 }
 
 export type CorrectedCase = { path: string; expected: unknown };

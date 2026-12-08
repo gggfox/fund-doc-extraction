@@ -107,7 +107,7 @@ function JobDetail({ jobId }: { jobId: Id<"jobs"> }) {
             {fields.map(([path, f]) => (
               <tr key={path}>
                 <td>{path}</td>
-                <td>{f.value === null ? "-" : String(f.value)}</td>
+                <td>{f.value === null ? "-" : typeof f.value === "string" ? f.value : JSON.stringify(f.value)}</td>
                 <td>{f.status}</td>
                 <td>{f.confidence}</td>
                 <td>{f.evidence ? `"${f.evidence.quote}" (page ${f.evidence.page})` : "-"}</td>

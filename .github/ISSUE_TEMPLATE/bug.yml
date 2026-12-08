@@ -1,0 +1,21 @@
+name: Bug
+description: Shipped behavior differs from the intended behavior.
+type: Bug
+body:
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happens
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: test
+    attributes:
+      label: Test that fails before the fix
+      description: A bug fix must add a test that fails before the fix.

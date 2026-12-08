@@ -1,23 +1,48 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
+import type { Stage } from "../src/lib/stages/types";
+import { ZERO_USAGE } from "../src/lib/llm";
 import { evaluateStage } from "../src/lib/stages/logic";
 import { collectFields } from "../src/lib/verify";
 import { reviewStatus } from "../src/lib/review";
 import type { Issue } from "../src/lib/types";
-import { internalMutation, internalQuery } from "./_generated/server";
+import { readEnv } from "../src/lib/env";
+import { buildEvent, instrument, type Enricher, type WideEvent } from "../src/lib/wideEvent";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
 import { vUsage } from "./schema";
+
+const schedule = (ctx: MutationCtx) => async (event: WideEvent): Promise<void> => {
+  await ctx.scheduler.runAfter(0, internal.events.emit, { event });
+};
+
+function mutationStep<T>(
+  ctx: MutationCtx,
+  name: Stage,
+  jobId: Id<"jobs">,
+  run: (enrich: Enricher) => Promise<T>,
+): Promise<T> {
+  return instrument(
+    { event: "pipeline_step", requestId: `${jobId}:${name}`, env: readEnv(process.env) },
+    { step: name, job: { id: jobId } },
+    schedule(ctx),
+    run,
+  );
+}
 
 export const ingest = internalMutation({
   args: { jobId: v.id("jobs") },
-  handler: async (ctx, { jobId }) => {
+  handler: (ctx, { jobId }) => mutationStep(ctx, "ingest", jobId, async (enrich) => {
     const job = await ctx.db.get(jobId);
     if (!job) throw new Error("Job not found.");
     const meta = await ctx.db.system.get("_storage", job.storageId);
     if (!meta) throw new Error("Stored file is missing.");
     if (meta.size > CONFIG.limits.maxFileBytes) throw new Error("File is too large.");
     if (meta.contentType !== "application/pdf") throw new Error("Only PDF files are allowed.");
+    enrich({ doc: { size_bytes: meta.size } });
     await ctx.db.patch(jobId, { status: "running", stage: "ingest", error: undefined });
-  },
+  }),
 });
 
 export const setStage = internalMutation({
@@ -63,12 +88,13 @@ export const addUsage = internalMutation({
   handler: async (ctx, { jobId, usage, stage }) => {
     const job = await ctx.db.get(jobId);
     if (!job) return;
-    const prev = job.usage ?? { promptTokens: 0, completionTokens: 0, costUsd: 0 };
+    const prev = job.usage ?? ZERO_USAGE;
     await ctx.db.patch(jobId, {
       stage,
       usage: {
         promptTokens: prev.promptTokens + usage.promptTokens,
         completionTokens: prev.completionTokens + usage.completionTokens,
+        cachedTokens: prev.cachedTokens + usage.cachedTokens,
         costUsd: prev.costUsd + usage.costUsd,
       },
     });
@@ -77,11 +103,12 @@ export const addUsage = internalMutation({
 
 export const review = internalMutation({
   args: { jobId: v.id("jobs"), issues: v.any() },
-  handler: async (ctx, { jobId, issues }) => {
+  handler: (ctx, { jobId, issues }) => mutationStep(ctx, "review", jobId, async (enrich) => {
     const status = reviewStatus(issues as Issue[]);
+    enrich({ review: { status, issue_count: (issues as Issue[]).length } });
     await ctx.db.patch(jobId, { stage: "review", status });
     return { status };
-  },
+  }),
 });
 
 export const store = internalMutation({
@@ -94,7 +121,7 @@ export const store = internalMutation({
     status: v.union(v.literal("complete"), v.literal("needs_review")),
     validationRetries: v.number(),
   },
-  handler: async (ctx, { jobId, validationRetries, ...result }) => {
+  handler: (ctx, { jobId, validationRetries, ...result }) => mutationStep(ctx, "store", jobId, async (enrich) => {
     const job = await ctx.db.get(jobId);
     if (!job) throw new Error("Job not found.");
     const schemaVersions = CONFIG.versions.schema as Record<string, number>;
@@ -108,7 +135,7 @@ export const store = internalMutation({
       classification: result.classification,
       fields: result.fields,
       issues: result.issues,
-      usage: job.usage ?? { promptTokens: 0, completionTokens: 0, costUsd: 0 },
+      usage: job.usage ?? ZERO_USAGE,
       validationRetries,
     });
     const rows = collectFields(result.fields ?? {}).slice(0, CONFIG.limits.maxEvidenceRows);
@@ -119,19 +146,48 @@ export const store = internalMutation({
         path,
         value: f.value,
         status: f.status,
-        quote: f.evidence?.quote,
-        page: f.evidence?.page,
+        ...(f.evidence ? { quote: f.evidence.quote, page: f.evidence.page } : {}),
         confidence: f.confidence,
       });
     }
     await ctx.db.patch(jobId, { ...result, stage: "store", latestRunId: runId, error: undefined });
+    const usage = job.usage ?? ZERO_USAGE;
+    const issues = result.issues as Issue[];
+    const schemaVersion = schemaVersions[result.docType] ?? 0;
+    enrich({ run: { id: runId }, field_evidence_rows: rows.length });
+    const run = buildEvent(
+      {
+        event: "document_run",
+        requestId: `${jobId}:run`,
+        env: readEnv(process.env),
+        startMs: job._creationTime,
+        nowMs: Date.now,
+      },
+      {
+        job: { id: jobId, parent_id: job.parentDocumentId ?? null },
+        run: { id: runId },
+        doc: { type: result.docType, page_count: job.pageCount ?? 0 },
+        status: result.status,
+        schema_version: schemaVersion,
+        models: CONFIG.models,
+        llm: {
+          prompt_tokens: usage.promptTokens,
+          completion_tokens: usage.completionTokens,
+          cached_tokens: usage.cachedTokens,
+          cost_usd: usage.costUsd,
+        },
+        validation_retries: validationRetries,
+        validation: { issue_count: issues.length, issue_codes: [...new Set(issues.map((i) => i.code))] },
+      },
+    );
+    await ctx.scheduler.runAfter(0, internal.events.emit, { event: run });
     return { runId };
-  },
+  }),
 });
 
 export const evaluate = internalMutation({
   args: { jobId: v.id("jobs"), runId: v.id("extractionRuns") },
-  handler: async (ctx, { jobId, runId }) => {
+  handler: (ctx, { jobId, runId }) => mutationStep(ctx, "evaluate", jobId, async (enrich) => {
     const job = await ctx.db.get(jobId);
     const run = await ctx.db.get(runId);
     if (!job || !run) return null;
@@ -140,14 +196,28 @@ export const evaluate = internalMutation({
       .withIndex("by_sha256", (q) => q.eq("sha256", job.sha256))
       .take(CONFIG.limits.maxEvalCasesPerDoc);
     const score = evaluateStage(run.fields, cases.filter((c) => c.docType === run.docType));
-    await ctx.db.patch(jobId, { stage: "evaluate", evalScore: score ?? undefined });
+    enrich({ eval: { checked: score?.checked ?? 0, correct: score?.correct ?? 0 } });
+    await ctx.db.patch(jobId, { stage: "evaluate", ...(score ? { evalScore: score } : {}) });
     return score;
-  },
+  }),
 });
 
 export const markFailed = internalMutation({
   args: { jobId: v.id("jobs"), error: v.string() },
   handler: async (ctx, { jobId, error }) => {
-    await ctx.db.patch(jobId, { status: "failed", error: error.slice(0, 500) });
+    const job = await ctx.db.get(jobId);
+    await ctx.db.patch(jobId, { status: "failed", error: error.slice(0, CONFIG.limits.eventErrorChars) });
+    const event = buildEvent(
+      {
+        event: "document_run",
+        requestId: `${jobId}:run`,
+        env: readEnv(process.env),
+        startMs: job?._creationTime ?? Date.now(),
+        nowMs: Date.now,
+      },
+      { job: { id: jobId }, status: "failed", stage: job?.stage ?? null },
+      new Error(error),
+    );
+    await ctx.scheduler.runAfter(0, internal.events.emit, { event });
   },
 });
