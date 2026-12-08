@@ -1,4 +1,5 @@
 import { CONFIG } from "../config";
+import { guard, type GuardResult } from "./guards";
 import { numbersIn } from "./normalize";
 import type { ExtractedField, Issue, Page } from "./types";
 
@@ -100,3 +101,21 @@ export function verify(
   const fieldIssues = collectFields(doc).flatMap(([path, f]) => verifyField(path, f, pages));
   return [...fieldIssues, ...rules(doc)];
 }
+
+const FIELD_GUARDS: [name: string, codes: string[]][] = [
+  ["value_present", ["missing_value", "missing_evidence"]],
+  ["evidence_on_page", ["bad_page", "quote_not_on_page"]],
+  ["value_in_quote", ["value_not_in_quote"]],
+  ["confidence_ok", ["low_confidence"]],
+  ["not_ambiguous", ["ambiguous"]],
+];
+
+export function fieldGuards(path: string, issues: Issue[]): GuardResult[] {
+  const codes = new Set(issues.filter((i) => i.path === path).map((i) => i.code));
+  return FIELD_GUARDS.map(([name, own]) => {
+    const hit = own.find((c) => codes.has(c));
+    return guard(name, hit === undefined, hit);
+  });
+}
+
+export const EVIDENCE_CODES = new Set(["missing_evidence", "bad_page", "quote_not_on_page", "value_not_in_quote"]);

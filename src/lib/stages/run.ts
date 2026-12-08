@@ -1,5 +1,6 @@
 import { CONFIG } from "../../config";
 import { DOC_TYPE_DEFS } from "../doctypes";
+import { collectFields } from "../verify";
 import type { Classification, Issue, PipelineResult } from "../types";
 import type { StageOps, StoreIn } from "./types";
 
@@ -35,7 +36,18 @@ export async function runStages(ops: StageOps, jobId: string): Promise<RunOutcom
   }
   const verified = await ops.verify(jobId, docType, ext.doc);
   issues.push(...verified.issues);
+  if (evidence.strategy === "section_retrieval") issues.push(...notFoundAfterRetrieval(ext.doc));
   return finish(ops, jobId, { classification, docType, fields: ext.doc, issues, validationRetries: ext.validationRetries });
+}
+
+function notFoundAfterRetrieval(doc: unknown): Issue[] {
+  return collectFields(doc)
+    .filter(([, f]) => f.status === "not_found")
+    .map(([path]) => ({
+      path,
+      code: "not_found_after_retrieval",
+      message: "Field not found. The model saw only some sections, so a section may be missing.",
+    }));
 }
 
 type Finish = Omit<StoreIn, "classification" | "status"> & { classification: Classification | null };

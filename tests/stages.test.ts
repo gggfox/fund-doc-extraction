@@ -71,10 +71,10 @@ describe("evidence", () => {
   });
 
   it("truncates and flags a document over the limit", async () => {
-    const big = Array.from({ length: 8 }, (_, i) => ({ page: i + 1, text: "x".repeat(20_000) }));
+    const big = Array.from({ length: 40 }, (_, i) => ({ page: i + 1, text: "x".repeat(20_000) }));
     const e = await buildEvidence(big, "w9");
     expect(e.strategy).toBe("truncated");
-    expect(e.text.length).toBeLessThanOrEqual(CONFIG.limits.maxPromptChars);
+    expect(e.tokens).toBeLessThanOrEqual(e.budgetTokens);
     expect(e.issues.map((i) => i.code)).toEqual(["evidence_truncated"]);
   });
 
@@ -103,6 +103,8 @@ describe("number normalization", () => {
       management_fee_schedule: [],
       carry_pct: f("20%"),
       hurdle_pct: f(8),
+      side_letter_fee_pct: f(null),
+      mfn_clause_present: f(null),
     };
     const out = parseWithNumberCoercion(LpaFeeTermsSchema, raw) as { carry_pct: { value: number } };
     expect(out.carry_pct.value).toBe(20);

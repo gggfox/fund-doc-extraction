@@ -11,6 +11,10 @@ export const vUsage = v.object({
   costUsd: v.number(),
 });
 
+export const vGuard = v.object({ name: v.string(), passed: v.boolean(), detail: v.optional(v.string()) });
+
+export const vStepState = v.union(v.literal("running"), v.literal("succeeded"), v.literal("failed"));
+
 export default defineSchema({
   jobs: defineTable({
     storageId: v.id("_storage"),
@@ -29,8 +33,10 @@ export default defineSchema({
     pageCount: v.optional(v.number()),
     latestRunId: v.optional(v.id("extractionRuns")),
     evalScore: v.optional(v.any()),
+    dedupeHits: v.optional(v.number()),
   })
     .index("by_sha256", ["sha256"])
+    .index("by_status", ["status"])
     .index("by_workflow", ["workflowId"]),
 
   pages: defineTable({ jobId: v.id("jobs"), page: v.number(), text: v.string() }).index("by_job", ["jobId"]),
@@ -47,7 +53,28 @@ export default defineSchema({
     issues: v.any(),
     usage: vUsage,
     validationRetries: v.number(),
-  }).index("by_job", ["jobId"]),
+    idempotencyKey: v.optional(v.string()),
+  })
+    .index("by_job", ["jobId"])
+    .index("by_idempotency_key", ["idempotencyKey"]),
+
+  stepRuns: defineTable({
+    jobId: v.id("jobs"),
+    workflowId: v.string(),
+    step: v.string(),
+    state: vStepState,
+    attempts: v.number(),
+    startedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+    durationMs: v.optional(v.number()),
+    guards: v.array(vGuard),
+    idempotentHits: v.number(),
+    model: v.optional(v.string()),
+    promptVersion: v.optional(v.string()),
+    contextPath: v.optional(v.string()),
+    usage: v.optional(vUsage),
+    error: v.optional(v.string()),
+  }).index("by_job_step", ["jobId", "workflowId", "step"]),
 
   fieldEvidence: defineTable({
     runId: v.id("extractionRuns"),
@@ -58,6 +85,7 @@ export default defineSchema({
     quote: v.optional(v.string()),
     page: v.optional(v.number()),
     confidence: v.number(),
+    guards: v.optional(v.array(vGuard)),
   }).index("by_run", ["runId"]),
 
   evalCases: defineTable({

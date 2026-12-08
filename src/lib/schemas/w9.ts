@@ -28,3 +28,5 @@ export const W9_INSTRUCTIONS = `Extract fields from an IRS Form W-9.
 - address: line 5 and 6 together.
 - tin_type: "ssn" or "ein", from the Part I box that holds a number. Never output the number itself.
 - signed: true only when Part II shows a signature.`;
+
+export const W9_KEYWORDS: string[] = [];

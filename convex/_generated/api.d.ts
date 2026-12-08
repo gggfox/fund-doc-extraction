@@ -10,6 +10,7 @@
 
 import type * as events from "../events.js";
 import type * as jobs from "../jobs.js";
+import type * as progress from "../progress.js";
 import type * as review from "../review.js";
 import type * as stageActions from "../stageActions.js";
 import type * as stages from "../stages.js";
@@ -25,6 +26,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   events: typeof events;
   jobs: typeof jobs;
+  progress: typeof progress;
   review: typeof review;
   stageActions: typeof stageActions;
   stages: typeof stages;

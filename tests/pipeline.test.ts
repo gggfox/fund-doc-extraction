@@ -37,13 +37,11 @@ describe("pipeline", () => {
     expect(r.issues.map((i) => i.code)).toContain("rule_unsigned");
   });
 
-  it("sends unsupported types and stubs to review without extraction", async () => {
+  it("sends unsupported types to review without extraction", async () => {
     const llm = recordedLlm({ classification: () => ({ doc_type: "other", confidence: 0.9 }) });
     const r = await runPipeline(golden.pages, llm);
     expect(r.status).toBe("needs_review");
     expect(llm.calls).toHaveLength(1);
-    const lpa = recordedLlm({ classification: () => ({ doc_type: "lpa", confidence: 0.9 }) });
-    expect((await runPipeline(golden.pages, lpa)).issues[0]?.code).toBe("extractor_not_implemented");
   });
 
   it("flags low classification confidence", async () => {

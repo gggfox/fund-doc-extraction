@@ -3,7 +3,9 @@ import { CONFIG } from "../src/config";
 import type { Stage } from "../src/lib/stages/types";
 import { ZERO_USAGE } from "../src/lib/llm";
 import { evaluateStage } from "../src/lib/stages/logic";
-import { collectFields } from "../src/lib/verify";
+import { collectFields, fieldGuards } from "../src/lib/verify";
+import { guard, type GuardResult } from "../src/lib/guards";
+import { runKey } from "../src/lib/runKey";
 import { reviewStatus } from "../src/lib/review";
 import type { Issue } from "../src/lib/types";
 import { readEnv } from "../src/lib/env";
@@ -13,7 +15,7 @@ import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
 import { canDocEvent } from "../src/lib/docStatus";
 import { sendDocEvent } from "./docStatus";
-import { vUsage } from "./schema";
+import { beginStep, endStep, failRunningSteps } from "./progress";
 
 const schedule = (ctx: MutationCtx) => async (event: WideEvent): Promise<void> => {
   await ctx.scheduler.runAfter(0, internal.events.emit, { event });
@@ -23,13 +25,19 @@ function mutationStep<T>(
   ctx: MutationCtx,
   name: Stage,
   jobId: Id<"jobs">,
-  run: (enrich: Enricher) => Promise<T>,
+  run: (enrich: Enricher, guards: GuardResult[]) => Promise<T>,
 ): Promise<T> {
+  const guards: GuardResult[] = [];
   return instrument(
     { event: "pipeline_step", requestId: `${jobId}:${name}`, env: readEnv(process.env) },
     { step: name, job: { id: jobId } },
     schedule(ctx),
-    run,
+    async (enrich) => {
+      const stepRunId = await beginStep(ctx, jobId, name);
+      const out = await run(enrich, guards);
+      await endStep(ctx, stepRunId, "succeeded", { guards });
+      return out;
+    },
   );
 }
 
@@ -93,24 +101,6 @@ export const savePages = internalMutation({
   },
 });
 
-export const addUsage = internalMutation({
-  args: { jobId: v.id("jobs"), usage: vUsage, stage: v.string() },
-  handler: async (ctx, { jobId, usage, stage }) => {
-    const job = await ctx.db.get(jobId);
-    if (!job) return;
-    const prev = job.usage ?? ZERO_USAGE;
-    await ctx.db.patch(jobId, {
-      stage,
-      usage: {
-        promptTokens: prev.promptTokens + usage.promptTokens,
-        completionTokens: prev.completionTokens + usage.completionTokens,
-        cachedTokens: prev.cachedTokens + usage.cachedTokens,
-        costUsd: prev.costUsd + usage.costUsd,
-      },
-    });
-  },
-});
-
 export const review = internalMutation({
   args: { jobId: v.id("jobs"), issues: v.any() },
   handler: (ctx, { jobId, issues }) => mutationStep(ctx, "review", jobId, async (enrich) => {
@@ -133,11 +123,22 @@ export const store = internalMutation({
     status: v.union(v.literal("complete"), v.literal("needs_review")),
     validationRetries: v.number(),
   },
-  handler: (ctx, { jobId, validationRetries, ...result }) => mutationStep(ctx, "store", jobId, async (enrich) => {
+  handler: (ctx, { jobId, validationRetries, ...result }) => mutationStep(ctx, "store", jobId, async (enrich, guards) => {
     const job = await ctx.db.get(jobId);
     if (!job) throw new Error("Job not found.");
     const schemaVersions = CONFIG.versions.schema as Record<string, number>;
+    const idempotencyKey = runKey(job.sha256, result.docType);
+    const prior = await ctx.db
+      .query("extractionRuns")
+      .withIndex("by_idempotency_key", (q) => q.eq("idempotencyKey", idempotencyKey))
+      .first();
+    if (prior) {
+      guards.push(guard("idempotent_hit", true, "A run exists for this file, prompt version and schema version."));
+      enrich({ run: { id: prior._id, idempotent_hit: true } });
+      return { runId: prior._id };
+    }
     const runId = await ctx.db.insert("extractionRuns", {
+      idempotencyKey,
       jobId,
       docType: result.docType,
       promptVersion: CONFIG.versions.prompt,
@@ -160,6 +161,7 @@ export const store = internalMutation({
         status: f.status,
         ...(f.evidence ? { quote: f.evidence.quote, page: f.evidence.page } : {}),
         confidence: f.confidence,
+        guards: fieldGuards(path, result.issues as Issue[]),
       });
     }
     await ctx.db.patch(jobId, {
@@ -228,6 +230,7 @@ export const markFailed = internalMutation({
     const job = await ctx.db.get(jobId);
     if (job && canDocEvent(job.status, { type: "FAIL" })) await sendDocEvent(ctx, jobId, { type: "FAIL" });
     await ctx.db.patch(jobId, { error: error.slice(0, CONFIG.limits.eventErrorChars) });
+    await failRunningSteps(ctx, jobId, error);
     const event = buildEvent(
       {
         event: "document_run",

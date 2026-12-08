@@ -1,4 +1,5 @@
 import type { Classification, DocType, Issue, ReviewStatus } from "../types";
+import type { GuardResult } from "../guards";
 import type { LlmUsage } from "../llm";
 
 export const STAGES = [
@@ -14,15 +15,25 @@ export const STAGES = [
 ] as const;
 export type Stage = (typeof STAGES)[number];
 
-export type Halt = { ok: false; issue: Issue };
+export type Halt = { ok: false; issue: Issue; usage?: LlmUsage; guards?: GuardResult[] };
 
 export type ParseOut = { pageCount: number };
-export type ClassifyOut = { ok: true; classification: Classification; usage: LlmUsage } | Halt;
-export type EvidenceOut = { text: string; strategy: "whole_document" | "truncated"; issues: Issue[] };
+export type ContextPath = "whole_document" | "section_retrieval" | "truncated";
+export type ClassifyOut = { ok: true; classification: Classification; usage: LlmUsage; guards: GuardResult[] } | Halt;
+export type EvidenceOut = {
+  text: string;
+  strategy: ContextPath;
+  issues: Issue[];
+  guards: GuardResult[];
+  tokens: number;
+  budgetTokens: number;
+  sectionsIncluded: number;
+  sectionsTotal: number;
+};
 export type ExtractOut =
-  | { ok: true; doc: Record<string, unknown>; usage: LlmUsage; validationRetries: number }
+  | { ok: true; doc: Record<string, unknown>; usage: LlmUsage; validationRetries: number; guards: GuardResult[] }
   | Halt;
-export type VerifyOut = { issues: Issue[] };
+export type VerifyOut = { issues: Issue[]; guards: GuardResult[] };
 export type ReviewOut = { status: ReviewStatus };
 export type StoreIn = {
   docType: DocType;
