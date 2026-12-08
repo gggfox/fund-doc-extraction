@@ -1,4 +1,5 @@
 import { CONFIG } from "../config";
+import { numbersIn } from "./normalize";
 import type { ExtractedField, Issue, Page } from "./types";
 
 export function normalize(s: string): string {
@@ -79,6 +80,10 @@ export function verifyField(path: string, f: ExtractedField, pages: Page[]): Iss
       } else if (quoteSimilarity(f.evidence.quote, page.text) < CONFIG.thresholds.minQuoteSimilarity) {
         add("quote_not_on_page", `Quote not found on page ${f.evidence.page}.`);
       }
+    }
+    if (typeof f.value === "number" && f.evidence !== null) {
+      const inQuote = numbersIn(f.evidence.quote).some((n) => Math.abs(n - (f.value as number)) < 1e-9);
+      if (!inQuote) add("value_not_in_quote", "Number does not match the number in the quote.");
     }
     if (f.confidence < CONFIG.thresholds.minFieldConfidence) {
       add("low_confidence", `Confidence ${f.confidence} is below the limit.`);

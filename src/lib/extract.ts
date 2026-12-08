@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { CONFIG } from "../config";
-import type { LlmClient } from "./llm";
-import type { Page } from "./types";
-import { pagesToPrompt } from "./parse";
+import { addUsage, ZERO_USAGE, type LlmClient, type LlmUsage } from "./llm";
+import { parseWithNumberCoercion } from "./normalize";
 
 const SYSTEM = `You extract fields from a document.
 For each field give: value, status, evidence and confidence.
@@ -13,26 +12,30 @@ Never guess. Never invent a quote.`;
 
 export class ExtractionError extends Error {}
 
+export type ExtractResult = { doc: unknown; usage: LlmUsage; validationRetries: number };
+
 export async function extract(
-  pages: Page[],
+  context: string,
   llm: LlmClient,
   def: { schema: z.ZodType; instructions: string },
   name: string,
-): Promise<unknown> {
+): Promise<ExtractResult> {
   const jsonSchema = z.toJSONSchema(def.schema);
-  const base = `${def.instructions}\n\nDocument:\n${pagesToPrompt(pages, CONFIG.limits.maxPromptChars)}`;
+  const base = `${def.instructions}\n\nDocument:\n${context}`;
   let user = base;
   let lastError = "";
+  let usage = ZERO_USAGE;
   for (let attempt = 0; attempt <= CONFIG.limits.extractValidationRetries; attempt++) {
-    const raw = await llm.completeJson({
+    const res = await llm.completeJson({
       model: CONFIG.models.extract,
       system: SYSTEM,
       user,
       schemaName: name,
       jsonSchema,
     });
+    usage = addUsage(usage, res.usage);
     try {
-      return def.schema.parse(JSON.parse(raw));
+      return { doc: parseWithNumberCoercion(def.schema, JSON.parse(res.text)), usage, validationRetries: attempt };
     } catch (e) {
       lastError = e instanceof Error ? e.message : String(e);
       user = `${base}\n\nYour previous answer failed validation:\n${lastError.slice(0, 2000)}\nFix it.`;

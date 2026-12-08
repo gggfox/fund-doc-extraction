@@ -1,0 +1,61 @@
+import { CONFIG } from "../../config";
+import { DOC_TYPE_DEFS } from "../doctypes";
+import type { Classification, Issue, PipelineResult } from "../types";
+import type { StageOps, StoreIn } from "./types";
+
+export type RunOutcome = PipelineResult & { runId: string };
+
+export async function runStages(ops: StageOps, jobId: string): Promise<RunOutcome> {
+  await ops.ingest(jobId);
+  await ops.parse(jobId);
+
+  const cls = await ops.classify(jobId);
+  if (!cls.ok) return finish(ops, jobId, null, "other", null, [cls.issue], 0);
+  const classification = cls.classification;
+  const issues: Issue[] = [];
+  if (classification.confidence < CONFIG.thresholds.minClassifyConfidence) {
+    issues.push({ path: "doc_type", code: "low_classify_confidence", message: "Low classification confidence." });
+  }
+  if (classification.doc_type === "other") {
+    issues.push({ path: "doc_type", code: "unsupported_doc_type", message: "Document type is not supported." });
+    return finish(ops, jobId, classification, "other", null, issues, 0);
+  }
+  const docType = classification.doc_type;
+  if (!DOC_TYPE_DEFS[docType].enabled) {
+    issues.push({ path: "doc_type", code: "extractor_not_implemented", message: `Extractor for ${docType} is a stub.` });
+    return finish(ops, jobId, classification, docType, null, issues, 0);
+  }
+
+  const evidence = await ops.evidence(jobId, docType);
+  issues.push(...evidence.issues);
+  const ext = await ops.extract(jobId, docType, evidence.text);
+  if (!ext.ok) {
+    issues.push(ext.issue);
+    return finish(ops, jobId, classification, docType, null, issues, 0);
+  }
+  const verified = await ops.verify(jobId, docType, ext.doc);
+  issues.push(...verified.issues);
+  return finish(ops, jobId, classification, docType, ext.doc, issues, ext.validationRetries);
+}
+
+async function finish(
+  ops: StageOps,
+  jobId: string,
+  classification: Classification | null,
+  docType: StoreIn["docType"],
+  fields: Record<string, unknown> | null,
+  issues: Issue[],
+  validationRetries: number,
+): Promise<RunOutcome> {
+  const { status } = await ops.review(jobId, issues);
+  const { runId } = await ops.store(jobId, { docType, classification, fields, issues, status, validationRetries });
+  await ops.evaluate(jobId, runId);
+  return {
+    runId,
+    docType,
+    classification: classification ?? { doc_type: "other", confidence: 0 },
+    fields,
+    issues,
+    status,
+  };
+}

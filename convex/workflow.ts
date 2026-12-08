@@ -1,0 +1,63 @@
+import { vWorkflowId, WorkflowManager, type WorkflowCtx } from "@convex-dev/workflow";
+import { vResultValidator } from "@convex-dev/workpool";
+import { v } from "convex/values";
+import { CONFIG } from "../src/config";
+import { runStages } from "../src/lib/stages/run";
+import type { StageOps } from "../src/lib/stages/types";
+import { components, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { internalMutation, type MutationCtx } from "./_generated/server";
+
+export const workflow = new WorkflowManager(components.workflow, {
+  workpoolOptions: { maxParallelism: CONFIG.limits.workflowParallelism },
+});
+
+const R = CONFIG.retries;
+
+function convexOps(step: WorkflowCtx): StageOps {
+  const id = (s: string) => s as Id<"jobs">;
+  return {
+    ingest: (jobId) => step.runMutation(internal.stages.ingest, { jobId: id(jobId) }),
+    parse: (jobId) => step.runAction(internal.stageActions.parse, { jobId: id(jobId) }, { retry: R.parse }),
+    classify: (jobId) => step.runAction(internal.stageActions.classify, { jobId: id(jobId) }, { retry: R.classify }),
+    evidence: (jobId, docType) =>
+      step.runAction(internal.stageActions.evidence, { jobId: id(jobId), docType }, { retry: R.evidence }),
+    extract: (jobId, docType, context) =>
+      step.runAction(internal.stageActions.extract, { jobId: id(jobId), docType, context }, { retry: R.extract }),
+    verify: (jobId, docType, doc) =>
+      step.runAction(internal.stageActions.verify, { jobId: id(jobId), docType, doc }, { retry: R.verify }),
+    review: (jobId, issues) => step.runMutation(internal.stages.review, { jobId: id(jobId), issues }),
+    store: async (jobId, input) => {
+      const { runId } = await step.runMutation(internal.stages.store, { jobId: id(jobId), ...input });
+      return { runId };
+    },
+    evaluate: (jobId, runId) =>
+      step.runMutation(internal.stages.evaluate, { jobId: id(jobId), runId: runId as Id<"extractionRuns"> }),
+  };
+}
+
+export const processDocument = workflow.define({
+  args: { jobId: v.id("jobs") },
+  handler: async (step, { jobId }): Promise<void> => {
+    await runStages(convexOps(step), jobId);
+  },
+});
+
+export const onDone = internalMutation({
+  args: { workflowId: vWorkflowId, result: vResultValidator, context: v.object({ jobId: v.id("jobs") }) },
+  handler: async (ctx, { result, context }): Promise<void> => {
+    if (result.kind === "success") return;
+    const error = result.kind === "failed" ? result.error : "Workflow was canceled.";
+    await ctx.runMutation(internal.stages.markFailed, { jobId: context.jobId, error });
+  },
+});
+
+export async function startProcessing(ctx: MutationCtx, jobId: Id<"jobs">): Promise<void> {
+  const workflowId = await workflow.start(
+    ctx,
+    internal.workflow.processDocument,
+    { jobId },
+    { onComplete: internal.workflow.onDone, context: { jobId } },
+  );
+  await ctx.db.patch(jobId, { workflowId, status: "queued" });
+}

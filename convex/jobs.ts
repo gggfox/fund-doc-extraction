@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
-import { internal } from "./_generated/api";
-import { internalMutation, mutation, query } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
+import { startProcessing } from "./workflow";
 
 export const generateUploadUrl = mutation({
   args: {},
@@ -9,8 +9,12 @@ export const generateUploadUrl = mutation({
 });
 
 export const register = mutation({
-  args: { storageId: v.id("_storage"), filename: v.string() },
-  handler: async (ctx, { storageId, filename }) => {
+  args: {
+    storageId: v.id("_storage"),
+    filename: v.string(),
+    parentDocumentId: v.optional(v.id("jobs")),
+  },
+  handler: async (ctx, { storageId, filename, parentDocumentId }) => {
     const meta = await ctx.db.system.get("_storage", storageId);
     if (!meta) throw new Error("File not found.");
     const reject = async (message: string) => {
@@ -33,9 +37,9 @@ export const register = mutation({
       filename: filename.slice(0, 200),
       sha256: meta.sha256,
       status: "queued",
-      attempts: 0,
+      parentDocumentId,
     });
-    await ctx.scheduler.runAfter(0, internal.pipeline.run, { jobId });
+    await startProcessing(ctx, jobId);
     return { jobId, deduped: false };
   },
 });
@@ -50,44 +54,12 @@ export const list = query({
   handler: async (ctx) => ctx.db.query("jobs").order("desc").take(CONFIG.limits.listJobs),
 });
 
-export const start = internalMutation({
+export const reprocess = mutation({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) => {
     const job = await ctx.db.get(jobId);
-    if (!job || job.status === "complete" || job.status === "needs_review" || job.status === "failed") {
-      return null;
-    }
-    await ctx.db.patch(jobId, { status: "running", attempts: job.attempts + 1 });
-    return { storageId: job.storageId };
-  },
-});
-
-export const finish = internalMutation({
-  args: {
-    jobId: v.id("jobs"),
-    status: v.union(v.literal("complete"), v.literal("needs_review")),
-    docType: v.string(),
-    classification: v.any(),
-    fields: v.any(),
-    issues: v.any(),
-    pageCount: v.number(),
-  },
-  handler: async (ctx, { jobId, ...result }) => {
-    await ctx.db.patch(jobId, { ...result, error: undefined });
-  },
-});
-
-export const fail = internalMutation({
-  args: { jobId: v.id("jobs"), error: v.string() },
-  handler: async (ctx, { jobId, error }) => {
-    const job = await ctx.db.get(jobId);
-    if (!job) return;
-    const { jobMaxAttempts, jobRetryBaseMs } = CONFIG.limits;
-    if (job.attempts < jobMaxAttempts) {
-      await ctx.db.patch(jobId, { status: "queued", error: error.slice(0, 500) });
-      await ctx.scheduler.runAfter(jobRetryBaseMs * 2 ** (job.attempts - 1), internal.pipeline.run, { jobId });
-    } else {
-      await ctx.db.patch(jobId, { status: "failed", error: error.slice(0, 500) });
-    }
+    if (!job) throw new Error("Job not found.");
+    if (job.status === "queued" || job.status === "running") throw new Error("Job is still running.");
+    await startProcessing(ctx, jobId);
   },
 });

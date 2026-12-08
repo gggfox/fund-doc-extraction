@@ -2,39 +2,50 @@
 
 LLM document extraction pipeline. It classifies a PDF, extracts fields with evidence, checks the evidence in code, and marks the result for human review when a check fails.
 
-Stack: TypeScript, Convex (database, file storage, scheduled actions), Zod, React with Vite, OpenRouter for LLM calls.
+Stack: TypeScript, Convex (database, file storage, workflow component), Zod, React with Vite, OpenRouter for LLM calls.
 
 ## Architecture
+
+The pipeline is a durable Convex workflow (`@convex-dev/workflow`). Each stage is one step with its own retry limit. The workflow saves the result of each step. After a crash, it continues at the next step.
 
 ```mermaid
 flowchart LR
   UI[React UI] -->|upload PDF| ST[(Convex file storage)]
   UI -->|register| J[jobs.register]
   J -->|SHA-256 dedupe| DB[(jobs table)]
-  J -->|scheduler.runAfter| A[pipeline.run action]
-  A --> P[parse: text per page]
-  P --> C[classify: small model]
-  C -->|w9| E[extract: Zod schema, 1 retry]
-  C -->|other or stub type| R
-  E --> V[verify: quote on page, rules]
-  V --> R{review status}
-  R -->|no issues| OK[complete]
-  R -->|any issue| NR[needs_review]
-  OK --> DB
-  NR --> DB
-  A -->|error| F[bounded job retry, then failed]
-  A <-->|JSON schema output| OR[OpenRouter]
+  J -->|workflow.start| W{{processDocument workflow}}
+  W --> S1[1 ingest: validate file]
+  S1 --> S2[2 parse: text per page]
+  S2 --> S3[3 classify: small model]
+  S3 -->|w9| S4[4 evidence: whole document]
+  S3 -->|other, stub type, budget| S7
+  S4 --> S5[5 extract: Zod, 1 retry, numbers normalized]
+  S5 --> S6[6 verify: quote, rules, number vs quote]
+  S6 --> S7[7 review: needs_review or complete]
+  S7 --> S8[8 store: immutable run and field evidence]
+  S8 --> S9[9 evaluate: score against human corrections]
+  S5 <-->|JSON schema output| OR[OpenRouter]
+  S3 <--> OR
+  S8 --> DB
+  W -->|retries used up| F[onDone: job failed]
+  S7 -.->|human fix| C[review.correct: saves eval case]
+  C -.-> S9
+  G[npm run eval: golden set, CI gate] -.-> S9
 ```
 
-| Module | File | Job |
-| --- | --- | --- |
-| ingest | `convex/jobs.ts` | Check type and size. Dedupe by SHA-256. Create job. Retry with a limit. |
-| parse | `src/lib/parse.ts` | Text for each page. OCR plug-in point is marked in the file. |
-| classify | `src/lib/classify.ts` | `w9`, `lpa` or `other`, with confidence. |
-| extract | `src/lib/extract.ts` | Zod schema for each doc type. One retry with the validation error. |
-| verify | `src/lib/verify.ts` | Fuzzy quote check on the cited page. Business rule hook. |
-| review | `src/lib/review.ts` | `needs_review` when any check fails. |
-| reference graph | `src/lib/refgraph.ts` | Section split, "Section X" references, defined terms. |
+| Stage | Where | Job | Retry limit |
+| --- | --- | --- | --- |
+| 1 ingest | `convex/stages.ts` | Check type and size. `jobs.register` dedupes by SHA-256 before the workflow starts. | none (mutation) |
+| 2 parse | `src/lib/parse.ts` | Text for each page. Hook for OCR or a layout parser. Stores pages in the `pages` table. | 2 |
+| 3 classify | `src/lib/classify.ts` | `w9`, `lpa` or `other`, with confidence. | 3 |
+| 4 evidence | `src/lib/stages/evidence.ts` | Whole document in the context. Stub hook for section chunks, hybrid search and rerank. Adds referenced sections from the reference graph. | 2 |
+| 5 extract | `src/lib/extract.ts` | Zod schema. `null` with `found`, `not_found` or `ambiguous`. One retry with the validation error. Numbers are normalized in code. | 3 |
+| 6 verify | `src/lib/verify.ts` | Quote on its page. Business rules. A number that is not in its quote goes to review. | 2 |
+| 7 review | `convex/stages.ts`, `convex/review.ts` | `needs_review` status. `review.correct` saves a human fix and an eval case. | none (mutation) |
+| 8 store | `convex/stages.ts` | Immutable `extractionRuns` row with `prompt_version` and `schema_version`. Rows in `fieldEvidence`. `parentDocumentId` links a side letter to an LPA. | none (mutation) |
+| 9 evaluate | `convex/stages.ts`, `scripts/eval.ts` | Online: score the run against human corrections for the same file. Offline: golden set with per-field precision and recall. CI gate. | none (mutation) |
+
+Stubs are marked with `TODO` in the code: the OCR hook in `parse.ts`, `retrieveSections` in `evidence.ts` and the LPA extractor.
 
 Each field has this shape: `{ value | null, status: found | not_found | ambiguous, evidence: { quote, page }, confidence }`.
 
@@ -48,6 +59,21 @@ Each field has this shape: `{ value | null, status: found | not_found | ambiguou
 
 Models are set in `src/config.ts` (`CONFIG.models`). Change the id to swap a model.
 
+## Limits
+
+Every limit is in `src/config.ts`.
+
+| Limit | Value | Effect |
+| --- | --- | --- |
+| `maxFileBytes` | 20 MB | `register` rejects the file. |
+| `maxPages` | 100 | `parse` fails the step. |
+| `maxTokensPerDoc` | 200,000 | The next LLM stage stops. The job goes to `needs_review` with `budget_exceeded`. |
+| `maxCostUsdPerDoc` | 1 USD | Same as above. |
+| `workflowParallelism` | 5 | Workpool runs at most 5 steps at the same time. |
+| `retries.*` | 2 or 3 attempts | Exponential backoff for each action step. |
+| `extractValidationRetries` | 1 | One retry with the validation error. |
+| `maxEvidenceRows`, `maxEvalCasesPerDoc` | 500, 200 | Bound the rows that one document writes. |
+
 ## Checks
 
 | Command | Purpose |
@@ -55,7 +81,7 @@ Models are set in `src/config.ts` (`CONFIG.models`). Change the id to swap a mod
 | `npm run typecheck` | Types for the app and for Convex. |
 | `npm run lint` | ESLint. |
 | `npm test` | Unit tests. No network. The LLM client is mocked. |
-| `npm run eval` | Golden set with recorded LLM output. Prints accuracy for each field. |
+| `npm run eval` | Golden set with recorded LLM output. Prints precision and recall for each field. Exits with an error when precision is below 100% or recall is below 80%. |
 | `npm run eval -- --live` | Same golden set with the real model. Needs `OPENROUTER_API_KEY` in your shell. Costs money. |
 
 Fixtures: `fixtures/fw9.pdf` is the blank IRS Form W-9 (US government work, public domain). `fixtures/eval/w9-filled.json` is a synthetic filled form with fictional data.
@@ -79,7 +105,10 @@ The repo is public, so do not run the deploy job for pull requests from forks.
 - **Evidence for every field.** The model must quote the text and give the page. Code then checks the quote. This catches invented values. A wrong value with a real quote still passes, so rules and review remain needed.
 - **Fuzzy quote match.** Text is normalized (case, whitespace, quotes). Then a bigram similarity over sliding windows tolerates small PDF text differences. Limits for quote length and window count keep the cost bounded.
 - **Review, not retry loops.** The extractor retries once with the validation error. After that, a failed check sends the result to a person.
-- **Convex actions run at most once.** Convex does not retry actions by itself. The job table keeps `attempts`. `jobs.fail` schedules the next try with backoff, up to `jobMaxAttempts`.
+- **Convex workflow component.** Convex does not retry actions by itself. The workflow component saves each step result and retries each action step with a limit. It needs no extra infrastructure. It runs in the same deployment as the data. Temporal is better for very long jobs at large scale. BullMQ needs Redis. Inngest and Trigger.dev need a second service and a second place for logs. Convex workflow has fewer features, but it fits this size.
+- **Pages in the database.** Steps pass `jobId`, not page text. The workflow journal stays small.
+- **Immutable runs.** Each run writes a new `extractionRuns` row with `prompt_version` and `schema_version`. A human correction changes the job view and adds an eval case. It does not change the run.
+- **Budget stops are review, not errors.** A token or cost limit returns an issue. The job goes to a person and the step does not retry.
 - **SHA-256 dedupe.** Convex computes the hash of each stored file. The same file does not run twice.
 - **Pure core in `src/lib`.** The pipeline takes pages and an `LlmClient`. Tests and the eval use a recorded client. No test uses the network.
 - **Structured outputs.** Requests use `response_format: json_schema` with `strict: true`. `provider.require_parameters` makes OpenRouter pick only providers that support it. Zod still validates the output.
@@ -97,8 +126,7 @@ The LPA schema in `src/lib/schemas/lpa.ts` is a stub: management fee schedule (r
 
 1. Read form field values and annotations in the parser.
 2. Add an OCR or layout parser for scanned pages (plug-in point in `parse.ts`).
-3. Finish the LPA extractor with the reference graph and chunking for long documents.
+3. Finish the LPA extractor and the section retrieval stub in `evidence.ts` with the reference graph and chunking for long documents.
 4. Add human review actions in the UI (accept, edit, reject) and store the audit trail.
 5. Grow the golden set. Record real model output and track accuracy for each model.
-6. Add cost and latency counters for each job.
 7. Add authentication and per-user access to jobs.
