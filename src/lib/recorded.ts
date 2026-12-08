@@ -12,7 +12,7 @@ export function recordedLlm(
       if (!h) throw new Error(`No recorded response for ${req.schemaName}`);
       const out = h(req);
       const text = typeof out === "string" ? out : JSON.stringify(out);
-      return { text, usage: { promptTokens: 100, completionTokens: 50, costUsd: 0.001 } };
+      return { text, usage: { promptTokens: 100, completionTokens: 50, cachedTokens: 10, costUsd: 0.001 } };
     },
   };
 }

@@ -12,6 +12,7 @@ export const jobStatus = v.union(
 export const vUsage = v.object({
   promptTokens: v.number(),
   completionTokens: v.number(),
+  cachedTokens: v.number(),
   costUsd: v.number(),
 });
 

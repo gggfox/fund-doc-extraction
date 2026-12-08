@@ -18,7 +18,7 @@ export function splitSections(text: string): Section[] {
   const marks = [...text.matchAll(HEADING)].map((m) => ({
     id: m[1]!,
     title: m[2]!.trim(),
-    start: m.index!,
+    start: m.index,
   }));
   return marks.map((m, i) => {
     const end = marks[i + 1]?.start ?? text.length;
