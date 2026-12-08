@@ -73,7 +73,7 @@ function JobDetail({ jobId }: { jobId: Id<"jobs"> }) {
     <section>
       <h2>{job.filename}</h2>
       <p>
-        Status: <span className={`badge ${job.status}`}>{job.status}</span> | Attempts: {job.attempts}
+        Status: <span className={`badge ${job.status}`}>{job.status}</span> | Stage: {job.stage ?? "none"} | Cost: ${(job.usage?.costUsd ?? 0).toFixed(4)}
       </p>
       {job.error && <p className="error">{job.error}</p>}
       {job.docType && (

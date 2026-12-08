@@ -8,8 +8,20 @@ export type LlmRequest = {
   jsonSchema: Record<string, unknown>;
 };
 
+export type LlmUsage = { promptTokens: number; completionTokens: number; costUsd: number };
+
+export const ZERO_USAGE: LlmUsage = { promptTokens: 0, completionTokens: 0, costUsd: 0 };
+
+export const addUsage = (a: LlmUsage, b: LlmUsage): LlmUsage => ({
+  promptTokens: a.promptTokens + b.promptTokens,
+  completionTokens: a.completionTokens + b.completionTokens,
+  costUsd: a.costUsd + b.costUsd,
+});
+
+export type LlmResult = { text: string; usage: LlmUsage };
+
 export interface LlmClient {
-  completeJson(req: LlmRequest): Promise<string>;
+  completeJson(req: LlmRequest): Promise<LlmResult>;
 }
 
 type FetchFn = typeof fetch;
@@ -40,14 +52,26 @@ export function openRouterClient(apiKey: string, fetchFn: FetchFn = fetch): LlmC
               json_schema: { name: req.schemaName, strict: true, schema: req.jsonSchema },
             },
             provider: { require_parameters: true },
+            usage: { include: true },
           }),
         });
         if (res.ok) {
           const body = (await res.json()) as {
             choices?: { message?: { content?: string } }[];
+            usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
           };
           const content = body.choices?.[0]?.message?.content;
-          if (typeof content === "string") return content;
+          if (typeof content === "string") {
+            const u = body.usage ?? {};
+            return {
+              text: content,
+              usage: {
+                promptTokens: u.prompt_tokens ?? 0,
+                completionTokens: u.completion_tokens ?? 0,
+                costUsd: u.cost ?? 0,
+              },
+            };
+          }
           lastError = "empty response";
           continue;
         }

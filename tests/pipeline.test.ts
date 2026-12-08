@@ -10,6 +10,7 @@ import { runPipeline } from "../src/lib/pipeline";
 import { recordedLlm } from "../src/lib/recorded";
 import { quoteSimilarity } from "../src/lib/verify";
 
+const context = "[Page 1]\nplaceholder";
 const golden = JSON.parse(readFileSync("fixtures/eval/w9-filled.json", "utf8")) as GoldenCase;
 
 describe("pipeline", () => {
@@ -56,7 +57,8 @@ describe("pipeline", () => {
 
   it("scores the golden case at 100%", async () => {
     const r = await evalCase(golden);
-    expect(r.accuracy).toBe(1);
+    expect(r.total.precision).toBe(1);
+    expect(r.total.recall).toBe(1);
   });
 });
 
@@ -64,14 +66,14 @@ describe("extract retry", () => {
   it("retries once with the validation error, then succeeds", async () => {
     let n = 0;
     const llm = recordedLlm({ w9: () => (++n === 1 ? { name: 1 } : golden.llm.w9) });
-    await extract(golden.pages, llm, DOC_TYPE_DEFS.w9, "w9");
+    await extract(context, llm, DOC_TYPE_DEFS.w9, "w9");
     expect(llm.calls).toHaveLength(2);
     expect(llm.calls[1]!.user).toContain("failed validation");
   });
 
   it("gives up after one retry", async () => {
     const llm = recordedLlm({ w9: () => "not json" });
-    await expect(extract(golden.pages, llm, DOC_TYPE_DEFS.w9, "w9")).rejects.toThrow(ExtractionError);
+    await expect(extract(context, llm, DOC_TYPE_DEFS.w9, "w9")).rejects.toThrow(ExtractionError);
     expect(llm.calls).toHaveLength(2);
   });
 });
@@ -79,7 +81,7 @@ describe("extract retry", () => {
 describe("classify", () => {
   it("validates the model output", async () => {
     const llm = recordedLlm({ classification: () => ({ doc_type: "w9", confidence: 0.9 }) });
-    expect((await classify(golden.pages, llm)).doc_type).toBe("w9");
+    expect((await classify(golden.pages, llm)).classification.doc_type).toBe("w9");
     const bad = recordedLlm({ classification: () => ({ doc_type: "invoice", confidence: 0.9 }) });
     await expect(classify(golden.pages, bad)).rejects.toThrow();
   });
@@ -116,7 +118,8 @@ describe("openRouterClient", () => {
     }) as unknown as typeof fetch;
     const client = openRouterClient("test-key", fake);
     const out = await client.completeJson({ model: "m", system: "s", user: "u", schemaName: "x", jsonSchema: {} });
-    expect(out).toBe("{}");
+    expect(out.text).toBe("{}");
+    expect(out.usage.promptTokens).toBe(0);
     expect(calls).toHaveLength(2);
     expect((calls[0] as any).response_format.json_schema.strict).toBe(true);
   }, 10_000);

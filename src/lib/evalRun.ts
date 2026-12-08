@@ -1,3 +1,4 @@
+import { metrics, scoreFields, total, type FieldScore, type Metrics } from "./evalMetrics";
 import { runPipeline } from "./pipeline";
 import { recordedLlm } from "./recorded";
 import type { LlmClient } from "./llm";
@@ -12,8 +13,8 @@ export type GoldenCase = {
 
 export type EvalReport = {
   name: string;
-  perField: Record<string, boolean>;
-  accuracy: number;
+  perField: Record<string, FieldScore & Metrics>;
+  total: Metrics;
   status: string;
   issues: number;
 };
@@ -24,16 +25,11 @@ export function recordedClient(c: GoldenCase): LlmClient {
 
 export async function evalCase(c: GoldenCase, llm: LlmClient = recordedClient(c)): Promise<EvalReport> {
   const result = await runPipeline(c.pages, llm);
-  const fields = (result.fields ?? {}) as Record<string, { value: unknown }>;
-  const perField = Object.fromEntries(
-    Object.entries(c.expected).map(([k, v]) => [k, fields[k]?.value === v]),
-  );
-  const hits = Object.values(perField).filter(Boolean).length;
-  const total = Object.keys(perField).length;
+  const scores = scoreFields(c.expected, (result.fields ?? {}) as Record<string, { value: unknown; status?: string }>);
   return {
     name: c.name,
-    perField,
-    accuracy: total === 0 ? 0 : hits / total,
+    perField: Object.fromEntries(Object.entries(scores).map(([k, s]) => [k, { ...s, ...metrics(s) }])),
+    total: metrics(total(scores)),
     status: result.status,
     issues: result.issues.length,
   };
