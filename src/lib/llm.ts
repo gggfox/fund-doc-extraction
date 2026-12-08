@@ -8,13 +8,14 @@ export type LlmRequest = {
   jsonSchema: Record<string, unknown>;
 };
 
-export type LlmUsage = { promptTokens: number; completionTokens: number; costUsd: number };
+export type LlmUsage = { promptTokens: number; completionTokens: number; cachedTokens: number; costUsd: number };
 
-export const ZERO_USAGE: LlmUsage = { promptTokens: 0, completionTokens: 0, costUsd: 0 };
+export const ZERO_USAGE: LlmUsage = { promptTokens: 0, completionTokens: 0, cachedTokens: 0, costUsd: 0 };
 
 export const addUsage = (a: LlmUsage, b: LlmUsage): LlmUsage => ({
   promptTokens: a.promptTokens + b.promptTokens,
   completionTokens: a.completionTokens + b.completionTokens,
+  cachedTokens: a.cachedTokens + b.cachedTokens,
   costUsd: a.costUsd + b.costUsd,
 });
 
@@ -58,7 +59,12 @@ export function openRouterClient(apiKey: string, fetchFn: FetchFn = fetch): LlmC
         if (res.ok) {
           const body = (await res.json()) as {
             choices?: { message?: { content?: string } }[];
-            usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
+            usage?: {
+              prompt_tokens?: number;
+              completion_tokens?: number;
+              cost?: number;
+              prompt_tokens_details?: { cached_tokens?: number };
+            };
           };
           const content = body.choices?.[0]?.message?.content;
           if (typeof content === "string") {
@@ -68,6 +74,7 @@ export function openRouterClient(apiKey: string, fetchFn: FetchFn = fetch): LlmC
               usage: {
                 promptTokens: u.prompt_tokens ?? 0,
                 completionTokens: u.completion_tokens ?? 0,
+                cachedTokens: u.prompt_tokens_details?.cached_tokens ?? 0,
                 costUsd: u.cost ?? 0,
               },
             };

@@ -10,7 +10,7 @@ export async function runStages(ops: StageOps, jobId: string): Promise<RunOutcom
   await ops.parse(jobId);
 
   const cls = await ops.classify(jobId);
-  if (!cls.ok) return finish(ops, jobId, null, "other", null, [cls.issue], 0);
+  if (!cls.ok) return finish(ops, jobId, { classification: null, docType: "other", fields: null, issues: [cls.issue], validationRetries: 0 });
   const classification = cls.classification;
   const issues: Issue[] = [];
   if (classification.confidence < CONFIG.thresholds.minClassifyConfidence) {
@@ -18,12 +18,12 @@ export async function runStages(ops: StageOps, jobId: string): Promise<RunOutcom
   }
   if (classification.doc_type === "other") {
     issues.push({ path: "doc_type", code: "unsupported_doc_type", message: "Document type is not supported." });
-    return finish(ops, jobId, classification, "other", null, issues, 0);
+    return finish(ops, jobId, { classification, docType: "other", fields: null, issues, validationRetries: 0 });
   }
   const docType = classification.doc_type;
   if (!DOC_TYPE_DEFS[docType].enabled) {
     issues.push({ path: "doc_type", code: "extractor_not_implemented", message: `Extractor for ${docType} is a stub.` });
-    return finish(ops, jobId, classification, docType, null, issues, 0);
+    return finish(ops, jobId, { classification, docType, fields: null, issues, validationRetries: 0 });
   }
 
   const evidence = await ops.evidence(jobId, docType);
@@ -31,22 +31,17 @@ export async function runStages(ops: StageOps, jobId: string): Promise<RunOutcom
   const ext = await ops.extract(jobId, docType, evidence.text);
   if (!ext.ok) {
     issues.push(ext.issue);
-    return finish(ops, jobId, classification, docType, null, issues, 0);
+    return finish(ops, jobId, { classification, docType, fields: null, issues, validationRetries: 0 });
   }
   const verified = await ops.verify(jobId, docType, ext.doc);
   issues.push(...verified.issues);
-  return finish(ops, jobId, classification, docType, ext.doc, issues, ext.validationRetries);
+  return finish(ops, jobId, { classification, docType, fields: ext.doc, issues, validationRetries: ext.validationRetries });
 }
 
-async function finish(
-  ops: StageOps,
-  jobId: string,
-  classification: Classification | null,
-  docType: StoreIn["docType"],
-  fields: Record<string, unknown> | null,
-  issues: Issue[],
-  validationRetries: number,
-): Promise<RunOutcome> {
+type Finish = Omit<StoreIn, "classification" | "status"> & { classification: Classification | null };
+
+async function finish(ops: StageOps, jobId: string, f: Finish): Promise<RunOutcome> {
+  const { classification, docType, fields, issues, validationRetries } = f;
   const { status } = await ops.review(jobId, issues);
   const { runId } = await ops.store(jobId, { docType, classification, fields, issues, status, validationRetries });
   await ops.evaluate(jobId, runId);

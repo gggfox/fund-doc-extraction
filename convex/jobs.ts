@@ -37,7 +37,7 @@ export const register = mutation({
       filename: filename.slice(0, 200),
       sha256: meta.sha256,
       status: "queued",
-      parentDocumentId,
+      ...(parentDocumentId ? { parentDocumentId } : {}),
     });
     await startProcessing(ctx, jobId);
     return { jobId, deduped: false };
