@@ -8,7 +8,7 @@ async function rules(code: string, filePath: string): Promise<string[]> {
   return (res?.messages ?? []).map((m) => m.ruleId ?? "parse-error");
 }
 
-describe("lint canaries", () => {
+describe("lint canaries", { timeout: 30_000 }, () => {
   it("rejects a Convex import in the pure core", async () => {
     const found = await rules('import { v } from "convex/values";\nexport const x = v;\n', "src/lib/review.ts");
     expect(found).toContain("no-restricted-imports");

@@ -18,12 +18,25 @@ function convexOps(step: WorkflowCtx): StageOps {
   const id = (s: string) => s as Id<"jobs">;
   return {
     ingest: (jobId) => step.runMutation(internal.stages.ingest, { jobId: id(jobId) }),
-    parse: (jobId) => step.runAction(internal.stageActions.parse, { jobId: id(jobId) }, { retry: R.parse }),
+    parse: async (jobId) => {
+      const out = await step.runAction(internal.stageActions.parse, { jobId: id(jobId) }, { retry: R.parse });
+      await step.runMutation(internal.stages.advance, { jobId: id(jobId), event: "PARSED" });
+      return out;
+    },
     classify: (jobId) => step.runAction(internal.stageActions.classify, { jobId: id(jobId) }, { retry: R.classify }),
-    evidence: (jobId, docType) =>
-      step.runAction(internal.stageActions.evidence, { jobId: id(jobId), docType }, { retry: R.evidence }),
-    extract: (jobId, docType, context) =>
-      step.runAction(internal.stageActions.extract, { jobId: id(jobId), docType, context }, { retry: R.extract }),
+    evidence: async (jobId, docType) => {
+      await step.runMutation(internal.stages.advance, { jobId: id(jobId), event: "CLASSIFIED" });
+      return step.runAction(internal.stageActions.evidence, { jobId: id(jobId), docType }, { retry: R.evidence });
+    },
+    extract: async (jobId, docType, context) => {
+      const out = await step.runAction(
+        internal.stageActions.extract,
+        { jobId: id(jobId), docType, context },
+        { retry: R.extract },
+      );
+      if (out.ok) await step.runMutation(internal.stages.advance, { jobId: id(jobId), event: "EXTRACTED" });
+      return out;
+    },
     verify: (jobId, docType, doc) =>
       step.runAction(internal.stageActions.verify, { jobId: id(jobId), docType, doc }, { retry: R.verify }),
     review: (jobId, issues) => step.runMutation(internal.stages.review, { jobId: id(jobId), issues }),
@@ -59,5 +72,5 @@ export async function startProcessing(ctx: MutationCtx, jobId: Id<"jobs">): Prom
     { jobId },
     { onComplete: internal.workflow.onDone, context: { jobId } },
   );
-  await ctx.db.patch(jobId, { workflowId, status: "queued" });
+  await ctx.db.patch(jobId, { workflowId });
 }

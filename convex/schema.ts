@@ -1,13 +1,8 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { DOC_STATUSES } from "../src/lib/docStatus";
 
-export const jobStatus = v.union(
-  v.literal("queued"),
-  v.literal("running"),
-  v.literal("complete"),
-  v.literal("needs_review"),
-  v.literal("failed"),
-);
+export const jobStatus = v.union(...DOC_STATUSES.map((s) => v.literal(s)));
 
 export const vUsage = v.object({
   promptTokens: v.number(),
