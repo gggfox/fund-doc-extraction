@@ -1,0 +1,13 @@
+body { font-family: system-ui, sans-serif; margin: 0; color: #1a1a1a; }
+main { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+.layout { display: grid; grid-template-columns: 260px 1fr; gap: 1.5rem; margin-top: 1rem; }
+ul { list-style: none; padding: 0; }
+li button { width: 100%; text-align: left; padding: 0.5rem; border: 1px solid #ddd; background: #fff; cursor: pointer; margin-bottom: 0.25rem; }
+li button[aria-current="true"] { border-color: #2563eb; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { border: 1px solid #ddd; padding: 0.4rem; text-align: left; vertical-align: top; }
+.badge { padding: 0 0.4rem; border-radius: 4px; background: #e5e7eb; font-size: 0.8rem; }
+.badge.complete { background: #bbf7d0; }
+.badge.needs_review { background: #fde68a; }
+.badge.failed { background: #fecaca; }
+.error, .issues { color: #b91c1c; }
