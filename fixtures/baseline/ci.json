@@ -1,0 +1,53 @@
+{
+  "promptVersion": "2026-12-09.1",
+  "perField": {
+    "address": {
+      "precision": 1
+    },
+    "business_name": {
+      "precision": 1
+    },
+    "carry_pct": {
+      "precision": 1
+    },
+    "hurdle_pct": {
+      "precision": 1
+    },
+    "management_fee_schedule[0].basis": {
+      "precision": 1
+    },
+    "management_fee_schedule[0].rate_pct": {
+      "precision": 1
+    },
+    "management_fee_schedule[1].basis": {
+      "precision": 1
+    },
+    "management_fee_schedule[1].rate_pct": {
+      "precision": 1
+    },
+    "management_fee_schedule[1].step_down": {
+      "precision": 1
+    },
+    "mfn_clause_present": {
+      "precision": 1
+    },
+    "name": {
+      "precision": 1
+    },
+    "side_letter_fee_pct": {
+      "precision": 1
+    },
+    "signed": {
+      "precision": 1
+    },
+    "tax_classification": {
+      "precision": 1
+    },
+    "tin_type": {
+      "precision": 1
+    }
+  },
+  "total": {
+    "precision": 1
+  }
+}

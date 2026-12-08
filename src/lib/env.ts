@@ -4,6 +4,7 @@ const EnvSchema = z.object({
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   DOCLING_URL: z.url({ protocol: /^https?$/ }).optional(),
   DOCLING_TOKEN: z.string().min(16).optional(),
+  EVAL_INGEST_TOKEN: z.string().min(16).optional(),
   POSTHOG_API_KEY: z.string().min(1).optional(),
   POSTHOG_HOST: z.url({ protocol: /^https$/ }).default("https://us.i.posthog.com"),
   ENVIRONMENT: z.string().default("development"),

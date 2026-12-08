@@ -14,7 +14,8 @@
     "test:coverage": "nice -n 10 vitest run --maxWorkers=2 --coverage",
     "audit": "npm audit --audit-level=high",
     "eval": "tsx scripts/eval.ts",
-    "fetch-samples": "tsx scripts/fetch-samples.ts"
+    "fetch-samples": "tsx scripts/fetch-samples.ts",
+    "eval:local": "tsx scripts/eval.ts --local"
   },
   "dependencies": {
     "@convex-dev/workflow": "^0.5.1",

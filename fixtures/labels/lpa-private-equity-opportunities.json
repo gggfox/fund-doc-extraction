@@ -1,0 +1,55 @@
+{
+  "sample": "lpa-private-equity-opportunities",
+  "docType": "lpa",
+  "note": "Draft labels. Page numbers come from the PDF that npm run fetch-samples made with Chrome. Check each label against the document, then set verified to true.",
+  "labels": [
+    {
+      "path": "management_fee_schedule[0].rate_pct",
+      "status": "found",
+      "value": 1.25,
+      "quote": "1.25% (per annum) of the Fund’s Net Asset Value attributable to the Class D Units, Class I Units and Class S Units",
+      "page": 91,
+      "note": "Class D, I and S Units. Class R Units pay 1.00% for 36 months. Decide if this label must be ambiguous.",
+      "verified": false
+    },
+    {
+      "path": "management_fee_schedule[0].basis",
+      "status": "found",
+      "value": "nav",
+      "quote": "1.25% (per annum) of the Fund’s Net Asset Value attributable to the Class D Units, Class I Units and Class S Units",
+      "page": 91,
+      "verified": false
+    },
+    {
+      "path": "carry_pct",
+      "status": "found",
+      "value": 12.5,
+      "quote": "until the total amount allocated to the General Partner equals 12.5% of the sum of",
+      "page": 35,
+      "note": "Performance Participation Allocation, with a catch-up.",
+      "verified": false
+    },
+    {
+      "path": "hurdle_pct",
+      "status": "found",
+      "value": 5,
+      "quote": "that amount that results in a 5% annualized internal rate of return on the Net Asset Value of the Investor Units",
+      "page": 17,
+      "note": "Hurdle Amount definition.",
+      "verified": false
+    },
+    {
+      "path": "side_letter_fee_pct",
+      "status": "not_found",
+      "value": null,
+      "verified": false
+    },
+    {
+      "path": "mfn_clause_present",
+      "status": "not_found",
+      "value": null,
+      "note": "No most favored nation text found with a keyword search.",
+      "verified": false
+    }
+  ]
+}

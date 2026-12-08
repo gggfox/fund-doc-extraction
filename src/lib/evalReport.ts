@@ -1,0 +1,121 @@
+import { CONFIG } from "../config";
+import type { CaseResult } from "./evalRun";
+import { addScores, EMPTY_SCORE, scoreMetrics, sumScores, type LabelScore, type ScoreMetrics } from "./evalScore";
+
+export type FieldRow = LabelScore & ScoreMetrics & { path: string };
+
+export type CaseRow = {
+  name: string;
+  status: string;
+  statusOk: boolean;
+  issues: number;
+  precision: number | null;
+  recall: number | null;
+  costUsd: number;
+  promptTokens: number;
+  completionTokens: number;
+  latencyMs: number;
+};
+
+export type RunReport = {
+  perField: FieldRow[];
+  total: LabelScore & ScoreMetrics;
+  cases: CaseRow[];
+  costUsd: number;
+  avgLatencyMs: number;
+  maxLatencyMs: number;
+};
+
+const row = (path: string, s: LabelScore): FieldRow => ({ path, ...s, ...scoreMetrics(s) });
+
+export function buildReport(results: CaseResult[]): RunReport {
+  const byPath = new Map<string, LabelScore>();
+  for (const r of results) {
+    for (const [path, s] of Object.entries(r.perField)) byPath.set(path, addScores(byPath.get(path) ?? EMPTY_SCORE, s));
+  }
+  const total = sumScores(byPath.values());
+  const latencies = results.map((r) => r.latencyMs);
+  return {
+    perField: [...byPath].map(([p, s]) => row(p, s)).sort((a, b) => a.path.localeCompare(b.path)),
+    total: { ...total, ...scoreMetrics(total) },
+    cases: results.map((r) => ({
+      name: r.name,
+      status: r.status,
+      statusOk: r.statusOk,
+      issues: r.issues,
+      precision: r.total.precision,
+      recall: r.total.recall,
+      costUsd: r.usage.costUsd,
+      promptTokens: r.usage.promptTokens,
+      completionTokens: r.usage.completionTokens,
+      latencyMs: r.latencyMs,
+    })),
+    costUsd: results.reduce((a, r) => a + r.usage.costUsd, 0),
+    avgLatencyMs: latencies.length === 0 ? 0 : latencies.reduce((a, b) => a + b, 0) / latencies.length,
+    maxLatencyMs: Math.max(0, ...latencies),
+  };
+}
+
+export type Baseline = { promptVersion: string; perField: Record<string, { precision: number | null }>; total: { precision: number | null } };
+
+export function toBaseline(report: RunReport): Baseline {
+  return {
+    promptVersion: CONFIG.versions.prompt,
+    perField: Object.fromEntries(report.perField.map((f) => [f.path, { precision: f.precision }])),
+    total: { precision: report.total.precision },
+  };
+}
+
+const EPS = 1e-9;
+
+function caseProblems(report: RunReport): string[] {
+  const { evalMinPrecision, evalMinRecall } = CONFIG.thresholds;
+  const out: string[] = [];
+  for (const c of report.cases) {
+    if (!c.statusOk) out.push(`${c.name}: review status is ${c.status}, not as expected`);
+    if (c.precision !== null && c.precision < evalMinPrecision) out.push(`${c.name}: precision ${c.precision} < ${evalMinPrecision}`);
+    if (c.recall !== null && c.recall < evalMinRecall) out.push(`${c.name}: recall ${c.recall} < ${evalMinRecall}`);
+  }
+  return out;
+}
+
+const dropped = (before: number | null | undefined, now: number | null): boolean =>
+  before != null && now !== null && now < before - EPS;
+
+function baselineProblems(report: RunReport, baseline: Baseline): string[] {
+  const out: string[] = [];
+  for (const f of report.perField) {
+    const before = baseline.perField[f.path]?.precision;
+    if (dropped(before, f.precision)) out.push(`${f.path}: precision dropped from ${before} to ${f.precision}`);
+  }
+  const t = baseline.total.precision;
+  if (dropped(t, report.total.precision)) out.push(`total: precision dropped from ${t} to ${report.total.precision}`);
+  return out;
+}
+
+export function gateReport(report: RunReport, baseline: Baseline | null): string[] {
+  return [...caseProblems(report), ...(baseline ? baselineProblems(report, baseline) : [])];
+}
+
+export type RunDiff = { kind: "field" | "case"; key: string; metric: string; before: number | string | null; after: number | string | null };
+
+type Comparable = Pick<RunReport, "perField" | "cases">;
+
+export function diffReports(prev: Comparable | null, next: Comparable): RunDiff[] {
+  if (!prev) return [];
+  const out: RunDiff[] = [];
+  const prevFields = new Map(prev.perField.map((f) => [f.path, f]));
+  for (const f of next.perField) {
+    const p = prevFields.get(f.path);
+    for (const metric of ["precision", "recall", "accuracy"] as const) {
+      const before = p ? p[metric] : null;
+      if (before !== f[metric]) out.push({ kind: "field", key: f.path, metric, before, after: f[metric] });
+    }
+  }
+  const prevCases = new Map(prev.cases.map((c) => [c.name, c]));
+  for (const c of next.cases) {
+    const p = prevCases.get(c.name);
+    if (p && p.status !== c.status) out.push({ kind: "case", key: c.name, metric: "status", before: p.status, after: c.status });
+  }
+  return out.slice(0, CONFIG.limits.maxEvalDiffs);
+}

@@ -95,6 +95,7 @@ describe("number normalization", () => {
     expect(normalizeNumber("(5)")).toBe(-5);
     expect(normalizeNumber("abc")).toBeNull();
     expect(numbersIn("a fee of 1.5% and $2,000")).toEqual([1.5, 2000]);
+    expect(numbersIn("two percent (2.0%) per annum")).toEqual([-2, 2]);
   });
 
   it("coerces a numeric string only where the schema wants a number", () => {

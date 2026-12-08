@@ -13,6 +13,61 @@ export const vUsage = v.object({
 
 export const vGuard = v.object({ name: v.string(), passed: v.boolean(), detail: v.optional(v.string()) });
 
+const vMaybe = v.union(v.number(), v.null());
+
+export const vEvalField = v.object({
+  path: v.string(),
+  labels: v.number(),
+  expected: v.number(),
+  predicted: v.number(),
+  correct: v.number(),
+  abstainOk: v.number(),
+  pageChecked: v.number(),
+  pageCorrect: v.number(),
+  precision: vMaybe,
+  recall: vMaybe,
+  accuracy: vMaybe,
+  pageAccuracy: vMaybe,
+});
+
+export const vEvalTotal = v.object({
+  labels: v.number(),
+  expected: v.number(),
+  predicted: v.number(),
+  correct: v.number(),
+  abstainOk: v.number(),
+  pageChecked: v.number(),
+  pageCorrect: v.number(),
+  precision: vMaybe,
+  recall: vMaybe,
+  accuracy: vMaybe,
+  pageAccuracy: vMaybe,
+});
+
+export const vEvalCase = v.object({
+  name: v.string(),
+  status: v.string(),
+  statusOk: v.boolean(),
+  issues: v.number(),
+  precision: vMaybe,
+  recall: vMaybe,
+  costUsd: v.number(),
+  promptTokens: v.number(),
+  completionTokens: v.number(),
+  latencyMs: v.number(),
+});
+
+export const vEvalDiff = v.object({
+  kind: v.union(v.literal("field"), v.literal("case")),
+  key: v.string(),
+  metric: v.string(),
+  before: v.union(v.number(), v.string(), v.null()),
+  after: v.union(v.number(), v.string(), v.null()),
+});
+
+export const vEvalLayer = v.union(v.literal("ci"), v.literal("local"));
+export const vEvalMode = v.union(v.literal("recorded"), v.literal("live"));
+
 export const vStepState = v.union(v.literal("running"), v.literal("succeeded"), v.literal("failed"));
 
 export default defineSchema({
@@ -87,6 +142,24 @@ export default defineSchema({
     confidence: v.number(),
     guards: v.optional(v.array(vGuard)),
   }).index("by_run", ["runId"]),
+
+  evalRuns: defineTable({
+    startedAt: v.number(),
+    gitSha: v.string(),
+    layer: vEvalLayer,
+    mode: vEvalMode,
+    promptVersion: v.string(),
+    schemaVersions: v.record(v.string(), v.number()),
+    perField: v.array(vEvalField),
+    total: vEvalTotal,
+    cases: v.array(vEvalCase),
+    costUsd: v.number(),
+    avgLatencyMs: v.number(),
+    maxLatencyMs: v.number(),
+    gate: v.object({ passed: v.boolean(), problems: v.array(v.string()) }),
+    diffs: v.array(vEvalDiff),
+    previousRunId: v.optional(v.id("evalRuns")),
+  }).index("by_layer_mode", ["layer", "mode"]),
 
   evalCases: defineTable({
     sha256: v.string(),

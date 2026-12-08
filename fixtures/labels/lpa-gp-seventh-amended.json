@@ -1,0 +1,37 @@
+{
+  "sample": "lpa-gp-seventh-amended",
+  "docType": "lpa",
+  "note": "Draft labels. This document is the agreement of a general partner entity. It seems to have no fund fee terms, so every label is not_found. Check this.",
+  "labels": [
+    {
+      "path": "management_fee_schedule[0].rate_pct",
+      "status": "not_found",
+      "value": null,
+      "verified": false
+    },
+    {
+      "path": "carry_pct",
+      "status": "not_found",
+      "value": null,
+      "verified": false
+    },
+    {
+      "path": "hurdle_pct",
+      "status": "not_found",
+      "value": null,
+      "verified": false
+    },
+    {
+      "path": "side_letter_fee_pct",
+      "status": "not_found",
+      "value": null,
+      "verified": false
+    },
+    {
+      "path": "mfn_clause_present",
+      "status": "not_found",
+      "value": null,
+      "verified": false
+    }
+  ]
+}

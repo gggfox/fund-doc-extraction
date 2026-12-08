@@ -1,0 +1,53 @@
+{
+  "sample": "lpa-private-equity-2026",
+  "docType": "lpa",
+  "note": "Draft labels. Page numbers come from the PDF that npm run fetch-samples made with Chrome. Check each label against the document, then set verified to true.",
+  "labels": [
+    {
+      "path": "management_fee_schedule[0].rate_pct",
+      "status": "not_found",
+      "value": null,
+      "note": "The rate is in the Offering Memorandum, not in the LPA (page 27).",
+      "verified": false
+    },
+    {
+      "path": "management_fee_schedule[0].basis",
+      "status": "found",
+      "value": "nav",
+      "quote": "of the NAV of the relevant Series as of the beginning of the first Business Day of each month",
+      "page": 27,
+      "verified": false
+    },
+    {
+      "path": "carry_pct",
+      "status": "found",
+      "value": 12.5,
+      "quote": "until the total amount allocated to the Carry Recipients equals 12.5% of the sum of",
+      "page": 43,
+      "note": "Carried Interest, with a catch-up.",
+      "verified": false
+    },
+    {
+      "path": "hurdle_pct",
+      "status": "found",
+      "value": 5,
+      "quote": "an amount that results in a 5% annualized internal rate of return on the NAV of the relevant Series",
+      "page": 12,
+      "note": "Hurdle Amount definition.",
+      "verified": false
+    },
+    {
+      "path": "side_letter_fee_pct",
+      "status": "not_found",
+      "value": null,
+      "verified": false
+    },
+    {
+      "path": "mfn_clause_present",
+      "status": "not_found",
+      "value": null,
+      "note": "No most favored nation text found with a keyword search.",
+      "verified": false
+    }
+  ]
+}

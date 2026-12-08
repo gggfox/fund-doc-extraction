@@ -1,30 +1,114 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ConvexHttpClient } from "convex/browser";
 import { CONFIG } from "../src/config";
-import { gate } from "../src/lib/evalMetrics";
-import { evalCase, type GoldenCase } from "../src/lib/evalRun";
-import { openRouterClient } from "../src/lib/llm";
+import { evalCase, type CaseResult, type GoldenCase } from "../src/lib/evalRun";
+import { buildReport, gateReport, toBaseline, type Baseline, type RunReport } from "../src/lib/evalReport";
+import { checkLabelQuotes, loadGoldenCases, loadLabelFiles } from "../src/lib/goldenLoad";
+import { openRouterClient, type LlmClient } from "../src/lib/llm";
+import { parsePdf } from "../src/lib/parse";
+import { api } from "../convex/_generated/api";
 
-const dir = join(import.meta.dirname, "..", "fixtures", "eval");
-const live = process.argv.includes("--live");
+const root = join(import.meta.dirname, "..");
+const flags = new Set(process.argv.slice(2));
+const local = flags.has("--local");
+const live = flags.has("--live") || local;
+const layer = local ? "local" : "ci";
+const mode = live ? "live" : "recorded";
 const key = process.env["OPENROUTER_API_KEY"];
-if (live && !key) throw new Error("--live needs OPENROUTER_API_KEY in the environment.");
-
-const cases = readdirSync(dir)
-  .filter((f) => f.endsWith(".json"))
-  .map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as GoldenCase);
+if (live && !key) throw new Error(`${local ? "--local" : "--live"} needs OPENROUTER_API_KEY in the environment.`);
+const client: LlmClient | undefined = live ? openRouterClient(key!) : undefined;
 
 const pct = (n: number | null) => (n === null ? "n/a" : `${(n * 100).toFixed(0)}%`);
-const min = { precision: CONFIG.thresholds.evalMinPrecision, recall: CONFIG.thresholds.evalMinRecall };
-let failed = false;
-for (const c of cases) {
-  const r = await evalCase(c, live ? openRouterClient(key!) : undefined);
-  console.log(`\n${r.name} (${live ? "live" : "recorded"}): precision ${pct(r.total.precision)}, recall ${pct(r.total.recall)}, status ${r.status}, issues ${r.issues}`);
-  for (const [field, s] of Object.entries(r.perField)) {
-    console.log(`  ${s.correct === s.expected ? "PASS" : "FAIL"} ${field} precision ${pct(s.precision)} recall ${pct(s.recall)}`);
+const baselinePath = join(root, "fixtures", "baseline", "ci.json");
+
+async function localCases(): Promise<GoldenCase[]> {
+  const out: GoldenCase[] = [];
+  for (const f of loadLabelFiles(join(root, "fixtures", "labels"))) {
+    const pdf = join(root, "fixtures", "local", `${f.sample}.pdf`);
+    if (!existsSync(pdf)) {
+      console.log(`SKIP ${f.sample}: run npm run fetch-samples first.`);
+      continue;
+    }
+    const pages = await parsePdf(new Uint8Array(readFileSync(pdf)));
+    for (const p of checkLabelQuotes(f.labels, pages)) console.log(`LABEL WARNING ${f.sample} ${p}`);
+    out.push({ name: f.sample, pages, llm: {}, labels: f.labels });
   }
-  const problems = gate(r.total, min);
-  for (const p of problems) console.log(`  GATE FAIL: ${p}`);
-  if (problems.length > 0) failed = true;
+  return out;
 }
-process.exit(failed ? 1 : 0);
+
+function printResult(r: CaseResult): void {
+  console.log(
+    `\n${r.name} (${mode}): precision ${pct(r.total.precision)}, recall ${pct(r.total.recall)}, status ${r.status}, issues ${r.issues} [${r.issueCodes.join(", ")}]`,
+  );
+  console.log(`  cost ${r.usage.costUsd.toFixed(4)} USD, tokens ${r.usage.promptTokens}+${r.usage.completionTokens}, latency ${r.latencyMs} ms`);
+  for (const [field, s] of Object.entries(r.perField)) {
+    const ok = s.expected === 0 ? s.predicted === 0 : s.correct === s.expected;
+    console.log(`  ${ok ? "PASS" : "FAIL"} ${field} precision ${pct(s.precision)} recall ${pct(s.recall)}`);
+  }
+}
+
+function localGate(results: CaseResult[]): string[] {
+  const out: string[] = [];
+  for (const r of results) {
+    const p = r.verifiedTotal.precision;
+    if (r.verifiedTotal.labels === 0) out.push(`${r.name}: no verified labels, gate skipped (not a failure)`);
+    else if (p !== null && p < CONFIG.thresholds.evalMinPrecision) out.push(`${r.name}: precision ${p} < ${CONFIG.thresholds.evalMinPrecision}`);
+  }
+  return out;
+}
+
+async function store(report: RunReport, gate: { passed: boolean; problems: string[] }, startedAt: number): Promise<void> {
+  const url = process.env["CONVEX_URL"];
+  const token = process.env["EVAL_INGEST_TOKEN"];
+  if (!url || !token) return;
+  let gitSha = "unknown";
+  try {
+    gitSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root }).toString().trim();
+  } catch {
+    // Not a git checkout. Keep "unknown".
+  }
+  const res = await new ConvexHttpClient(url).mutation(api.evals.record, {
+    token,
+    startedAt,
+    gitSha,
+    layer,
+    mode,
+    promptVersion: CONFIG.versions.prompt,
+    schemaVersions: CONFIG.versions.schema,
+    perField: report.perField,
+    total: report.total,
+    cases: report.cases,
+    costUsd: report.costUsd,
+    avgLatencyMs: report.avgLatencyMs,
+    maxLatencyMs: report.maxLatencyMs,
+    gate,
+  });
+  console.log(`\nStored eval run ${res.runId} in Convex (${res.diffCount} differences from the last run).`);
+}
+
+const startedAt = Date.now();
+const cases = local ? await localCases() : loadGoldenCases(join(root, "fixtures", "eval"));
+const results: CaseResult[] = [];
+for (const c of cases) {
+  const r = await evalCase(c, client);
+  printResult(r);
+  results.push(r);
+}
+const report = buildReport(results);
+console.log(`\nTotal: precision ${pct(report.total.precision)}, recall ${pct(report.total.recall)}, accuracy ${pct(report.total.accuracy)}, cost ${report.costUsd.toFixed(4)} USD, latency avg ${Math.round(report.avgLatencyMs)} ms`);
+
+if (flags.has("--update-baseline")) {
+  if (local || live) throw new Error("The baseline comes from the recorded CI run only.");
+  mkdirSync(join(root, "fixtures", "baseline"), { recursive: true });
+  writeFileSync(baselinePath, `${JSON.stringify(toBaseline(report), null, 2)}\n`);
+  console.log(`Wrote ${baselinePath}.`);
+}
+
+const baseline = !local && !live && existsSync(baselinePath) ? (JSON.parse(readFileSync(baselinePath, "utf8")) as Baseline) : null;
+const problems = local ? localGate(results) : gateReport(report, baseline);
+const blocking = local ? problems.filter((p) => !p.includes("gate skipped")) : problems;
+for (const p of problems) console.log(`GATE ${blocking.includes(p) ? "FAIL" : "NOTE"}: ${p}`);
+await store(report, { passed: blocking.length === 0, problems }, startedAt);
+process.exit(blocking.length > 0 ? 1 : 0);

@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as evals from "../evals.js";
 import type * as events from "../events.js";
 import type * as jobs from "../jobs.js";
 import type * as progress from "../progress.js";
@@ -24,6 +25,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  evals: typeof evals;
   events: typeof events;
   jobs: typeof jobs;
   progress: typeof progress;
