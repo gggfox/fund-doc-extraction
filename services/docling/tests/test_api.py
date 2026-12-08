@@ -74,3 +74,10 @@ def test_settings_need_a_token(monkeypatch):
         assert "DOCLING_TOKEN" in str(e)
     else:
         raise AssertionError("expected RuntimeError")
+
+
+def test_default_limits_allow_a_103_page_lpa(monkeypatch):
+    monkeypatch.setenv("DOCLING_TOKEN", "t" * 32)
+    cfg = Settings.from_env()
+    assert cfg.max_pages == 150
+    assert cfg.max_file_bytes == 50 * 1024 * 1024

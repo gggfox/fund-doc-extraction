@@ -278,4 +278,4 @@ The LPA schema in `src/lib/schemas/lpa.ts` is a stub: management fee schedule (r
 2. Build the image: `docker build -t docling-service services/docling`.
 3. Set `DOCLING_URL` and `DOCLING_TOKEN` in the Convex environment with `npx convex env set`.
 
-Limits (environment variables): `DOCLING_MAX_FILE_BYTES` (20 MB), `DOCLING_MAX_PAGES` (100), `DOCLING_TIMEOUT_S` (120), `DOCLING_MAX_CONCURRENT` (1), `DOCLING_MAX_QUEUED` (4), `DOCLING_OCR` (true).
+Limits (environment variables): `DOCLING_MAX_FILE_BYTES` (50 MB), `DOCLING_MAX_PAGES` (150), `DOCLING_TIMEOUT_S` (540), `DOCLING_MAX_CONCURRENT` (1), `DOCLING_MAX_QUEUED` (4), `DOCLING_OCR` (true).
