@@ -2,6 +2,8 @@ import { z } from "zod";
 
 const EnvSchema = z.object({
   OPENROUTER_API_KEY: z.string().min(1).optional(),
+  DOCLING_URL: z.url({ protocol: /^https?$/ }).optional(),
+  DOCLING_TOKEN: z.string().min(16).optional(),
   POSTHOG_API_KEY: z.string().min(1).optional(),
   POSTHOG_HOST: z.url({ protocol: /^https$/ }).default("https://us.i.posthog.com"),
   ENVIRONMENT: z.string().default("development"),
@@ -23,4 +25,10 @@ export function readEnv(source: Record<string, string | undefined>): Env {
 export function requireOpenRouterKey(env: Env): string {
   if (!env.OPENROUTER_API_KEY) throw new Error("OPENROUTER_API_KEY is not set in the Convex environment.");
   return env.OPENROUTER_API_KEY;
+}
+
+export function doclingConfig(env: Env): { url: string; token: string } | null {
+  if (!env.DOCLING_URL) return null;
+  if (!env.DOCLING_TOKEN) throw new Error("DOCLING_TOKEN is not set in the Convex environment.");
+  return { url: env.DOCLING_URL.replace(/\/+$/, ""), token: env.DOCLING_TOKEN };
 }

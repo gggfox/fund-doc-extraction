@@ -2,8 +2,7 @@ import { extractText, getDocumentProxy } from "unpdf";
 import { CONFIG } from "../config";
 import type { Page } from "./types";
 
-// OCR plug-in point: when a page has no text layer (scanned PDF), call an OCR or
-// layout parser here and return its text for that page. Keep the Page shape.
+// Text-layer fallback. Scanned pages need the Docling service (see docling.ts).
 export async function parsePdf(data: Uint8Array): Promise<Page[]> {
   const pdf = await getDocumentProxy(data);
   if (pdf.numPages > CONFIG.limits.maxPages) {

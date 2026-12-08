@@ -36,7 +36,7 @@ flowchart LR
 | Stage | Where | Job | Retry limit |
 | --- | --- | --- | --- |
 | 1 ingest | `convex/stages.ts` | Check type and size. `jobs.register` dedupes by SHA-256 before the workflow starts. | none (mutation) |
-| 2 parse | `src/lib/parse.ts` | Text for each page. Hook for OCR or a layout parser. Stores pages in the `pages` table. | 2 |
+| 2 parse | `src/lib/parse.ts`, `src/lib/docling.ts` | Text for each page. When `DOCLING_URL` is set, the step calls the Docling service (`services/docling`) for layout, tables and OCR. Otherwise it reads the text layer. Stores pages in the `pages` table. | 2 |
 | 3 classify | `src/lib/classify.ts` | `w9`, `lpa` or `other`, with confidence. | 3 |
 | 4 evidence | `src/lib/stages/evidence.ts` | Whole document in the context. Stub hook for section chunks, hybrid search and rerank. Adds referenced sections from the reference graph. | 2 |
 | 5 extract | `src/lib/extract.ts` | Zod schema. `null` with `found`, `not_found` or `ambiguous`. One retry with the validation error. Numbers are normalized in code. | 3 |
@@ -45,7 +45,7 @@ flowchart LR
 | 8 store | `convex/stages.ts` | Immutable `extractionRuns` row with `prompt_version` and `schema_version`. Rows in `fieldEvidence`. `parentDocumentId` links a side letter to an LPA. | none (mutation) |
 | 9 evaluate | `convex/stages.ts`, `scripts/eval.ts` | Online: score the run against human corrections for the same file. Offline: golden set with per-field precision and recall. CI gate. | none (mutation) |
 
-Stubs are marked with `TODO` in the code: the OCR hook in `parse.ts`, `retrieveSections` in `evidence.ts` and the LPA extractor.
+Stubs are marked with `TODO` in the code: `retrieveSections` in `evidence.ts` and the LPA extractor.
 
 Each field has this shape: `{ value | null, status: found | not_found | ambiguous, evidence: { quote, page }, confidence }`.
 
@@ -269,3 +269,13 @@ The LPA schema in `src/lib/schemas/lpa.ts` is a stub: management fee schedule (r
 4. Store an audit trail for human review actions. The UI can already approve and correct.
 5. Grow the golden set. Record real model output and track accuracy for each model.
 7. Add authentication and per-user access to jobs.
+
+## Docling parse service
+
+`services/docling` is a FastAPI service that wraps Docling. `POST /parse` takes a PDF and returns per-page text, reading order, headings with section numbers, tables (cells and Markdown) and bounding boxes. `GET /health` needs no token.
+
+1. Set `DOCLING_TOKEN` (at least 16 characters) in the service environment.
+2. Build the image: `docker build -t docling-service services/docling`.
+3. Set `DOCLING_URL` and `DOCLING_TOKEN` in the Convex environment with `npx convex env set`.
+
+Limits (environment variables): `DOCLING_MAX_FILE_BYTES` (20 MB), `DOCLING_MAX_PAGES` (100), `DOCLING_TIMEOUT_S` (120), `DOCLING_MAX_CONCURRENT` (1), `DOCLING_MAX_QUEUED` (4), `DOCLING_OCR` (true).
