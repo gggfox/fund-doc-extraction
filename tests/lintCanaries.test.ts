@@ -14,8 +14,13 @@ describe("lint canaries", { timeout: 30_000 }, () => {
     expect(found).toContain("no-restricted-imports");
   });
 
+  it("rejects a server module import in a route", async () => {
+    const found = await rules('import { openRouterClient } from "../lib/llm";\nexport const x = openRouterClient;\n', "src/routes/review.tsx");
+    expect(found).toContain("no-restricted-imports");
+  });
+
   it("rejects a server module import in the UI", async () => {
-    const found = await rules('import { openRouterClient } from "../lib/llm";\nexport const x = openRouterClient;\n', "src/ui/main.tsx");
+    const found = await rules('import { openRouterClient } from "../lib/llm";\nexport const x = openRouterClient;\n', "src/ui/Badge.tsx");
     expect(found).toContain("no-restricted-imports");
   });
 

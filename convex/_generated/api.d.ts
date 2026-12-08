@@ -8,11 +8,12 @@
  * @module
  */
 
-import type * as jobs from "../jobs.js";
 import type * as events from "../events.js";
+import type * as jobs from "../jobs.js";
 import type * as review from "../review.js";
 import type * as stageActions from "../stageActions.js";
 import type * as stages from "../stages.js";
+import type * as views from "../views.js";
 import type * as workflow from "../workflow.js";
 
 import type {
@@ -22,11 +23,12 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  jobs: typeof jobs;
   events: typeof events;
+  jobs: typeof jobs;
   review: typeof review;
   stageActions: typeof stageActions;
   stages: typeof stages;
+  views: typeof views;
   workflow: typeof workflow;
 }>;
 
