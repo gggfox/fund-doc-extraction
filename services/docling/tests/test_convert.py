@@ -34,3 +34,25 @@ def test_table_cells_and_markdown():
     assert (rate["row"], rate["col"], rate["header"]) == (0, 1, True)
     assert "| Base" in table["markdown"]
     assert "| Base" in to_response(sample_doc())["pages"][1]["text"]
+
+
+def test_needs_ocr_is_false_for_a_pdf_with_a_text_layer():
+    from app.convert import needs_ocr
+
+    from .conftest import FIXTURE
+
+    assert needs_ocr(FIXTURE.read_bytes()) is False
+
+
+def test_needs_ocr_is_true_for_a_blank_page():
+    import pypdfium2
+
+    from app.convert import needs_ocr
+
+    pdf = pypdfium2.PdfDocument.new()
+    pdf.new_page(200, 200)
+    import io
+
+    buf = io.BytesIO()
+    pdf.save(buf)
+    assert needs_ocr(buf.getvalue()) is True
