@@ -23,4 +23,4 @@ Playwright tests. They run the real UI against a Convex backend and a stub of Op
 | `E2E_TARGET_KIND` | `local` (default) needs loopback URLs. `preview` needs `E2E_CONVEX_URL` and `E2E_PRODUCTION_URLS`. |
 | `E2E_PRODUCTION_URLS` | Comma-separated production hosts. The guard in `e2e/target.ts` refuses them. |
 
-A preview deployment must also use an OpenRouter stub that it can reach. Set `OPENROUTER_BASE_URL` in that deployment.
+The workflow `convex-preview.yml` (#37) exposes the job output `preview-url`. Pass it as `E2E_CONVEX_URL`. A preview deployment must also use an OpenRouter stub that it can reach. Set `OPENROUTER_BASE_URL` in that deployment.
