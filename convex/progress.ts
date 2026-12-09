@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
-import { ZERO_USAGE } from "../src/lib/llm";
+import { addCost, ZERO_USAGE } from "../src/lib/llm";
 import type { Stage } from "../src/lib/stages/types";
 import { finishRow, pipelineView, startRow, type FinishPatch, type StepRow } from "../src/lib/stepProgress";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -74,7 +74,7 @@ async function addJobUsage(ctx: MutationCtx, jobId: Id<"jobs">, stage: string, u
       promptTokens: prev.promptTokens + usage.promptTokens,
       completionTokens: prev.completionTokens + usage.completionTokens,
       cachedTokens: prev.cachedTokens + usage.cachedTokens,
-      costUsd: prev.costUsd + usage.costUsd,
+      ...addCost(prev, usage),
     },
   });
 }

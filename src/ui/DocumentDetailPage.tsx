@@ -31,7 +31,7 @@ export function DocumentDetailPage({ jobId }: { jobId: Id<"jobs"> }) {
         <dt>Status</dt><dd><Badge value={job.status} /></dd>
         <dt>Type</dt>
         <dd>{job.docType ?? "-"}{classification && ` (confidence ${formatConfidence(classification.confidence)})`}</dd>
-        <dt>Cost</dt><dd>${(job.usage?.costUsd ?? 0).toFixed(4)}</dd>
+        <dt>Cost</dt><dd title={job.usage?.costNote}>{job.usage?.costUsd == null ? "unknown" : `$${job.usage.costUsd.toFixed(4)}`}</dd>
       </dl>
       {job.error && <p role="alert" className="error">{job.error}</p>}
       {issues.length > 0 && (
