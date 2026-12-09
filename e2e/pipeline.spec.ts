@@ -51,7 +51,7 @@ async function pressUntilOn(button: Locator): Promise<void> {
 }
 
 test("the display toggles keep their state", async ({ page }) => {
-  await page.goto("/pipeline");
+  await page.goto("/pipeline", { waitUntil: "networkidle" });
   const light = page.getByRole("button", { name: COPY.shell.lightMode });
   await pressUntilOn(light);
   await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
