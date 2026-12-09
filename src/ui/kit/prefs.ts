@@ -29,7 +29,6 @@ export function initPrefs(): void {
     prefs = { mode: "dark", paused: false };
   }
   emit();
-  document.documentElement.dataset["ready"] = "true";
 }
 
 function update(next: Prefs): void {
