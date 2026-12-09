@@ -46,7 +46,11 @@ function bigLpa(pageCount: number, charsPerPage = 3_500): Page[] {
   return Array.from({ length: pageCount }, (_, i) => {
     const n = i + 1;
     const body = `${n}. Clause ${n}\nGeneral terms for clause ${n}. `.padEnd(charsPerPage, "Filler text about notices and governing law. ");
-    return { page: n, text: n === 40 ? `${n}. Management Fee\nThe management fee is 2% of Committed Capital. See Section 41.\n` + body : n === 41 ? `${n}. Committed Capital\n"Committed Capital" means the total commitments.\n` + body : body };
+    const head: Record<number, string> = {
+      40: `${n}. Management Fee\nThe management fee is 2% of Committed Capital. See Section 41.\n`,
+      41: `${n}. Committed Capital\n"Committed Capital" means the total commitments.\n`,
+    };
+    return { page: n, text: (head[n] ?? "") + body };
   });
 }
 

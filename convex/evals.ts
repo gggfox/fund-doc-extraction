@@ -1,9 +1,9 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
-import { readEnv } from "../src/lib/env";
 import { diffReports } from "../src/lib/evalReport";
 import { safeEqual } from "../src/lib/safeEqual";
 import { mutation, query } from "./_generated/server";
+import { convexEnv } from "./env";
 import { vEvalCase, vEvalField, vEvalLayer, vEvalMode, vEvalTotal } from "./schema";
 
 export const record = mutation({
@@ -24,7 +24,7 @@ export const record = mutation({
     gate: v.object({ passed: v.boolean(), problems: v.array(v.string()) }),
   },
   handler: async (ctx, { token, ...run }) => {
-    const expected = readEnv(process.env).EVAL_INGEST_TOKEN;
+    const expected = convexEnv().EVAL_INGEST_TOKEN;
     if (!expected) throw new Error("EVAL_INGEST_TOKEN is not set in the Convex environment.");
     if (!safeEqual(token, expected)) throw new Error("Invalid eval ingest token.");
     if (run.perField.length > CONFIG.limits.maxEvalFields) throw new Error("Too many fields in the eval run.");

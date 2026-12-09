@@ -60,6 +60,6 @@ export async function evalCase(
     usage: ops.state.usage,
     latencyMs,
     unverifiedLabels: labels.length - verifiedPaths.length,
-    verifiedTotal: withMetrics(sumScores(verifiedPaths.map((p) => scores[p]!))),
+    verifiedTotal: withMetrics(sumScores(verifiedPaths.flatMap((p) => (scores[p] ? [scores[p]] : [])))),
   };
 }

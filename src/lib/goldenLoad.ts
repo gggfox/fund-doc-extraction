@@ -11,7 +11,7 @@ const jsonFiles = (dir: string) => readdirSync(dir).filter((f) => f.endsWith(".j
 export function loadGoldenCases(dir: string): GoldenCase[] {
   return jsonFiles(dir).map((f) => {
     const c = GoldenCaseSchema.parse(JSON.parse(readFileSync(join(dir, f), "utf8")));
-    const pages = c.pages ?? splitPages(readFileSync(join(dir, c.pagesFrom!), "utf8"));
+    const pages = c.pages ?? splitPages(readFileSync(join(dir, c.pagesFrom ?? ""), "utf8"));
     return {
       name: c.name,
       pages,

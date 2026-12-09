@@ -1,0 +1,10 @@
+/.github/workflows/ @gggfox
+/.github/CODEOWNERS @gggfox
+/.githooks/ @gggfox
+/.claude/ @gggfox
+/.npmrc @gggfox
+/package.json @gggfox
+/package-lock.json @gggfox
+/.env.example @gggfox
+/convex/schema.ts @gggfox
+/convex/convex.config.ts @gggfox

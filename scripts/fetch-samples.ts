@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { scriptEnv } from "./env";
 import { parseManifest, SAMPLE_LIMITS, type Sample } from "./samplesManifest";
 
 const run = promisify(execFile);
@@ -13,7 +14,7 @@ const outDir = join(root, "fixtures", "local");
 const USER_AGENT = "fund-doc-extraction sample-fetch admin@example.com";
 
 const CHROME_CANDIDATES = [
-  process.env["CHROME_PATH"],
+  scriptEnv.CHROME_PATH,
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   "/usr/bin/google-chrome",
   "/usr/bin/chromium",

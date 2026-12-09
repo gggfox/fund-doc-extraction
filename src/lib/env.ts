@@ -4,11 +4,13 @@ const EnvSchema = z.object({
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   DOCLING_URL: z.url({ protocol: /^https?$/ }).optional(),
   DOCLING_TOKEN: z.string().min(16).optional(),
+  CONVEX_URL: z.url().optional(),
   EVAL_INGEST_TOKEN: z.string().min(16).optional(),
   POSTHOG_API_KEY: z.string().min(1).optional(),
   POSTHOG_HOST: z.url({ protocol: /^https$/ }).default("https://us.i.posthog.com"),
   ENVIRONMENT: z.string().default("development"),
   COMMIT_HASH: z.string().default("unknown"),
+  CHROME_PATH: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

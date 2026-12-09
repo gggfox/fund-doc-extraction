@@ -9,6 +9,7 @@ import { checkLabelQuotes, loadGoldenCases, loadLabelFiles } from "../src/lib/go
 import { openRouterClient, type LlmClient } from "../src/lib/llm";
 import { parsePdf } from "../src/lib/parse";
 import { api } from "../convex/_generated/api";
+import { scriptEnv } from "./env";
 
 const root = join(import.meta.dirname, "..");
 const flags = new Set(process.argv.slice(2));
@@ -16,9 +17,9 @@ const local = flags.has("--local");
 const live = flags.has("--live") || local;
 const layer = local ? "local" : "ci";
 const mode = live ? "live" : "recorded";
-const key = process.env["OPENROUTER_API_KEY"];
+const key = scriptEnv.OPENROUTER_API_KEY;
 if (live && !key) throw new Error(`${local ? "--local" : "--live"} needs OPENROUTER_API_KEY in the environment.`);
-const client: LlmClient | undefined = live ? openRouterClient(key!) : undefined;
+const client: LlmClient | undefined = live && key ? openRouterClient(key) : undefined;
 
 const pct = (n: number | null) => (n === null ? "n/a" : `${(n * 100).toFixed(0)}%`);
 const baselinePath = join(root, "fixtures", "baseline", "ci.json");
@@ -60,8 +61,8 @@ function localGate(results: CaseResult[]): string[] {
 }
 
 async function store(report: RunReport, gate: { passed: boolean; problems: string[] }, startedAt: number): Promise<void> {
-  const url = process.env["CONVEX_URL"];
-  const token = process.env["EVAL_INGEST_TOKEN"];
+  const url = scriptEnv.CONVEX_URL;
+  const token = scriptEnv.EVAL_INGEST_TOKEN;
   if (!url || !token) return;
   let gitSha = "unknown";
   try {
