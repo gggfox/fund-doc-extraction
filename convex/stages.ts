@@ -113,6 +113,26 @@ export const review = internalMutation({
   }),
 });
 
+async function insertFieldEvidence(
+  ctx: MutationCtx,
+  { runId, jobId, fields, issues }: { runId: Id<"extractionRuns">; jobId: Id<"jobs">; fields: unknown; issues: Issue[] },
+): Promise<number> {
+  const rows = collectFields(fields ?? {}).slice(0, CONFIG.limits.maxEvidenceRows);
+  for (const [path, f] of rows) {
+    await ctx.db.insert("fieldEvidence", {
+      runId,
+      jobId,
+      path,
+      value: f.value,
+      status: f.status,
+      ...(f.evidence ? { quote: f.evidence.quote, page: f.evidence.page } : {}),
+      confidence: f.confidence,
+      guards: fieldGuards(path, issues),
+    });
+  }
+  return rows.length;
+}
+
 export const store = internalMutation({
   args: {
     jobId: v.id("jobs"),
@@ -151,19 +171,7 @@ export const store = internalMutation({
       usage: job.usage ?? ZERO_USAGE,
       validationRetries,
     });
-    const rows = collectFields(result.fields ?? {}).slice(0, CONFIG.limits.maxEvidenceRows);
-    for (const [path, f] of rows) {
-      await ctx.db.insert("fieldEvidence", {
-        runId,
-        jobId,
-        path,
-        value: f.value,
-        status: f.status,
-        ...(f.evidence ? { quote: f.evidence.quote, page: f.evidence.page } : {}),
-        confidence: f.confidence,
-        guards: fieldGuards(path, result.issues as Issue[]),
-      });
-    }
+    const evidenceRows = await insertFieldEvidence(ctx, { runId, jobId, fields: result.fields, issues: result.issues as Issue[] });
     await ctx.db.patch(jobId, {
       docType: result.docType,
       classification: result.classification,
@@ -176,7 +184,7 @@ export const store = internalMutation({
     const usage = job.usage ?? ZERO_USAGE;
     const issues = result.issues as Issue[];
     const schemaVersion = schemaVersions[result.docType] ?? 0;
-    enrich({ run: { id: runId }, field_evidence_rows: rows.length });
+    enrich({ run: { id: runId }, field_evidence_rows: evidenceRows });
     const run = buildEvent(
       {
         event: "document_run",

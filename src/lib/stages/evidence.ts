@@ -60,14 +60,15 @@ function layout(pages: Page[]): Layout {
 }
 
 function renderRange(l: Layout, from: number, to: number): string {
+  const pageNo = (i: number): number => l.pages[i]?.page ?? 0;
   let page = 0;
-  for (let i = 0; i < l.starts.length; i++) if (l.starts[i]! <= from) page = i;
-  let out = `[Page ${l.pages[page]!.page}]\n`;
+  for (let i = 0; i < l.starts.length; i++) if ((l.starts[i] ?? Infinity) <= from) page = i;
+  let out = `[Page ${pageNo(page)}]\n`;
   let cursor = from;
   for (let i = page + 1; i < l.starts.length; i++) {
-    const b = l.starts[i]!;
+    const b = l.starts[i] ?? Infinity;
     if (b >= to) break;
-    out += `${l.fullText.slice(cursor, b).trimEnd()}\n\n[Page ${l.pages[i]!.page}]\n`;
+    out += `${l.fullText.slice(cursor, b).trimEnd()}\n\n[Page ${pageNo(i)}]\n`;
     cursor = b;
   }
   return out + l.fullText.slice(cursor, to);
@@ -142,7 +143,7 @@ export async function buildEvidence(
   if (!picked) return truncatedFallback(pages, whole, budget, sections.length);
 
   const referenced = expandWithReferences(l.fullText, picked).filter((s) => !picked.some((p) => p.id === s.id));
-  const frontEnd = Math.min(sections[0]!.start, CONFIG.limits.retrievalFrontChars);
+  const frontEnd = Math.min(sections[0]?.start ?? 0, CONFIG.limits.retrievalFrontChars);
   const front = frontEnd > 0 ? renderRange(l, 0, frontEnd) : "";
   const r = pickWithinBudget(l, [...picked, ...referenced], front, budget);
   const issues: Issue[] = r.cut

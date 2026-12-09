@@ -143,7 +143,7 @@ export const extract = internalAction({
   handler: (ctx, { jobId, docType, context }): Promise<ExtractOut> => step(ctx, "extract", jobId, async (enrich, rec) => {
     const job = await ctx.runQuery(internal.stages.getJob, { jobId });
     const out = await extractStage(context, docType as Exclude<DocType, "other">, llmClient(), job?.usage ?? ZERO_USAGE);
-    const schemaVersion = CONFIG.versions.schema[docType as "w9" | "lpa"] ?? 0;
+    const schemaVersion = (CONFIG.versions.schema as Record<string, number>)[docType] ?? 0;
     enrich({ doc: { type: docType }, budget_halt: !out.ok, schema_version: schemaVersion, context: { est_tokens: estimateTokens(context) } });
     rec.guards.push(...(out.guards ?? []));
     rec.model = CONFIG.models.extract;
