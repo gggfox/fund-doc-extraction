@@ -1,0 +1,163 @@
+:root {
+  --cs: 10px;
+  --cm: 16px;
+  --cl: 26px;
+  --th: 34px;
+}
+
+.shape {
+  --c: var(--cs);
+  --bw: 1px;
+  --stroke: var(--line);
+  --fill: var(--surface);
+  --ci: max(0px, calc(var(--c) - var(--bw) * 0.586));
+  --twi: calc(var(--tw, 0px) - var(--bw) * 1.48);
+  --clip-o: none;
+  --clip-i: none;
+  position: relative;
+  isolation: isolate;
+  background: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+.shape::before,
+.shape::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+.shape::before {
+  inset: 0;
+  z-index: -3;
+  background: var(--stroke);
+  clip-path: var(--clip-o);
+}
+
+.shape::after {
+  inset: var(--bw);
+  z-index: -2;
+  background: var(--fill);
+  clip-path: var(--clip-i);
+  transition: background 0.2s;
+}
+
+.s-cut {
+  --clip-o: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  --clip-i: polygon(var(--ci) 0, 100% 0, 100% calc(100% - var(--ci)), calc(100% - var(--ci)) 100%, 0 100%, 0 var(--ci));
+}
+
+.s-cut4,
+.s-mix {
+  --clip-o: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c));
+  --clip-i: polygon(var(--ci) 0, calc(100% - var(--ci)) 0, 100% var(--ci), 100% calc(100% - var(--ci)), calc(100% - var(--ci)) 100%, var(--ci) 100%, 0 calc(100% - var(--ci)), 0 var(--ci));
+}
+
+.s-tab {
+  --clip-o: polygon(var(--c) 0, var(--tw) 0, calc(var(--tw) + var(--th) * 0.8) var(--th), calc(100% - var(--c)) var(--th), 100% calc(var(--th) + var(--c)), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  --clip-i: polygon(var(--ci) 0, var(--twi) 0, calc(var(--twi) + var(--th) * 0.8) var(--th), calc(100% - var(--ci)) var(--th), 100% calc(var(--th) + var(--ci)), 100% calc(100% - var(--ci)), calc(100% - var(--ci)) 100%, 0 100%, 0 var(--ci));
+}
+
+.focusable {
+  cursor: pointer;
+}
+
+.focusable:focus-visible,
+.upload-zone:has(input:focus-visible) {
+  outline: none !important;
+  --stroke: var(--focus) !important;
+  --bw: 3px !important;
+}
+
+@media (forced-colors: active) {
+  .shape::before {
+    background: CanvasText;
+  }
+  .shape::after {
+    background: Canvas;
+  }
+  .focusable:focus-visible,
+  .upload-zone:has(input:focus-visible) {
+    outline: 3px solid Highlight !important;
+  }
+}
+
+.pane.shape {
+  --c: var(--cm);
+  --stroke: color-mix(in srgb, var(--line-strong) 60%, var(--line));
+  --fill: color-mix(in srgb, var(--surface) 94%, transparent);
+  --tw: 250px;
+  padding-top: var(--th);
+}
+
+.pane .tabt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: var(--th);
+  width: calc(var(--tw) - 6px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: calc(var(--c) + 8px);
+  font: 600 0.75rem/1 var(--font-m);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+  margin: 0;
+}
+
+.pane .tabt span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pane .tabt i {
+  flex: 1;
+  height: 10px;
+  max-width: 46px;
+  background: repeating-linear-gradient(115deg, var(--beam) 0 2px, transparent 2px 6px);
+  opacity: 0.9;
+}
+
+.pane .pbody {
+  padding: 18px;
+}
+
+.tile.shape {
+  --c: var(--cm);
+  --stroke: color-mix(in srgb, var(--text) 22%, var(--line));
+  padding: max(16px, calc(var(--c) * 0.6));
+}
+
+.tile.hero-k.shape {
+  --c: var(--cl);
+}
+
+.tile .spot {
+  position: absolute;
+  inset: var(--bw);
+  z-index: -1;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.25s var(--ease);
+  pointer-events: none;
+  clip-path: var(--clip-i);
+}
+
+.tile:hover .spot {
+  opacity: 1;
+}
+
+@media (max-width: 900px) {
+  .pane.shape {
+    --tw: calc(100% - 56px) !important;
+  }
+  .pane .tabt i {
+    display: none;
+  }
+}

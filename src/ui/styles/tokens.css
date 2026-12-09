@@ -1,0 +1,62 @@
+:root {
+  color-scheme: dark;
+  --bg: #120c09;
+  --surface: #201612;
+  --surface-2: #32221a;
+  --line: #4a332a;
+  --line-strong: #a5826f;
+  --text: #faf0ea;
+  --muted: #cdb5a8;
+  --accent: #f0905f;
+  --accent-ink: #1f0b03;
+  --hi: #f5e65a;
+  --hi-ink: #1a1700;
+  --beam: #f5e65a;
+  --ok: #8fd694;
+  --review: #bba6ff;
+  --bad: #ff5c84;
+  --focus: #f5e65a;
+  --edge: #86695a;
+  --edge-done: #c2a596;
+  --orb: #faf0ea;
+  --paper: #f4f1ea;
+  --paper-ink: #1d1b16;
+  --paper-muted: #5c5748;
+  --paper-bar: #cfcabd;
+  --tint-mix: 15%;
+  --diag-mix: 20%;
+}
+
+html[data-mode="light"] {
+  color-scheme: light;
+  --bg: #fbf4ee;
+  --surface: #ffffff;
+  --surface-2: #f2e5dc;
+  --line: #dec9bc;
+  --line-strong: #86634f;
+  --text: #2a140b;
+  --muted: #5e4234;
+  --accent: #9c3c12;
+  --accent-ink: #ffffff;
+  --hi: #f5e65a;
+  --hi-ink: #1a1700;
+  --beam: #7a6a00;
+  --ok: #2f6b3a;
+  --review: #5b3fb0;
+  --bad: #b0124a;
+  --focus: #9c3c12;
+  --edge: #9c7e6e;
+  --edge-done: #5a3c2e;
+  --orb: #2a140b;
+  --tint-mix: 8%;
+  --diag-mix: 10%;
+}
+
+:root,
+html[data-mode="light"] {
+  --tint: color-mix(in srgb, var(--accent) var(--tint-mix), var(--surface-2));
+  --diag: color-mix(in srgb, var(--accent) var(--diag-mix), var(--surface-2));
+  --miss: color-mix(in srgb, var(--bad) 20%, var(--surface-2));
+  --done: color-mix(in srgb, var(--ok) 12%, var(--surface));
+  --human: color-mix(in srgb, var(--review) 16%, var(--surface));
+}

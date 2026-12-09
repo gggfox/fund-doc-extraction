@@ -1,8 +1,8 @@
-import { HeadContent, Link, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
+import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
 import { ConvexProvider } from "convex/react";
 import type { ReactNode } from "react";
 import { getConvexClient } from "../ui/convexClient";
-import { COPY } from "../ui/copy";
+import { AppShell } from "../ui/kit/AppShell";
 import appCss from "../ui/styles/app.css?url";
 
 export const Route = createRootRoute({
@@ -23,18 +23,9 @@ function RootComponent() {
   return (
     <RootDocument>
       <ConvexGate>
-        <a className="skip-link" href="#main">Skip to content</a>
-        <header className="site-header">
-          <span className="brand">Document extraction</span>
-          <nav aria-label={COPY.nav.label}>
-            <Link to="/" activeOptions={{ exact: true }}>{COPY.nav.documents}</Link>
-            <Link to="/review">{COPY.nav.review}</Link>
-            <Link to="/runs">{COPY.nav.runs}</Link>
-          </nav>
-        </header>
-        <main id="main" tabIndex={-1}>
+        <AppShell>
           <Outlet />
-        </main>
+        </AppShell>
       </ConvexGate>
     </RootDocument>
   );
@@ -47,7 +38,7 @@ function ConvexGate({ children }: { children: ReactNode }) {
 
 function RootDocument({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-mode="dark" data-motion="on">
       <head>
         <HeadContent />
       </head>
