@@ -4,7 +4,7 @@ export function normalizeNumber(s: string): number | null {
   const t = s.trim();
   const m = /^\(?\s*[$€£]?\s*(-?\d[\d,]*(?:\.\d+)?|-?\.\d+)\s*(%|x)?\s*\)?$/i.exec(t);
   if (!m) return null;
-  const n = Number(m[1]!.replace(/,/g, ""));
+  const n = Number((m[1] ?? "").replace(/,/g, ""));
   if (!Number.isFinite(n)) return null;
   return t.startsWith("(") && t.endsWith(")") ? -n : n;
 }
@@ -21,7 +21,8 @@ export function numbersIn(text: string): number[] {
 function setPath(root: unknown, path: PropertyKey[], value: unknown): void {
   let node = root as Record<PropertyKey, unknown>;
   for (const key of path.slice(0, -1)) node = node[key] as Record<PropertyKey, unknown>;
-  node[path[path.length - 1]!] = value;
+  const last = path.at(-1);
+  if (last !== undefined) node[last] = value;
 }
 
 export function parseWithNumberCoercion(schema: z.ZodType, json: unknown): unknown {

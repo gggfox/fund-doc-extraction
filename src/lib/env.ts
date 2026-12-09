@@ -8,6 +8,7 @@ const EnvSchema = z.object({
   POSTHOG_HOST: z.url({ protocol: /^https$/ }).default("https://us.i.posthog.com"),
   ENVIRONMENT: z.string().default("development"),
   COMMIT_HASH: z.string().default("unknown"),
+  CHROME_PATH: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

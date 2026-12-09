@@ -9,41 +9,42 @@ import { formatTime } from "./format";
 
 export function DocumentsPage() {
   const jobs = useQuery(api.jobs.list);
+  function content() {
+    if (jobs === undefined) return <p role="status">Loading...</p>;
+    if (jobs.length === 0) return <p>No documents yet. Upload a PDF to start.</p>;
+    return (
+      <div className="table-wrap">
+        <table>
+          <caption className="visually-hidden">Documents</caption>
+          <thead>
+            <tr>
+              <th scope="col">File</th>
+              <th scope="col">Status</th>
+              <th scope="col">Type</th>
+              <th scope="col">Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            {jobs.map((j) => (
+              <tr key={j._id}>
+                <th scope="row">
+                  <Link to="/documents/$id" params={{ id: j._id }}>{j.filename}</Link>
+                </th>
+                <td><Badge value={j.status} /></td>
+                <td>{j.docType ?? "-"}</td>
+                <td>{formatTime(j._creationTime)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
   return (
     <>
       <h1>Documents</h1>
       <UploadForm />
-      {jobs === undefined ? (
-        <p role="status">Loading...</p>
-      ) : jobs.length === 0 ? (
-        <p>No documents yet. Upload a PDF to start.</p>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <caption className="visually-hidden">Documents</caption>
-            <thead>
-              <tr>
-                <th scope="col">File</th>
-                <th scope="col">Status</th>
-                <th scope="col">Type</th>
-                <th scope="col">Created</th>
-              </tr>
-            </thead>
-            <tbody>
-              {jobs.map((j) => (
-                <tr key={j._id}>
-                  <th scope="row">
-                    <Link to="/documents/$id" params={{ id: j._id }}>{j.filename}</Link>
-                  </th>
-                  <td><Badge value={j.status} /></td>
-                  <td>{j.docType ?? "-"}</td>
-                  <td>{formatTime(j._creationTime)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {content()}
     </>
   );
 }

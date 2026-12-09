@@ -27,6 +27,31 @@ export interface LlmClient {
 
 type FetchFn = typeof fetch;
 
+type CompletionBody = {
+  choices?: { message?: { content?: string } }[];
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    cost?: number;
+    prompt_tokens_details?: { cached_tokens?: number };
+  };
+};
+
+function readCompletion(body: CompletionBody) {
+  const content = body.choices?.[0]?.message?.content;
+  if (typeof content !== "string") return null;
+  const u = body.usage ?? {};
+  return {
+    text: content,
+    usage: {
+      promptTokens: u.prompt_tokens ?? 0,
+      completionTokens: u.completion_tokens ?? 0,
+      cachedTokens: u.prompt_tokens_details?.cached_tokens ?? 0,
+      costUsd: u.cost ?? 0,
+    },
+  };
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function openRouterClient(apiKey: string, fetchFn: FetchFn = fetch): LlmClient {
@@ -57,28 +82,8 @@ export function openRouterClient(apiKey: string, fetchFn: FetchFn = fetch): LlmC
           }),
         });
         if (res.ok) {
-          const body = (await res.json()) as {
-            choices?: { message?: { content?: string } }[];
-            usage?: {
-              prompt_tokens?: number;
-              completion_tokens?: number;
-              cost?: number;
-              prompt_tokens_details?: { cached_tokens?: number };
-            };
-          };
-          const content = body.choices?.[0]?.message?.content;
-          if (typeof content === "string") {
-            const u = body.usage ?? {};
-            return {
-              text: content,
-              usage: {
-                promptTokens: u.prompt_tokens ?? 0,
-                completionTokens: u.completion_tokens ?? 0,
-                cachedTokens: u.prompt_tokens_details?.cached_tokens ?? 0,
-                costUsd: u.cost ?? 0,
-              },
-            };
-          }
+          const completion = readCompletion((await res.json()) as CompletionBody);
+          if (completion) return completion;
           lastError = "empty response";
           continue;
         }

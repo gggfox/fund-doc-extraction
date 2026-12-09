@@ -1,0 +1,15 @@
+name: Feature
+description: Behavior the pipeline or UI does not have yet
+type: Feature
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What it should do and why
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: How we know it works. A checklist is fine.

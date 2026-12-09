@@ -74,7 +74,8 @@ export function verifyField(path: string, f: ExtractedField, pages: Page[]): Iss
     if (f.evidence === null) {
       add("missing_evidence", "Status is found but evidence is null.");
     } else {
-      const page = pages.find((p) => p.page === f.evidence!.page);
+      const { evidence } = f;
+      const page = pages.find((p) => p.page === evidence.page);
       if (!page) {
         add("bad_page", `Page ${f.evidence.page} does not exist.`);
       } else if (quoteSimilarity(f.evidence.quote, page.text) < CONFIG.thresholds.minQuoteSimilarity) {
