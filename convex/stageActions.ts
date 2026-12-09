@@ -1,6 +1,6 @@
 "use node";
 import { v } from "convex/values";
-import { doclingConfig, readEnv, requireOpenRouterKey } from "../src/lib/env";
+import { doclingConfig, requireOpenRouterKey } from "../src/lib/env";
 import { openRouterClient, ZERO_USAGE } from "../src/lib/llm";
 import { parseWithDocling } from "../src/lib/docling";
 import { parsePdf } from "../src/lib/parse";
@@ -17,6 +17,7 @@ import type { LlmUsage } from "../src/lib/llm";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, type ActionCtx } from "./_generated/server";
+import { convexEnv } from "./env";
 
 type Rec = { guards: GuardResult[]; model?: string; contextPath?: string; usage?: LlmUsage };
 
@@ -26,7 +27,7 @@ async function step<T>(
   jobId: Id<"jobs">,
   run: (enrich: Enricher, rec: Rec) => Promise<T>,
 ): Promise<T> {
-  const env = readEnv(process.env);
+  const env = convexEnv();
   const stepRunId = await ctx.runMutation(internal.progress.startStep, { jobId, step: name });
   const rec: Rec = { guards: [] };
   try {
@@ -69,7 +70,7 @@ const llmFields = (model: string, u: LlmUsage, schemaVersion: number) => ({
 });
 
 function llmClient() {
-  return openRouterClient(requireOpenRouterKey(readEnv(process.env)));
+  return openRouterClient(requireOpenRouterKey(convexEnv()));
 }
 
 export const parse = internalAction({
@@ -79,7 +80,7 @@ export const parse = internalAction({
     if (!job) throw new Error("Job not found.");
     const blob = await ctx.storage.get(job.storageId);
     if (!blob) throw new Error("Stored file is missing.");
-    const docling = doclingConfig(readEnv(process.env));
+    const docling = doclingConfig(convexEnv());
     const data = new Uint8Array(await blob.arrayBuffer());
     const pages = docling ? await parseWithDocling(data, docling) : await parsePdf(data);
     await ctx.runMutation(internal.stages.savePages, { jobId, pages });

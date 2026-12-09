@@ -8,7 +8,7 @@ import { guard, type GuardResult } from "../src/lib/guards";
 import { runKey } from "../src/lib/runKey";
 import { reviewStatus } from "../src/lib/review";
 import type { Issue } from "../src/lib/types";
-import { readEnv } from "../src/lib/env";
+import { convexEnv } from "./env";
 import { buildEvent, instrument, type Enricher, type WideEvent } from "../src/lib/wideEvent";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -29,7 +29,7 @@ function mutationStep<T>(
 ): Promise<T> {
   const guards: GuardResult[] = [];
   return instrument(
-    { event: "pipeline_step", requestId: `${jobId}:${name}`, env: readEnv(process.env) },
+    { event: "pipeline_step", requestId: `${jobId}:${name}`, env: convexEnv() },
     { step: name, job: { id: jobId } },
     schedule(ctx),
     async (enrich) => {
@@ -181,7 +181,7 @@ export const store = internalMutation({
       {
         event: "document_run",
         requestId: `${jobId}:run`,
-        env: readEnv(process.env),
+        env: convexEnv(),
         startMs: job._creationTime,
         nowMs: Date.now,
       },
@@ -235,7 +235,7 @@ export const markFailed = internalMutation({
       {
         event: "document_run",
         requestId: `${jobId}:run`,
-        env: readEnv(process.env),
+        env: convexEnv(),
         startMs: job?._creationTime ?? Date.now(),
         nowMs: Date.now,
       },

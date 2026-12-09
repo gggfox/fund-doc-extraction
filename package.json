@@ -3,8 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "description": "LLM document extraction pipeline: classify, extract with evidence, verify, review",
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "dev": "vite",
     "dev:backend": "convex dev",
     "build": "vite build",
@@ -12,6 +16,7 @@
     "lint": "eslint . --max-warnings 0",
     "test": "nice -n 10 vitest run --maxWorkers=2",
     "test:coverage": "nice -n 10 vitest run --maxWorkers=2 --coverage",
+    "comment-ratchet": "tsx scripts/comment-ratchet.ts",
     "audit": "npm audit --audit-level=high",
     "eval": "tsx scripts/eval.ts",
     "fetch-samples": "tsx scripts/fetch-samples.ts"

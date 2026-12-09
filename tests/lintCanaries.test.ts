@@ -33,4 +33,49 @@ describe("lint canaries", { timeout: 30_000 }, () => {
     const found = await rules('export const f = () => console.log("x");\n', "src/lib/review.ts");
     expect(found).toContain("no-console");
   });
+  it("rejects a non-null assertion", async () => {
+    const found = await rules("export const f = (a: string[]) => a[0]!;\n", "src/lib/review.ts");
+    expect(found).toContain("@typescript-eslint/no-non-null-assertion");
+  });
+
+  it("rejects a nested ternary", async () => {
+    const found = await rules("export const f = (a: number) => (a > 1 ? 1 : a > 0 ? 2 : 3);\n", "src/lib/review.ts");
+    expect(found).toContain("no-nested-ternary");
+  });
+
+  it("rejects a condition that is always true", async () => {
+    const found = await rules("export const f = (a: string) => (a !== undefined ? 1 : 2);\n", "src/lib/review.ts");
+    expect(found).toContain("@typescript-eslint/no-unnecessary-condition");
+  });
+
+  it("rejects || where ?? is meant", async () => {
+    const found = await rules("export const f = (a: string | null) => a || 'x';\n", "src/lib/review.ts");
+    expect(found).toContain("@typescript-eslint/prefer-nullish-coalescing");
+  });
+
+  it("rejects a switch that misses a case", async () => {
+    const code = 'type K = "a" | "b";\nexport function f(k: K): number {\n  switch (k) {\n    case "a":\n      return 1;\n  }\n  return 0;\n}\n';
+    expect(await rules(code, "src/lib/review.ts")).toContain("@typescript-eslint/switch-exhaustiveness-check");
+  });
+
+  it("rejects five parameters", async () => {
+    const found = await rules("export const f = (a: number, b: number, c: number, d: number, e: number) => a + b + c + d + e;\n", "src/lib/review.ts");
+    expect(found).toContain("max-params");
+  });
+
+  it("rejects a function over 80 lines", async () => {
+    const body = Array.from({ length: 81 }, (_, i) => `  const v${i} = ${i};`).join("\n");
+    const found = await rules(`export function f() {\n${body}\n}\n`, "src/lib/review.ts");
+    expect(found).toContain("max-lines-per-function");
+  });
+
+  it("rejects a direct process.env read", async () => {
+    const found = await rules('export const k = process.env["A"];\n', "src/lib/review.ts");
+    expect(found).toContain("no-restricted-properties");
+  });
+
+  it("allows process.env in the Convex env module", async () => {
+    const found = await rules("export const k = process.env;\n", "convex/env.ts");
+    expect(found).not.toContain("no-restricted-properties");
+  });
 });
