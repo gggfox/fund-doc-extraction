@@ -33,7 +33,7 @@ export function memoryOps(
     },
     async classify() {
       mark("classify");
-      const r = await classifyStage(pages, llm, state.usage);
+      const r = await classifyStage(pages, llm, { used: state.usage });
       if (r.ok) state.usage = addUsage(state.usage, r.usage);
       return r;
     },
@@ -44,7 +44,7 @@ export function memoryOps(
     },
     async extract(_id, docType, context) {
       mark("extract");
-      const r = await extractStage(context, docType, llm, state.usage);
+      const r = await extractStage(context, docType, llm, { used: state.usage });
       if (r.ok) state.usage = addUsage(state.usage, r.usage);
       return r;
     },

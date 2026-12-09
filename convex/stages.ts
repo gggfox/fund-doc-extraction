@@ -11,11 +11,13 @@ import { parseIssues, type Issue } from "../src/lib/types";
 import { convexEnv } from "./env";
 import { buildEvent, instrument, type Enricher, type WideEvent } from "../src/lib/wideEvent";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
 import { canDocEvent } from "../src/lib/docStatus";
 import { sendDocEvent } from "./docStatus";
-import { beginStep, endStep, failRunningSteps } from "./progress";
+import { NO_WORKFLOW, beginStep, endStep, failRunningSteps } from "./progress";
+import { readModelSettings } from "./modelConfig";
+import type { ModelSet } from "../src/lib/modelConfig";
 
 const schedule = (ctx: MutationCtx) => async (event: WideEvent): Promise<void> => {
   await ctx.scheduler.runAfter(0, internal.events.emit, { event });
@@ -156,6 +158,16 @@ async function insertFieldEvidence(
   return rows.length;
 }
 
+async function usedModels(ctx: MutationCtx, job: Doc<"jobs">): Promise<ModelSet> {
+  const current = (await readModelSettings(ctx)).models;
+  const rows = await ctx.db
+    .query("stepRuns")
+    .withIndex("by_job_step", (q) => q.eq("jobId", job._id).eq("workflowId", job.workflowId ?? NO_WORKFLOW))
+    .take(CONFIG.limits.maxStepRows);
+  const used = (step: "classify" | "extract") => rows.find((r) => r.step === step && r.state === "succeeded")?.model;
+  return { classify: used("classify") ?? current.classify, extract: used("extract") ?? current.extract };
+}
+
 export const store = internalMutation({
   args: {
     jobId: v.id("jobs"),
@@ -170,13 +182,14 @@ export const store = internalMutation({
     const job = await ctx.db.get(jobId);
     if (!job) throw new Error("Job not found.");
     const issues = parseIssues(result.issues);
-    const idempotencyKey = runKey(job.sha256, result.docType);
+    const models = await usedModels(ctx, job);
+    const idempotencyKey = runKey(job.sha256, result.docType, models);
     const prior = await ctx.db
       .query("extractionRuns")
       .withIndex("by_idempotency_key", (q) => q.eq("idempotencyKey", idempotencyKey))
       .first();
     if (prior) {
-      guards.push(guard("idempotent_hit", true, "A run exists for this file, prompt version and schema version."));
+      guards.push(guard("idempotent_hit", true, "A run exists for this file, prompt version, schema version and models."));
       enrich({ run: { id: prior._id, idempotent_hit: true } });
       return { runId: prior._id };
     }
@@ -186,7 +199,7 @@ export const store = internalMutation({
       docType: result.docType,
       promptVersion: CONFIG.versions.prompt,
       schemaVersion: schemaVersionOf(result.docType),
-      models: CONFIG.models,
+      models,
       status: result.status,
       classification: result.classification,
       fields: result.fields,
@@ -221,7 +234,7 @@ export const store = internalMutation({
         doc: { type: result.docType, page_count: job.pageCount ?? 0 },
         status: result.status,
         schema_version: schemaVersion,
-        models: CONFIG.models,
+        models,
         llm: {
           prompt_tokens: usage.promptTokens,
           completion_tokens: usage.completionTokens,

@@ -16,11 +16,12 @@ export function classifyPrompt(pages: Page[]): string {
 export async function classify(
   pages: Page[],
   llm: LlmClient,
+  model: string = CONFIG.models.classify,
 ): Promise<{ classification: Classification; usage: LlmUsage; validationRetries: number }> {
   const r = await completeValidated(
     llm,
     {
-      model: CONFIG.models.classify,
+      model,
       system: CLASSIFY_SYSTEM,
       user: classifyPrompt(pages),
       schemaName: "classification",

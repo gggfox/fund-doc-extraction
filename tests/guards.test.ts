@@ -8,6 +8,7 @@ import { recordedClient } from "../src/lib/evalRun";
 import { openRouterClient } from "../src/lib/llm";
 import { lpaRules } from "../src/lib/lpaRules";
 import { recordedLlm } from "../src/lib/recorded";
+import { DEFAULT_MODEL_SETTINGS } from "../src/lib/modelConfig";
 import { runKey } from "../src/lib/runKey";
 import { buildEvidence, keywordRetriever } from "../src/lib/stages/evidence";
 import { classifyStage, extractStage } from "../src/lib/stages/logic";
@@ -133,11 +134,11 @@ describe("context fit", () => {
 
   it("halts an LLM call whose prompt is over the budget", async () => {
     const llm = recordedLlm({ w9: () => golden.llm.w9 });
-    const out = await extractStage("x".repeat(2_000_000), "w9", llm, ZERO_USAGE);
+    const out = await extractStage("x".repeat(2_000_000), "w9", llm, { used: ZERO_USAGE });
     expect(out).toMatchObject({ ok: false, issue: { code: "context_too_large" } });
     expect(llm.calls).toHaveLength(0);
     const pages: Page[] = [{ page: 1, text: "x".repeat(CONFIG.limits.maxPageChars) }];
-    expect((await classifyStage(pages, recordedLlm({ classification: () => ({ doc_type: "w9", confidence: 1 }) }), ZERO_USAGE)).ok).toBe(true);
+    expect((await classifyStage(pages, recordedLlm({ classification: () => ({ doc_type: "w9", confidence: 1 }) }), { used: ZERO_USAGE })).ok).toBe(true);
   });
 
   it("marks not_found fields for review after retrieval", async () => {
@@ -168,7 +169,7 @@ describe("non-deterministic steps", () => {
 
   it("puts the document before the instructions so a retry shares the cached prefix", async () => {
     const llm = recordedLlm({ w9: () => ({ bad: true }) });
-    await extractStage("DOCTEXT", "w9", llm, ZERO_USAGE);
+    await extractStage("DOCTEXT", "w9", llm, { used: ZERO_USAGE });
     const [first, second] = llm.calls;
     expect(first!.user.startsWith("Document:\nDOCTEXT")).toBe(true);
     expect(second!.user.startsWith(first!.user)).toBe(true);
@@ -185,7 +186,7 @@ describe("non-deterministic steps", () => {
 
   it("sends a failed classification to review and keeps its cost", async () => {
     const llm = recordedLlm({ classification: () => ({ doc_type: "nope" }) });
-    const out = await classifyStage(golden.pages, llm, ZERO_USAGE);
+    const out = await classifyStage(golden.pages, llm, { used: ZERO_USAGE });
     expect(out).toMatchObject({ ok: false, issue: { code: "validation_failed" } });
     expect(out.ok ? 0 : out.usage?.promptTokens).toBe(200);
     expect((await runPipeline(golden.pages, llm)).status).toBe("needs_review");
@@ -193,7 +194,7 @@ describe("non-deterministic steps", () => {
 
   it("rethrows an error that is not a validation error", async () => {
     const llm = { completeJson: () => Promise.reject(new Error("network")) };
-    await expect(classifyStage(golden.pages, llm, ZERO_USAGE)).rejects.toThrow("network");
+    await expect(classifyStage(golden.pages, llm, { used: ZERO_USAGE })).rejects.toThrow("network");
   });
 
   it("gives the same result for the same input", async () => {
@@ -276,11 +277,18 @@ describe("LPA business rules", () => {
 
 describe("idempotency", () => {
   it("builds one key for one file, doc type, prompt version and schema version", () => {
-    const k = runKey("abc", "lpa");
-    expect(k).toBe(`abc:lpa:${CONFIG.versions.prompt}:${CONFIG.versions.schema.lpa}`);
-    expect(runKey("abc", "w9")).not.toBe(k);
-    expect(runKey("abd", "lpa")).not.toBe(k);
-    expect(runKey("abc", "other")).toContain(":0");
+    const k = runKey("abc", "lpa", DEFAULT_MODEL_SETTINGS.models);
+    expect(k).toBe(`abc:lpa:${CONFIG.versions.prompt}:${CONFIG.versions.schema.lpa}:openai/gpt-4o-mini+openai/gpt-4o`);
+    expect(runKey("abc", "w9", DEFAULT_MODEL_SETTINGS.models)).not.toBe(k);
+    expect(runKey("abd", "lpa", DEFAULT_MODEL_SETTINGS.models)).not.toBe(k);
+    expect(runKey("abc", "other", DEFAULT_MODEL_SETTINGS.models)).toContain(":0:");
+  });
+
+  it("builds a different key when a step model changes", () => {
+    const base = DEFAULT_MODEL_SETTINGS.models;
+    const k = runKey("abc", "lpa", base);
+    expect(runKey("abc", "lpa", { ...base, classify: "typesafe/jev-router" })).not.toBe(k);
+    expect(runKey("abc", "lpa", { ...base, extract: "openai/gpt-4o-mini" })).not.toBe(k);
   });
 });
 

@@ -1,0 +1,69 @@
+import { z } from "zod";
+import { CONFIG } from "../config";
+
+export const MODEL_STEPS = ["classify", "extract"] as const;
+export type ModelStep = (typeof MODEL_STEPS)[number];
+
+export const ModelIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(CONFIG.limits.maxModelIdChars)
+  .regex(/^[a-z0-9][\w.-]*\/[\w.:-]+$/i, "Model id must look like vendor/model.");
+
+export const ModelSetSchema = z.strictObject({ classify: ModelIdSchema, extract: ModelIdSchema });
+export type ModelSet = z.infer<typeof ModelSetSchema>;
+
+export type ModelSettings = { models: ModelSet; contextTokens: ReadonlyMap<string, number> };
+
+export type ModelSettingsWire = { models: ModelSet; contextTokens: Record<string, number> };
+
+export const toWire = (s: ModelSettings): ModelSettingsWire => ({ models: s.models, contextTokens: Object.fromEntries(s.contextTokens) });
+export const fromWire = (w: ModelSettingsWire): ModelSettings => ({ models: w.models, contextTokens: new Map(Object.entries(w.contextTokens)) });
+
+export const DEFAULT_MODEL_SETTINGS: ModelSettings = {
+  models: ModelSetSchema.parse(CONFIG.models),
+  contextTokens: new Map(CONFIG.contextTokens),
+};
+
+const ModelRowSchema = z.strictObject({
+  step: z.enum(MODEL_STEPS),
+  model: ModelIdSchema,
+  contextTokens: z.number().int().positive(),
+});
+export type ModelRow = z.infer<typeof ModelRowSchema>;
+
+export function parseModelRow(row: unknown): ModelRow {
+  return ModelRowSchema.parse(row);
+}
+
+export function resolveModelSettings(rows: readonly unknown[]): ModelSettings {
+  if (rows.length > MODEL_STEPS.length) throw new Error("Model config has more rows than steps.");
+  const models: Record<string, string> = { ...DEFAULT_MODEL_SETTINGS.models };
+  const contextTokens = new Map(DEFAULT_MODEL_SETTINGS.contextTokens);
+  const seen = new Set<ModelStep>();
+  for (const raw of rows) {
+    const row = parseModelRow(raw);
+    if (seen.has(row.step)) throw new Error(`Model config has two rows for step ${row.step}.`);
+    seen.add(row.step);
+    models[row.step] = row.model;
+    contextTokens.set(row.model, row.contextTokens);
+  }
+  return { models: ModelSetSchema.parse(models), contextTokens };
+}
+
+const OpenRouterListSchema = z.object({
+  data: z.array(z.object({ id: z.string(), context_length: z.number().int().positive().nullable() })).max(CONFIG.limits.maxOpenRouterModels),
+});
+
+export function findOpenRouterModel(payload: unknown, id: string): { id: string; contextTokens: number } {
+  const list = OpenRouterListSchema.parse(payload);
+  const found = list.data.find((m) => m.id === id);
+  if (!found) throw new Error(`Model ${id} is not in the OpenRouter model list.`);
+  if (found.context_length === null) throw new Error(`Model ${id} has no context limit in the OpenRouter model list.`);
+  return { id: found.id, contextTokens: found.context_length };
+}
+
+export function stepModelKey(models: ModelSet): string {
+  return `${models.classify}+${models.extract}`;
+}

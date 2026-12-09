@@ -25,7 +25,7 @@ const toRow = (d: Doc<"stepRuns">): StepRow => ({
   ...(d.error === undefined ? {} : { error: d.error }),
 });
 
-const NO_WORKFLOW = "none";
+export const NO_WORKFLOW = "none";
 
 async function findRow(ctx: QueryCtx, jobId: Id<"jobs">, workflowId: string, step: Stage) {
   return ctx.db
