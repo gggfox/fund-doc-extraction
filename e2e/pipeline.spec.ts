@@ -14,6 +14,10 @@ async function uploadClean(page: Page): Promise<string> {
   return name;
 }
 
+async function waitForHydration(page: Page): Promise<void> {
+  await expect(page.locator("html")).toHaveAttribute("data-ready", "true");
+}
+
 test("the pipeline page shows every step of an uploaded document", async ({ page }) => {
   const name = await uploadClean(page);
   const job = page.getByRole("button", { name });
@@ -45,6 +49,7 @@ test("the upload shows the scan state of the new file", async ({ page }) => {
 
 test("the display toggles keep their state", async ({ page }) => {
   await page.goto("/pipeline");
+  await waitForHydration(page);
   const light = page.getByRole("button", { name: COPY.shell.lightMode });
   await light.click();
   await expect(light).toHaveAttribute("aria-pressed", "true");
@@ -71,6 +76,7 @@ for (const mode of ["dark", "light"] as const) {
   test(`the pipeline page has no WCAG 2.2 AA violation in ${mode} mode on a phone`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await uploadClean(page);
+    await waitForHydration(page);
     if (mode === "light") await page.getByRole("button", { name: COPY.shell.lightMode }).click();
     await expect(page.getByRole("region", { name: COPY.pipeline.graphRegion })).toBeVisible();
     await expect(page.getByRole("list", { name: COPY.pipeline.stepList }).getByRole("listitem")).toHaveCount(10);
