@@ -10,6 +10,7 @@ const LINKS = [
   { to: "/review", label: COPY.nav.review, exact: false },
   { to: "/runs", label: COPY.nav.runs, exact: false },
   { to: "/evals", label: COPY.nav.evals, exact: false },
+  { to: "/queue", label: COPY.nav.queue, exact: false },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {

@@ -1,10 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { COPY } from "../src/ui/copy";
 import { cleanW9 } from "./fixtures";
+import { pressUntilOn } from "./press";
 
 const WIDTHS = [1440, 1024, 768, 390] as const;
-const PATHS = ["/", "/pipeline", "/review", "/runs"] as const;
+const PATHS = ["/", "/pipeline", "/review", "/runs", "/queue", "/compare"] as const;
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function uploadClean(page: Page): Promise<string> {
@@ -42,13 +43,6 @@ test("the upload shows the scan state of the new file", async ({ page }) => {
   await uploadClean(page);
   await expect(page.getByRole("status").filter({ has: page.getByText(COPY.status.approved) })).toBeVisible();
 });
-
-async function pressUntilOn(button: Locator): Promise<void> {
-  await expect(async () => {
-    if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
-    await expect(button).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
-  }).toPass({ timeout: 15000 });
-}
 
 test("the display toggles keep their state", async ({ page }) => {
   await page.goto("/pipeline", { waitUntil: "networkidle" });

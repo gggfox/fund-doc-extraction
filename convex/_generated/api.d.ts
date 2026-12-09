@@ -16,6 +16,7 @@ import type * as golden from "../golden.js";
 import type * as jobs from "../jobs.js";
 import type * as modelConfig from "../modelConfig.js";
 import type * as progress from "../progress.js";
+import type * as queue from "../queue.js";
 import type * as review from "../review.js";
 import type * as stageActions from "../stageActions.js";
 import type * as stages from "../stages.js";
@@ -37,6 +38,7 @@ declare const fullApi: ApiFromModules<{
   jobs: typeof jobs;
   modelConfig: typeof modelConfig;
   progress: typeof progress;
+  queue: typeof queue;
   review: typeof review;
   stageActions: typeof stageActions;
   stages: typeof stages;

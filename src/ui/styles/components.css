@@ -173,3 +173,40 @@ tr.selected { background: var(--tint); }
   .tile.hero-k { grid-column: auto; grid-row: auto; }
   .row input:not([type="file"]) { flex: 1 1 100%; }
 }
+
+.crumbs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; font: 500 0.8125rem var(--font-m); color: var(--muted); overflow-wrap: anywhere; }
+.actions { margin-block: 4px 6px; }
+.tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tiles.four .tile.hero-k { grid-row: auto; }
+.tiles.four .tile.hero-k .num { font-size: 2.25rem; }
+.tile .num { overflow-wrap: anywhere; }
+td.models code { display: block; }
+.run-list, .qlist { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.run-row, .qrow { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; min-width: 0; }
+.run-row.shape, .qrow.shape { --c: var(--cs); --stroke: var(--line-strong); --fill: var(--surface); }
+.qrow.bad-row.shape { --stroke: var(--bad); }
+.run-main, .run-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.run-time { font: 600 0.9375rem var(--font-b); }
+.run-meta code { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
+.qname { display: grid; gap: 2px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.qerr { flex: 1 1 16rem; min-width: 0; color: var(--bad); font: 400 0.8125rem/1.5 var(--font-m); overflow-wrap: anywhere; }
+.cmp-cell { display: grid; gap: 4px; justify-items: start; }
+.panel-note, .hint { margin-top: 10px; }
+.pbody > .seg { margin-bottom: 12px; }
+
+@media (max-width: 900px) {
+  .tiles.four { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 520px) {
+  .tiles.four { grid-template-columns: 1fr; }
+}
+.tiles.queue-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tiles.queue-tiles .tile.hero-k { grid-row: auto; }
+.tiles.queue-tiles .tile:last-child { grid-column: 1 / -1; }
+@media (max-width: 900px) {
+  .tiles.queue-tiles { grid-template-columns: 1fr 1fr; }
+  .tiles.queue-tiles .tile.hero-k { grid-column: auto; }
+}
+@media (max-width: 520px) {
+  .tiles.queue-tiles { grid-template-columns: 1fr; }
+}

@@ -1,6 +1,8 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
+import { checkPair, compareRuns } from "../src/lib/compareRuns";
 import { parseIssues } from "../src/lib/types";
+import type { Doc } from "./_generated/dataModel";
 import { query } from "./_generated/server";
 
 export const pages = query({
@@ -12,26 +14,60 @@ export const pages = query({
       .take(CONFIG.limits.maxPages),
 });
 
+function runRow(run: Doc<"extractionRuns">, filename: string) {
+  return {
+    _id: run._id,
+    _creationTime: run._creationTime,
+    jobId: run.jobId,
+    docType: run.docType,
+    status: run.status,
+    promptVersion: run.promptVersion,
+    schemaVersion: run.schemaVersion,
+    models: run.models,
+    usage: run.usage,
+    issueCount: parseIssues(run.issues).length,
+    filename,
+  };
+}
+
 export const runs = query({
   args: {},
   handler: async (ctx) => {
-    const rows = await ctx.db.query("extractionRuns").order("desc").take(CONFIG.limits.listJobs);
-    return Promise.all(
-      rows.map(async (run) => {
-        const job = await ctx.db.get(run.jobId);
-        return {
-          _id: run._id,
-          _creationTime: run._creationTime,
-          jobId: run.jobId,
-          docType: run.docType,
-          status: run.status,
-          promptVersion: run.promptVersion,
-          schemaVersion: run.schemaVersion,
-          usage: run.usage,
-          issueCount: parseIssues(run.issues).length,
-          filename: job?.filename ?? "(deleted)",
-        };
-      }),
-    );
+    const rows = await ctx.db.query("extractionRuns").order("desc").take(CONFIG.limits.listRuns);
+    return Promise.all(rows.map(async (run) => runRow(run, (await ctx.db.get(run.jobId))?.filename ?? "(deleted)")));
+  },
+});
+
+export const runsForJob = query({
+  args: { jobId: v.id("jobs") },
+  handler: async (ctx, { jobId }) => {
+    const job = await ctx.db.get(jobId);
+    const rows = await ctx.db
+      .query("extractionRuns")
+      .withIndex("by_job", (q) => q.eq("jobId", jobId))
+      .order("desc")
+      .take(CONFIG.limits.listRuns);
+    return rows.map((run) => runRow(run, job?.filename ?? "(deleted)"));
+  },
+});
+
+export const compare = query({
+  args: { a: v.string(), b: v.string() },
+  handler: async (ctx, args) => {
+    const load = async (raw: string) => {
+      const id = ctx.db.normalizeId("extractionRuns", raw);
+      return id ? ctx.db.get(id) : null;
+    };
+    const [a, b] = await Promise.all([load(args.a), load(args.b)]);
+    const error = checkPair(a, b);
+    if (error || !a || !b) return { ok: false as const, error: error ?? "not_found" };
+    const job = await ctx.db.get(a.jobId);
+    const input = (r: Doc<"extractionRuns">) => ({ ...r, costUsd: r.usage.costUsd });
+    return {
+      ok: true as const,
+      jobId: a.jobId,
+      filename: job?.filename ?? "(deleted)",
+      comparison: compareRuns(input(a), input(b)),
+    };
   },
 });
