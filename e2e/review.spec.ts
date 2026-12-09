@@ -60,6 +60,7 @@ for (const [mode, width] of [["dark", 1440], ["light", 1440], ["dark", 390], ["l
     await openReview(page);
     if (mode === "light") await page.getByRole("button", { name: COPY.shell.lightMode }).click();
     await page.getByLabel(COPY.review.checked).check();
+    await page.waitForFunction(() => document.getAnimations().length === 0);
     const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
     const sizes = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
