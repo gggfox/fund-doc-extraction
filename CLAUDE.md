@@ -33,12 +33,21 @@ Each layer imports only the layers below it. `eslint.config.js` enforces this wi
 ## Agent work rules
 
 1. Create a worktree only under `.claude/worktrees/<name>`.
-2. Do not push to `main`. Do not merge a pull request. The owner merges.
+2. Do not push to `main`. See "Merging" for the merge rule.
 3. Each pull request closes one issue (`Closes #<n>`).
 4. After you open a pull request, watch it. Fix each failed check. Read the `AI review` comment and each review comment after every push. Fix each finding or reply with the reason.
 5. A bug-fix pull request adds a test that fails before the fix.
 6. Run tests for the files you change: `nice -n 10 npx vitest run --maxWorkers=2 <file>`.
 7. Other agents work in this repo at the same time. If `main` changes, rebase your branch.
+
+## Merging
+
+1. Open each pull request ready for review. Do not open a draft.
+2. Babysit the pull request. Watch CI, fix conflicts, read the `AI review` comment and each review comment. Fix each finding or reply with the reason.
+3. Merge your own pull request when all checks are green, each review finding has a fix or a reply, and the pull request has no `owner-merge` label.
+4. Add the `owner-merge` label to a pull request that touches an owner path: CI workflows, rulesets, secrets, new dependencies. Never merge it. The owner merges it.
+5. Use a normal merge. Never use `--admin`. Never bypass a check.
+6. A red check is never "not from this pull request". Fix it, or start a babysitter agent.
 
 ## Owner paths
 

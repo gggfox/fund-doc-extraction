@@ -8,6 +8,8 @@ on:
       - "src/**"
       - "package.json"
       - "package-lock.json"
+      - "secrets/**"
+      - ".sops.yaml"
       - ".github/workflows/convex-preview.yml"
 
 concurrency:
