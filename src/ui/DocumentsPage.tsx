@@ -1,12 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
-import { CONFIG } from "../config";
-import type { Id } from "../../convex/_generated/dataModel";
+import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { Badge } from "./Badge";
 import { COPY } from "./copy";
 import { formatTime } from "./format";
+import { Panel } from "./kit/Panel";
+import { UploadPanel } from "./UploadPanel";
 
 export function DocumentsPage() {
   const jobs = useQuery(api.jobs.list);
@@ -16,7 +15,7 @@ export function DocumentsPage() {
     return (
       <div className="table-wrap">
         <table>
-          <caption className="visually-hidden">Documents</caption>
+          <caption className="visually-hidden">{COPY.headings.documents}</caption>
           <thead>
             <tr>
               <th scope="col">File</th>
@@ -44,54 +43,12 @@ export function DocumentsPage() {
   return (
     <>
       <h1>{COPY.headings.documents}</h1>
-      <UploadForm />
-      {content()}
+      <div className="stack">
+        <Panel title={COPY.upload.panel}>
+          <UploadPanel />
+        </Panel>
+        <Panel title={COPY.headings.documents}>{content()}</Panel>
+      </div>
     </>
-  );
-}
-
-function UploadForm() {
-  const generateUploadUrl = useMutation(api.jobs.generateUploadUrl);
-  const register = useMutation(api.jobs.register);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function upload(file: File) {
-    setError(null);
-    if (file.size > CONFIG.limits.maxFileBytes) return setError("File is too large.");
-    setBusy(true);
-    try {
-      const res = await fetch(await generateUploadUrl(), {
-        method: "POST",
-        headers: { "Content-Type": file.type },
-        body: file,
-      });
-      const { storageId } = (await res.json()) as { storageId: Id<"_storage"> };
-      await register({ storageId, filename: file.name });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="card upload">
-      <label htmlFor="pdf-upload">{COPY.upload.label}</label>
-      <input
-        id="pdf-upload"
-        type="file"
-        accept="application/pdf"
-        disabled={busy}
-        aria-describedby={error ? "upload-error" : undefined}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) void upload(file);
-          e.target.value = "";
-        }}
-      />
-      {busy && <p role="status">Uploading...</p>}
-      {error && <p id="upload-error" role="alert" className="error">{error}</p>}
-    </div>
   );
 }

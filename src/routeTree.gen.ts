@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PipelineRouteImport } from './routes/pipeline'
 import { Route as ReviewRouteImport } from './routes/review'
 import { Route as RunsRouteImport } from './routes/runs'
 import { Route as DocumentsIdRouteImport } from './routes/documents.$id'
@@ -17,6 +18,11 @@ import { Route as DocumentsIdRouteImport } from './routes/documents.$id'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PipelineRoute = PipelineRouteImport.update({
+  id: '/pipeline',
+  path: '/pipeline',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReviewRoute = ReviewRouteImport.update({
@@ -37,12 +43,14 @@ const DocumentsIdRoute = DocumentsIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/pipeline': typeof PipelineRoute
   '/review': typeof ReviewRoute
   '/runs': typeof RunsRoute
   '/documents/$id': typeof DocumentsIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/pipeline': typeof PipelineRoute
   '/review': typeof ReviewRoute
   '/runs': typeof RunsRoute
   '/documents/$id': typeof DocumentsIdRoute
@@ -50,20 +58,22 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/pipeline': typeof PipelineRoute
   '/review': typeof ReviewRoute
   '/runs': typeof RunsRoute
   '/documents/$id': typeof DocumentsIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/review' | '/runs' | '/documents/$id'
+  fullPaths: '/' | '/pipeline' | '/review' | '/runs' | '/documents/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/review' | '/runs' | '/documents/$id'
-  id: '__root__' | '/' | '/review' | '/runs' | '/documents/$id'
+  to: '/' | '/pipeline' | '/review' | '/runs' | '/documents/$id'
+  id: '__root__' | '/' | '/pipeline' | '/review' | '/runs' | '/documents/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PipelineRoute: typeof PipelineRoute
   ReviewRoute: typeof ReviewRoute
   RunsRoute: typeof RunsRoute
   DocumentsIdRoute: typeof DocumentsIdRoute
@@ -76,6 +86,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pipeline': {
+      id: '/pipeline'
+      path: '/pipeline'
+      fullPath: '/pipeline'
+      preLoaderRoute: typeof PipelineRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/review': {
@@ -104,6 +121,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PipelineRoute: PipelineRoute,
   ReviewRoute: ReviewRoute,
   RunsRoute: RunsRoute,
   DocumentsIdRoute: DocumentsIdRoute,

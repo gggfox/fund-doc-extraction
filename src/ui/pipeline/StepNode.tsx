@@ -1,0 +1,85 @@
+import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
+import type { NodeStatus, StepNodeData } from "../../lib/pipelineGraph";
+import { COPY } from "../copy";
+import { formatDuration } from "../format";
+import { Icon, type IconName } from "../kit/Icons";
+import { Orb } from "../kit/Orb";
+import { shapeClass } from "../kit/Shape";
+
+export type StepFlowNode = Node<StepNodeData, "step">;
+
+const STATUS_ICON: Record<NodeStatus, IconName> = {
+  pending: "dot",
+  running: "run",
+  done: "check",
+  failed: "alert",
+  waiting: "person",
+  held: "lock",
+  quarantined: "lock",
+};
+
+const MAX_BADGES = 3;
+
+export function nodeLabel(d: StepNodeData): string {
+  const parts = [`${d.index + 1}. ${COPY.steps[d.step]}`, COPY.nodeStatus[d.status]];
+  if (d.retries > 0) parts.push(`${COPY.pipeline.node.retry} x${d.retries}`);
+  if (d.humanCount > 0) parts.push(`${d.humanCount} ${COPY.pipeline.node.flagged}`);
+  for (const b of d.badges) parts.push(b.label);
+  return parts.join(", ");
+}
+
+function Marker({ data }: { data: StepNodeData }) {
+  if (data.status === "done") {
+    return (
+      <span className="chk" aria-hidden="true">
+        <Icon name="check" />
+      </span>
+    );
+  }
+  if (data.human) {
+    return (
+      <span className="hum" aria-hidden="true">
+        <Icon name="person" />
+      </span>
+    );
+  }
+  return null;
+}
+
+export function StepNode({ data }: NodeProps<StepFlowNode>) {
+  const extra = data.badges.slice(MAX_BADGES);
+  return (
+    <div className={`${shapeClass("cut4")} node ${data.status}${data.human ? " human" : ""}`}>
+      <Handle type="target" position={Position.Left} id="t-l" isConnectable={false} />
+      <Handle type="target" position={Position.Right} id="t-r" isConnectable={false} />
+      <Handle type="target" position={Position.Top} id="t-t" isConnectable={false} />
+      <Handle type="source" position={Position.Right} id="s-r" isConnectable={false} />
+      <Handle type="source" position={Position.Left} id="s-l" isConnectable={false} />
+      <Handle type="source" position={Position.Bottom} id="s-b" isConnectable={false} />
+      <div className="top">
+        <span>{String(data.index + 1).padStart(2, "0")}</span>
+        <span>{data.human ? COPY.pipeline.node.human : COPY.pipeline.node.auto}</span>
+      </div>
+      <h3>
+        <Marker data={data} />
+        {COPY.steps[data.step]}
+      </h3>
+      <div className="st">
+        <Icon name={STATUS_ICON[data.status]} />
+        {COPY.nodeStatus[data.status]}
+        {data.durationMs !== null && <span className="dur">{formatDuration(data.durationMs)}</span>}
+      </div>
+      <ul className="chips" aria-hidden="true">
+        {data.retries > 0 && <li className="chip warn">{`${COPY.pipeline.node.retry} x${data.retries}`}</li>}
+        {data.humanCount > 0 && <li className="chip review">{`${data.humanCount} ${COPY.pipeline.node.flagged}`}</li>}
+        {data.badges.slice(0, MAX_BADGES).map((b) => (
+          <li key={b.label} className={b.ok ? "chip ok" : "chip bad"}>
+            {b.label}
+          </li>
+        ))}
+        {extra.length > 0 && <li className="chip">{`+${extra.length}`}</li>}
+      </ul>
+      {data.status === "running" && <Orb size={34} label={COPY.pipeline.orb} />}
+    </div>
+  );
+}

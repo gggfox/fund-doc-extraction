@@ -5,3 +5,9 @@ export function formatTime(ms: number): string {
 export function formatConfidence(c: number): string {
   return `${Math.round(c * 100)}%`;
 }
+
+export function formatDuration(ms: number): string {
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  const s = ms / 1000;
+  return s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+}

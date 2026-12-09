@@ -1,0 +1,137 @@
+.gsummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0 0 14px;
+}
+.gsummary div { min-width: 0; }
+.gsummary dt { font: 500 0.75rem var(--font-m); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.gsummary dd { margin: 0; font: 600 1.5rem/1.2 var(--font-d); }
+
+.gwrap { min-width: 0; }
+.gcanvas { padding: 1px; }
+.gcanvas.shape { --c: var(--cm); --stroke: var(--line-strong); --fill: var(--bg); }
+.gcanvas .react-flow {
+  clip-path: var(--clip-i);
+  background: transparent;
+  --xy-background-color: transparent;
+  --xy-background-pattern-color: var(--line);
+  --xy-edge-stroke: var(--edge);
+}
+.gcanvas .react-flow__renderer { z-index: 0; }
+.react-flow__handle { opacity: 0; pointer-events: none; min-width: 0; min-height: 0; width: 1px; height: 1px; }
+.react-flow__node { cursor: default; }
+.react-flow__node:focus-visible { outline: none; }
+.react-flow__node:focus-visible .node { --stroke: var(--focus) !important; --bw: 3px !important; }
+.react-flow__node { background: none; border: 0; padding: 0; }
+
+.node {
+  width: 188px;
+  height: 112px;
+  padding: 10px 12px 10px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow: hidden;
+  color: var(--text);
+  text-align: left;
+}
+.node.shape { --c: var(--cs); --stroke: var(--edge); --fill: var(--surface); }
+.node .top { display: flex; justify-content: space-between; align-items: center; font: 500 0.6875rem var(--font-m); color: var(--muted); letter-spacing: 0.06em; }
+.node h3 { display: flex; align-items: center; gap: 8px; font-size: 1.0625rem; margin: 0; }
+.node .st { display: flex; align-items: center; gap: 6px; font: 500 0.75rem var(--font-m); color: var(--muted); }
+.node .st svg { width: 14px; height: 14px; flex: none; }
+.node .dur { margin-left: auto; color: var(--muted); }
+.node.pending { --stroke: var(--line-strong); --fill: var(--bg); }
+.node.pending h3 { color: var(--muted); }
+.node.done { --stroke: var(--ok); --fill: var(--done); }
+.node.done .st { color: var(--ok); }
+.node.failed,
+.node.quarantined { --stroke: var(--bad); --fill: color-mix(in srgb, var(--bad) 10%, var(--surface)); }
+.node.failed .st,
+.node.quarantined .st { color: var(--bad); }
+.node.held,
+.node.waiting { --stroke: var(--review); --fill: var(--human); }
+.node.held .st,
+.node.waiting .st { color: var(--review); }
+.node.human { --fill: repeating-linear-gradient(135deg, var(--surface) 0 8px, var(--human) 8px 10px); }
+.node.human.done { --fill: var(--done); }
+.node.human.pending { --stroke: var(--review); }
+.node.running { --bw: 2px; --stroke: conic-gradient(from var(--ang), var(--line-strong) 0 50%, var(--accent) 80%, var(--beam) 92%, var(--line-strong)); animation: spin 3.2s linear infinite; filter: drop-shadow(0 0 12px color-mix(in srgb, var(--accent) 45%, transparent)); }
+.node.running .st { color: var(--accent); }
+
+.node .chk,
+.node .hum {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.node .chk { background: var(--ok); color: var(--bg); }
+.node .hum { box-shadow: inset 0 0 0 1.5px var(--review); color: var(--review); }
+.node .chk svg,
+.node .hum svg { width: 14px; height: 14px; display: block; }
+.node .chk svg { stroke-width: 2.6; }
+
+.node .chips { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 2px 0 0; padding: 0; max-height: 22px; overflow: hidden; padding-right: 40px; }
+.chip { font: 500 0.6875rem/1 var(--font-m); padding: 3px 7px; border-radius: 99px; border: 1px solid currentColor; color: var(--muted); white-space: nowrap; }
+.chip.ok { color: var(--ok); }
+.chip.bad { color: var(--bad); }
+.chip.review { color: var(--review); }
+.chip.warn { color: var(--accent); }
+.node .orbc { position: absolute; right: 8px; bottom: 6px; color: var(--orb); }
+
+@keyframes spin { to { --ang: 560deg; } }
+@keyframes dash { to { stroke-dashoffset: -26; } }
+
+.react-flow__edge-path.trace { fill: none; stroke-width: 2; stroke-linejoin: round; stroke: var(--edge); }
+.react-flow__edge-path.trace.done { stroke: var(--edge-done); }
+.react-flow__edge-path.trace.queued { stroke-dasharray: 3 6; }
+.react-flow__edge-path.trace.run { stroke: var(--accent); stroke-dasharray: 7 6; animation: dash 1s linear infinite; }
+.react-flow__edge-path.trace.review { stroke: var(--review); stroke-dasharray: 3 6; }
+.react-flow__edge-path.trace.failed { stroke: var(--bad); }
+.trace-dot { fill: var(--edge); }
+.trace-dot.done { fill: var(--edge-done); }
+.trace-dot.run { fill: var(--accent); }
+.trace-dot.review { fill: var(--review); }
+.trace-dot.failed { fill: var(--bad); }
+.edgelab {
+  position: absolute;
+  font: 500 0.6875rem var(--font-m);
+  background: var(--bg);
+  border-radius: 99px;
+  padding: 2px 8px;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.react-flow__controls { box-shadow: none; border: 1px solid var(--line-strong); border-radius: 0; background: var(--surface); }
+.react-flow__controls-button { background: var(--surface-2); color: var(--text); border-bottom: 1px solid var(--line-strong); width: 32px; height: 32px; }
+.react-flow__controls-button:hover { background: color-mix(in srgb, var(--surface-2) 80%, var(--text)); }
+.react-flow__controls-button svg { fill: currentColor; max-width: 14px; max-height: 14px; }
+.react-flow__controls-button:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.react-flow__minimap { background: var(--surface); border: 1px solid var(--line-strong); border-radius: 0; box-shadow: none; }
+.react-flow__minimap-mask { fill: color-mix(in srgb, var(--bg) 70%, transparent); }
+.react-flow__minimap-node { fill: var(--edge-done); stroke: var(--line-strong); }
+.react-flow__attribution { background: transparent; font-size: 0.6875rem; }
+.react-flow__attribution a { color: var(--muted); }
+
+@media (pointer: coarse) {
+  .react-flow__controls-button { width: 44px; height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .node.running { animation: none; --ang: 210deg; }
+  .react-flow__edge-path.trace.run { animation: none; }
+}
+html[data-motion="off"] .node.running { animation: none; --ang: 210deg; }
+html[data-motion="off"] .react-flow__edge-path.trace.run { animation: none; }
+
+@media (forced-colors: active) {
+  .node.running,
+  .react-flow__node:focus-visible .node { outline: 2px solid Highlight; }
+}
