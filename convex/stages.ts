@@ -48,6 +48,29 @@ export const ingest = internalMutation({
   }),
 });
 
+export const recordScan = internalMutation({
+  args: {
+    jobId: v.id("jobs"),
+    event: v.union(v.literal("SCAN_CLEAN"), v.literal("SCAN_HOLD"), v.literal("QUARANTINE")),
+    message: v.optional(v.string()),
+  },
+  handler: async (ctx, { jobId, event, message }) => {
+    await sendDocEvent(ctx, jobId, { type: event });
+    if (message) await ctx.db.patch(jobId, { error: message });
+    await ctx.db.patch(jobId, { stage: "scan" });
+  },
+});
+
+export const resumeScan = internalMutation({
+  args: { jobId: v.id("jobs") },
+  handler: async (ctx, { jobId }) => {
+    const job = await ctx.db.get(jobId);
+    if (job && canDocEvent(job.status, { type: "SCAN_RETRY" })) {
+      await sendDocEvent(ctx, jobId, { type: "SCAN_RETRY" });
+    }
+  },
+});
+
 export const advance = internalMutation({
   args: { jobId: v.id("jobs"), event: v.union(v.literal("PARSED"), v.literal("CLASSIFIED"), v.literal("EXTRACTED")) },
   handler: async (ctx, { jobId, event }) => {
@@ -226,8 +249,12 @@ export const markFailed = internalMutation({
   args: { jobId: v.id("jobs"), error: v.string() },
   handler: async (ctx, { jobId, error }) => {
     const job = await ctx.db.get(jobId);
-    if (job && canDocEvent(job.status, { type: "FAIL" })) await sendDocEvent(ctx, jobId, { type: "FAIL" });
-    await ctx.db.patch(jobId, { error: error.slice(0, CONFIG.limits.eventErrorChars) });
+    const held = job?.status === "scan_hold";
+    const final = held ? "quarantined" : "failed";
+    const next = held ? "QUARANTINE" : "FAIL";
+    if (job && canDocEvent(job.status, { type: next })) await sendDocEvent(ctx, jobId, { type: next });
+    const text = held ? "Quarantined: the malware scanner was unavailable." : error;
+    await ctx.db.patch(jobId, { error: text.slice(0, CONFIG.limits.eventErrorChars) });
     const event = buildEvent(
       {
         event: "document_run",
@@ -236,7 +263,7 @@ export const markFailed = internalMutation({
         startMs: job?._creationTime ?? Date.now(),
         nowMs: Date.now,
       },
-      { job: { id: jobId }, status: "failed", stage: job?.stage ?? null },
+      { job: { id: jobId }, status: final, stage: job?.stage ?? null },
       new Error(error),
     );
     await ctx.scheduler.runAfter(0, internal.events.emit, { event });

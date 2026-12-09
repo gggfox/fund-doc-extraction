@@ -29,12 +29,18 @@ export const CONFIG = {
     listJobs: 50,
     fuzzyMaxQuoteChars: 500,
     fuzzyMaxWindows: 2_000,
+    scanTimeoutMs: 130_000,
   },
   versions: {
     prompt: "2026-12-08.1",
     schema: { w9: 1, lpa: 0 },
   },
+  scan: {
+    defaultUrl: "https://scan.gggfox.com",
+    allowedTypes: ["application/pdf", "image/png", "image/jpeg"],
+  },
   retries: {
+    scan: { maxAttempts: 5, initialBackoffMs: 5_000, base: 2 },
     parse: { maxAttempts: 2, initialBackoffMs: 1_000, base: 2 },
     classify: { maxAttempts: 3, initialBackoffMs: 2_000, base: 2 },
     evidence: { maxAttempts: 2, initialBackoffMs: 500, base: 2 },

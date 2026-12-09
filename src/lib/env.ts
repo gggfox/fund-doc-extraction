@@ -1,9 +1,13 @@
 import { z } from "zod";
+import { CONFIG } from "../config";
 
 const EnvSchema = z.object({
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   DOCLING_URL: z.url({ protocol: /^https?$/ }).optional(),
   DOCLING_TOKEN: z.string().min(16).optional(),
+  MALWARE_SCANNER_URL: z.url({ protocol: /^https$/ }).optional(),
+  MALWARE_SCANNER_API_KEY: z.string().min(16).optional(),
+  MALWARE_SCAN: z.enum(["on", "off"]).default("on"),
   POSTHOG_API_KEY: z.string().min(1).optional(),
   POSTHOG_HOST: z.url({ protocol: /^https$/ }).default("https://us.i.posthog.com"),
   ENVIRONMENT: z.string().default("development"),
@@ -32,4 +36,15 @@ export function doclingConfig(env: Env): { url: string; token: string } | null {
   if (!env.DOCLING_URL) return null;
   if (!env.DOCLING_TOKEN) throw new Error("DOCLING_TOKEN is not set in the Convex environment.");
   return { url: env.DOCLING_URL.replace(/\/+$/, ""), token: env.DOCLING_TOKEN };
+}
+
+export type ScanSettings = { url: string; apiKey: string } | "off";
+
+export function scanSettings(env: Env): ScanSettings {
+  if (env.MALWARE_SCAN === "off") {
+    if (env.ENVIRONMENT === "production") throw new Error("MALWARE_SCAN=off is not allowed in production.");
+    return "off";
+  }
+  if (!env.MALWARE_SCANNER_API_KEY) throw new Error("MALWARE_SCANNER_API_KEY is not set in the Convex environment.");
+  return { url: env.MALWARE_SCANNER_URL ?? CONFIG.scan.defaultUrl, apiKey: env.MALWARE_SCANNER_API_KEY };
 }

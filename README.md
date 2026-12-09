@@ -295,3 +295,13 @@ The LPA schema in `src/lib/schemas/lpa.ts` is a stub: management fee schedule (r
 3. Set `DOCLING_URL` and `DOCLING_TOKEN` in the Convex environment with `npx convex env set`.
 
 Limits (environment variables): `DOCLING_MAX_FILE_BYTES` (50 MB), `DOCLING_MAX_PAGES` (150), `DOCLING_TIMEOUT_S` (540), `DOCLING_MAX_QUEUED` (3, including the running parse), `DOCLING_OCR` (true: OCR runs only when a page has no text layer). The service runs one worker and one parse at a time. Extra requests wait in the queue. Beyond the queue limit the service returns 503 with `Retry-After`.
+
+## Malware scan
+
+Each upload is scanned before parsing. The pipeline sends the bytes to the shared scanner on Dokploy (`https://scan.gggfox.com`, project `shared-tools`). The scanner runs ClamAV. This repo adds no scanner of its own.
+
+1. Ask the owner to make a key for this project with `scripts/new-key.sh` in `Garzafox/shared-tools` and to add its hash to `SCANNER_KEYS`.
+2. Set `MALWARE_SCANNER_API_KEY` in the Convex environment with `npx convex env set`.
+3. Optional: set `MALWARE_SCANNER_URL` to use another scanner host.
+
+A file with malware or a type outside the allow-list (PDF, PNG, JPEG) gets the status `quarantined`. The reason shows in the document page. A scanner outage gives `scan_hold` and a retry with backoff (5 attempts), then `quarantined`. `MALWARE_SCAN=off` skips the scan outside production only.

@@ -1,12 +1,14 @@
 import { CONFIG } from "../../config";
 import { DOC_TYPE_DEFS } from "../doctypes";
 import type { Classification, Issue, PipelineResult } from "../types";
-import type { StageOps, StoreIn } from "./types";
+import { QuarantineError, type StageOps, type StoreIn } from "./types";
 
 export type RunOutcome = PipelineResult & { runId: string };
 
 export async function runStages(ops: StageOps, jobId: string): Promise<RunOutcome> {
   await ops.ingest(jobId);
+  const scan = await ops.scan(jobId);
+  if (!scan.ok) throw new QuarantineError(scan.reason);
   await ops.parse(jobId);
 
   const cls = await ops.classify(jobId);
