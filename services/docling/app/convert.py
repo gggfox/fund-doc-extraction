@@ -19,19 +19,43 @@ def section_number(text: str) -> str | None:
     return (m.group(1) or m.group(2)).rstrip(".)")
 
 
+def needs_ocr(data: bytes, min_chars: int = 5) -> bool:
+    import pypdfium2
+
+    pdf = pypdfium2.PdfDocument(data)
+    try:
+        for i in range(len(pdf)):
+            page = pdf[i]
+            try:
+                if len(page.get_textpage().get_text_range().strip()) < min_chars:
+                    return True
+            finally:
+                page.close()
+        return False
+    finally:
+        pdf.close()
+
+
 def build_converter(ocr: bool) -> Converter:
     from docling.datamodel.base_models import DocumentStream, InputFormat
     from docling.datamodel.pipeline_options import PdfPipelineOptions
     from docling.document_converter import DocumentConverter, PdfFormatOption
 
-    options = PdfPipelineOptions()
-    options.do_ocr = ocr
-    options.do_table_structure = True
-    converter = DocumentConverter(format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)})
+    cache: dict[bool, Any] = {}
+
+    def converter_for(use_ocr: bool) -> Any:
+        if use_ocr not in cache:
+            options = PdfPipelineOptions()
+            options.do_ocr = use_ocr
+            options.do_table_structure = True
+            cache[use_ocr] = DocumentConverter(
+                format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)}
+            )
+        return cache[use_ocr]
 
     def run(data: bytes) -> DoclingDocument:
-        result = converter.convert(DocumentStream(name="input.pdf", stream=BytesIO(data)))
-        return result.document
+        converter = converter_for(ocr and needs_ocr(data))
+        return converter.convert(DocumentStream(name="input.pdf", stream=BytesIO(data))).document
 
     return run
 
