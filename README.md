@@ -229,15 +229,28 @@ Fixtures: `fixtures/fw9.pdf` is the blank IRS Form W-9 (US government work, publ
 
 CI (`.github/workflows/ci.yml`) runs typecheck, lint, tests, eval and build. It needs no secrets.
 
-To get a Convex preview deployment for each pull request, the repo owner does these steps.
+The workflow `.github/workflows/convex-preview.yml` deploys one Convex preview deployment for each pull request that changes `convex/` or `src/`. The preview is named `pr-<number>`. A new push recreates it. Convex expires old previews by itself.
+
+| Item | Rule |
+| --- | --- |
+| Secret | `CONVEX_PREVIEW_DEPLOY_KEY` in GitHub Actions secrets. It holds a Convex **preview** deploy key. |
+| Missing secret | The job ends green with a notice. Nothing is deployed. |
+| Fork pull request | The job ends green with a notice. Forks get no secrets. |
+| Wrong key | The job fails when the key does not start with `preview:`. It never touches production. |
+| Comment | The job writes one pull request comment with the URL and edits it on each push. |
+| Job outputs | `preview-url` (the preview URL) and `deployed` (`true` or `false`). |
+| Seed data | None. The schema has no settings table. The e2e tests (#36) upload their own fixture. |
+
+The e2e job reads the URL like this: `needs: preview`, then `E2E_CONVEX_URL: ${{ needs.preview.outputs.preview-url }}`. Run it only when `needs.preview.outputs.deployed == 'true'`.
+
+Owner steps (once):
 
 1. Open the Convex dashboard. Go to the project, then Settings, then Deploy Keys.
 2. Create a **Preview Deploy Key**.
-3. In GitHub, open Settings, Secrets and variables, Actions. Add the secret `CONVEX_DEPLOY_KEY` with that key.
-4. Add a job to the workflow that runs `npx convex deploy --cmd 'npm run build'` with `CONVEX_DEPLOY_KEY` in `env`. With a preview key, Convex creates one preview deployment for each branch.
-5. In the dashboard, set `OPENROUTER_API_KEY` as a default environment variable for preview deployments.
+3. Run `gh secret set CONVEX_PREVIEW_DEPLOY_KEY -R gggfox/fund-doc-extraction`. Paste the key at the hidden prompt.
+4. In the dashboard, open Settings, then Environment Variables. Set `DOCLING_URL`, `DOCLING_TOKEN` and `OPENROUTER_API_KEY` as **default variables for preview deployments**. A new preview copies them. The workflow does not pass them.
 
-The repo is public, so do not run the deploy job for pull requests from forks.
+LLM cost plan: the `OPENROUTER_API_KEY` for previews must be a separate OpenRouter key with a hard credit limit (for example 5 USD). When the limit is gone, calls fail and the job shows `failed`. The e2e tests (#36) should use recorded output where they can. A recorded mode in the backend is not part of this change.
 
 ## Design decisions and trade-offs
 

@@ -1,0 +1,94 @@
+name: Convex preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "convex/**"
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/convex-preview.yml"
+
+concurrency:
+  group: convex-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    name: Convex preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    outputs:
+      preview-url: ${{ steps.deploy.outputs.preview-url }}
+      deployed: ${{ steps.gate.outputs.run }}
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+      HAS_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY != '' }}
+    steps:
+      - name: Decide if the preview runs
+        id: gate
+        run: |
+          if [ "$IS_FORK" = "true" ]; then
+            echo "::notice title=Convex preview skipped::Pull requests from forks get no secrets, so no preview is deployed."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_KEY" != "true" ]; then
+            echo "::notice title=Convex preview skipped::The secret CONVEX_PREVIEW_DEPLOY_KEY is not set. See the README section CI and Convex preview deployments."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.gate.outputs.run == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        if: steps.gate.outputs.run == 'true'
+        run: npm ci --ignore-scripts
+      - name: Deploy the preview
+        id: deploy
+        if: steps.gate.outputs.run == 'true'
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY }}
+        run: |
+          case "$CONVEX_DEPLOY_KEY" in
+            preview:*) ;;
+            *)
+              echo "::error title=Not a preview key::CONVEX_PREVIEW_DEPLOY_KEY must be a Convex preview deploy key. The job refuses any other key, so it never touches production."
+              exit 1
+              ;;
+          esac
+          npx convex deploy \
+            --preview-create "pr-${PR_NUMBER}" \
+            --cmd-url-env-var-name CONVEX_PREVIEW_URL \
+            --cmd 'echo "preview-url=$CONVEX_PREVIEW_URL" >> "$GITHUB_OUTPUT"'
+      - name: Comment the preview URL on the pull request
+        if: steps.gate.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PREVIEW_URL: ${{ steps.deploy.outputs.preview-url }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          marker="<!-- convex-preview -->"
+          body="${marker}
+          Convex preview for commit ${COMMIT_SHA:0:7}: ${PREVIEW_URL}"
+          id="$(gh api "repos/${GH_REPO}/issues/${PR_NUMBER}/comments" --paginate \
+            --jq "[.[] | select(.body | startswith(\"${marker}\"))][0].id // empty")"
+          if [ -n "$id" ]; then
+            gh api "repos/${GH_REPO}/issues/comments/${id}" --method PATCH -f body="$body" --silent
+          else
+            gh api "repos/${GH_REPO}/issues/${PR_NUMBER}/comments" --method POST -f body="$body" --silent
+          fi
