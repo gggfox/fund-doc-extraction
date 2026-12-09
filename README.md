@@ -233,22 +233,25 @@ The workflow `.github/workflows/convex-preview.yml` deploys one Convex preview d
 
 | Item | Rule |
 | --- | --- |
-| Secret | `CONVEX_PREVIEW_DEPLOY_KEY` in GitHub Actions secrets. It holds a Convex **preview** deploy key. |
-| Missing secret | The job ends green with a notice. Nothing is deployed. |
+| Secret | `secrets/preview.enc.yaml` holds the Convex **preview** deploy key, encrypted with SOPS and age. Same pattern as Xuntas. |
+| Decrypt key | One GitHub Actions secret, `SOPS_AGE_KEY` (the age private key). |
+| Missing secret | When `SOPS_AGE_KEY` or the file is missing, the job ends green with a notice. Nothing is deployed. |
 | Fork pull request | The job ends green with a notice. Forks get no secrets. |
-| Wrong key | The job fails when the key does not start with `preview:`. It never touches production. |
+| Wrong key | The job fails when the decrypted key does not start with `preview:`. It never touches production. |
 | Comment | The job writes one pull request comment with the URL and edits it on each push. |
 | Job outputs | `preview-url` (the preview URL) and `deployed` (`true` or `false`). |
 | Seed data | None. The schema has no settings table. The e2e tests (#36) upload their own fixture. |
 
 The e2e job reads the URL like this: `needs: preview`, then `E2E_CONVEX_URL: ${{ needs.preview.outputs.preview-url }}`. Run it only when `needs.preview.outputs.deployed == 'true'`.
 
+The repo is public. Only encrypted values are committed. The age private key stays in one GitHub secret and in no file.
+
 Owner steps (once):
 
-1. Open the Convex dashboard. Go to the project, then Settings, then Deploy Keys.
-2. Create a **Preview Deploy Key**.
-3. Run `gh secret set CONVEX_PREVIEW_DEPLOY_KEY -R gggfox/fund-doc-extraction`. Paste the key at the hidden prompt.
-4. In the dashboard, open Settings, then Environment Variables. Set `DOCLING_URL`, `DOCLING_TOKEN` and `OPENROUTER_API_KEY` as **default variables for preview deployments**. A new preview copies them. The workflow does not pass them.
+1. Open the Convex dashboard. Go to the project, then Settings, then Deploy Keys. Create a **Preview Deploy Key**.
+2. Run `cd /Users/gerardogalan/Code/fund-doc-extraction && ./scripts/setup-preview-secret.sh`. Paste the key at the hidden prompt. The script prints only the length and a prefix. It writes `.sops.yaml` and `secrets/preview.enc.yaml`, and sets the GitHub secret `SOPS_AGE_KEY`.
+3. Commit and push the two files with the command the script prints.
+4. In the Convex dashboard, open Settings, then Environment Variables. Set `DOCLING_URL`, `DOCLING_TOKEN` and `OPENROUTER_API_KEY` as **default variables for preview deployments**. A new preview copies them. The workflow does not pass them.
 
 LLM cost plan: the `OPENROUTER_API_KEY` for previews must be a separate OpenRouter key with a hard credit limit (for example 5 USD). When the limit is gone, calls fail and the job shows `failed`. The e2e tests (#36) should use recorded output where they can. A recorded mode in the backend is not part of this change.
 

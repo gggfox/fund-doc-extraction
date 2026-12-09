@@ -31,24 +31,24 @@ jobs:
     env:
       PR_NUMBER: ${{ github.event.pull_request.number }}
       IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
-      HAS_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY != '' }}
+      HAS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY != '' }}
+      SECRETS_FILE: secrets/preview.enc.yaml
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Decide if the preview runs
         id: gate
         run: |
           if [ "$IS_FORK" = "true" ]; then
             echo "::notice title=Convex preview skipped::Pull requests from forks get no secrets, so no preview is deployed."
             echo "run=false" >> "$GITHUB_OUTPUT"
-          elif [ "$HAS_KEY" != "true" ]; then
-            echo "::notice title=Convex preview skipped::The secret CONVEX_PREVIEW_DEPLOY_KEY is not set. See the README section CI and Convex preview deployments."
+          elif [ "$HAS_AGE_KEY" != "true" ] || [ ! -f "$SECRETS_FILE" ]; then
+            echo "::notice title=Convex preview skipped::The secret SOPS_AGE_KEY or the file ${SECRETS_FILE} is missing. See the README section CI and Convex preview deployments."
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.gate.outputs.run == 'true'
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.gate.outputs.run == 'true'
         with:
@@ -57,19 +57,36 @@ jobs:
       - name: Install
         if: steps.gate.outputs.run == 'true'
         run: npm ci --ignore-scripts
+      - name: Install sops
+        if: steps.gate.outputs.run == 'true'
+        env:
+          SOPS_VERSION: 3.13.3
+          SOPS_SHA256: e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b
+        run: |
+          set -euo pipefail
+          bin="${RUNNER_TEMP}/sops-v${SOPS_VERSION}.linux.amd64"
+          curl -fsSL -o "$bin" "https://github.com/getsops/sops/releases/download/v${SOPS_VERSION}/sops-v${SOPS_VERSION}.linux.amd64"
+          echo "${SOPS_SHA256}  ${bin}" | sha256sum -c -
+          sudo install -m 0755 "$bin" /usr/local/bin/sops
+          rm -f "$bin"
       - name: Deploy the preview
         id: deploy
         if: steps.gate.outputs.run == 'true'
         env:
-          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY }}
+          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
         run: |
-          case "$CONVEX_DEPLOY_KEY" in
+          set -euo pipefail
+          key="$(sops -d --extract '["CONVEX_DEPLOY_KEY"]' "$SECRETS_FILE")"
+          echo "::add-mask::${key}" # nosemgrep: yaml.github-actions.security.audit.unsafe-add-mask-workflow-command.unsafe-add-mask-workflow-command
+          case "$key" in
             preview:*) ;;
             *)
-              echo "::error title=Not a preview key::CONVEX_PREVIEW_DEPLOY_KEY must be a Convex preview deploy key. The job refuses any other key, so it never touches production."
+              echo "::error title=Not a preview key::CONVEX_DEPLOY_KEY in ${SECRETS_FILE} must be a Convex preview deploy key. The job refuses any other key, so it never touches production."
               exit 1
               ;;
           esac
+          export CONVEX_DEPLOY_KEY="$key"
+          unset SOPS_AGE_KEY
           npx convex deploy \
             --preview-create "pr-${PR_NUMBER}" \
             --cmd-url-env-var-name CONVEX_PREVIEW_URL \

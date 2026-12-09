@@ -38,7 +38,8 @@ describe("convex preview workflow", () => {
 
   it("skips fork pull requests and a missing secret", () => {
     expect(text).toMatch(/IS_FORK/);
-    expect(text).toMatch(/HAS_KEY/);
+    expect(text).toMatch(/HAS_AGE_KEY/);
+    expect(text).toMatch(/SECRETS_FILE/);
   });
 
   it("refuses a key that is not a preview key", () => {
