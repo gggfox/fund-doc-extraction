@@ -75,6 +75,10 @@ export const vEvalDiff = v.object({
 export const vEvalLayer = v.union(v.literal("ci"), v.literal("local"));
 export const vEvalMode = v.union(v.literal("recorded"), v.literal("live"));
 
+export const vDocType = v.union(...DOC_TYPES.map((t) => v.literal(t)));
+
+export const vGoldenStatus = v.union(v.literal("found"), v.literal("not_found"), v.literal("ambiguous"));
+
 export const vStepState = v.union(v.literal("running"), v.literal("succeeded"), v.literal("failed"));
 
 export default defineSchema({
@@ -176,4 +180,23 @@ export default defineSchema({
     expected: v.any(),
     original: v.any(),
   }).index("by_sha256", ["sha256"]),
+
+  goldenLabels: defineTable({
+    sample: v.string(),
+    jobId: v.optional(v.id("jobs")),
+    docType: vDocType,
+    path: v.string(),
+    status: vGoldenStatus,
+    value: v.any(),
+    page: v.optional(v.number()),
+    quote: v.optional(v.string()),
+    note: v.optional(v.string()),
+    verified: v.boolean(),
+    verifiedBy: v.optional(v.string()),
+    verifiedAt: v.optional(v.number()),
+    createdBy: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_sample_path", ["sample", "path"])
+    .index("by_verified", ["verified"]),
 });

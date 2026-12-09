@@ -6,9 +6,11 @@ import { collectFields } from "../lib/verify";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { Badge } from "./Badge";
+import { COPY } from "./copy";
 import { FieldsTable } from "./FieldsTable";
-import { PageView } from "./PageView";
 import { formatConfidence } from "./format";
+import { Panel } from "./kit/Panel";
+import { PageView } from "./PageView";
 
 function classificationOf(raw: unknown) {
   const parsed = ClassificationSchema.safeParse(raw);
@@ -19,34 +21,43 @@ export function DocumentDetailPage({ jobId }: { jobId: Id<"jobs"> }) {
   const job = useQuery(api.jobs.get, { jobId });
   const pages = useQuery(api.views.pages, { jobId });
   const [selected, setSelected] = useState<string | null>(null);
-  if (job === undefined) return <p role="status">Loading...</p>;
-  if (job === null) return <p>Document not found. <Link to="/">Back to documents</Link></p>;
+  if (job === undefined) return <p role="status">{COPY.review.loading}</p>;
+  if (job === null) return <p>{COPY.detail.notFound} <Link to="/">{COPY.detail.back}</Link></p>;
 
   const issues = parseIssues(job.issues);
   const fields = collectFields(job.fields);
-  const field = fields.find(([p]) => p === selected)?.[1];
-  const evidence = field?.evidence ?? null;
+  const evidence = fields.find(([p]) => p === selected)?.[1].evidence ?? null;
   const classification = classificationOf(job.classification);
 
   return (
     <>
-      <p><Link to="/">Documents</Link> / {job.filename}</p>
+      <p><Link to="/">{COPY.detail.documents}</Link> / {job.filename}</p>
       <h1>{job.filename}</h1>
-      <dl className="meta">
-        <dt>Status</dt><dd><Badge value={job.status} /></dd>
-        <dt>Type</dt>
-        <dd>{job.docType ?? "-"}{classification && ` (confidence ${formatConfidence(classification.confidence)})`}</dd>
-        <dt>Cost</dt><dd title={job.usage?.costNote}>{job.usage?.costUsd == null ? "unknown" : `$${job.usage.costUsd.toFixed(4)}`}</dd>
+      <dl className="meta-list">
+        <dt>{COPY.detail.status}</dt><dd><Badge value={job.status} /></dd>
+        <dt>{COPY.detail.type}</dt>
+        <dd>{job.docType ?? "-"}{classification && ` (${COPY.detail.confidence} ${formatConfidence(classification.confidence)})`}</dd>
+        <dt>{COPY.detail.cost}</dt>
+        <dd title={job.usage?.costNote}>{job.usage?.costUsd == null ? COPY.detail.unknown : `$${job.usage.costUsd.toFixed(4)}`}</dd>
       </dl>
       {job.error && <p role="alert" className="error">{job.error}</p>}
-      {issues.length > 0 && (
-        <ul className="issues" aria-label="Issues">
-          {issues.map((i, n) => <li key={n}>{i.path}: {i.message}</li>)}
-        </ul>
-      )}
-      <h2>Fields</h2>
-      <FieldsTable fields={job.fields} issues={issues} selected={selected} onSelect={setSelected} />
-      {selected && <EvidencePanel path={selected} evidence={evidence} pages={pages} />}
+      <div className="stack">
+        {issues.length > 0 && (
+          <Panel title={COPY.detail.issues}>
+            <ul className="issues">
+              {issues.map((i, n) => <li key={n}>{i.path}: {i.message}</li>)}
+            </ul>
+          </Panel>
+        )}
+        <Panel title={COPY.detail.fields}>
+          <FieldsTable fields={job.fields} issues={issues} selected={selected} onSelect={setSelected} />
+        </Panel>
+        {selected && (
+          <Panel title={COPY.review.evidence} tabWidth={220}>
+            <EvidencePanel path={selected} evidence={evidence} pages={pages} />
+          </Panel>
+        )}
+      </div>
     </>
   );
 }
@@ -55,22 +66,16 @@ type Pages = { page: number; text: string }[] | undefined;
 
 function EvidencePanel({ path, evidence, pages }: { path: string; evidence: Evidence | null; pages: Pages }) {
   const pageText = evidence ? pages?.find((p) => p.page === evidence.page)?.text : undefined;
+  if (!evidence) return <p aria-live="polite">{COPY.detail.noEvidence}</p>;
   return (
-    <section className="card" aria-live="polite" aria-labelledby="evidence-heading">
-      <h2 id="evidence-heading">Evidence for {path}</h2>
-      {evidence ? (
-        <>
-          <blockquote>{evidence.quote}</blockquote>
-          <p>Page {evidence.page}</p>
-          {pageText !== undefined ? (
-            <PageView page={evidence.page} text={pageText} quote={evidence.quote} />
-          ) : (
-            <p className="muted">{pages === undefined ? "Loading page..." : "Page text is not available."}</p>
-          )}
-        </>
+    <div aria-live="polite">
+      <h3>{COPY.detail.evidence} {path}</h3>
+      <blockquote>{evidence.quote}</blockquote>
+      {pageText !== undefined ? (
+        <PageView page={evidence.page} text={pageText} quote={evidence.quote} />
       ) : (
-        <p>This field has no evidence.</p>
+        <p className="muted">{pages === undefined ? COPY.detail.loadingPage : COPY.review.pageMissing}</p>
       )}
-    </section>
+    </div>
   );
 }

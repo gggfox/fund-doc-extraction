@@ -5,7 +5,9 @@ import { ConvexHttpClient } from "convex/browser";
 import { CONFIG } from "../src/config";
 import { evalCase, type CaseResult, type GoldenCase } from "../src/lib/evalRun";
 import { buildReport, gateReport, parseBaseline, toBaseline, type RunReport } from "../src/lib/evalReport";
+import { mergeEvalLabels } from "../src/lib/golden";
 import { checkLabelQuotes, loadGoldenCases, loadLabelFiles } from "../src/lib/goldenLoad";
+import type { Label } from "../src/lib/labels";
 import { openRouterClient, type LlmClient } from "../src/lib/llm";
 import { parsePdf } from "../src/lib/parse";
 import { api } from "../convex/_generated/api";
@@ -24,6 +26,20 @@ const client: LlmClient | undefined = live && key ? openRouterClient(key) : unde
 const pct = (n: number | null) => (n === null ? "n/a" : `${(n * 100).toFixed(0)}%`);
 const baselinePath = join(root, "fixtures", "baseline", "ci.json");
 
+async function labelsFor(sample: string, fileLabels: Label[]): Promise<Label[]> {
+  const url = scriptEnv.CONVEX_URL;
+  if (!url) return fileLabels;
+  try {
+    const rows = await new ConvexHttpClient(url).query(api.golden.verifiedForSample, { sample });
+    const labels = mergeEvalLabels(fileLabels, rows);
+    if (labels !== fileLabels) console.log(`LABELS ${sample}: ${labels.length} verified labels from Convex.`);
+    return labels;
+  } catch (e) {
+    console.log(`LABELS ${sample}: Convex did not answer (${e instanceof Error ? e.message : String(e)}). Using the file labels.`);
+    return fileLabels;
+  }
+}
+
 async function localCases(): Promise<GoldenCase[]> {
   const out: GoldenCase[] = [];
   for (const f of loadLabelFiles(join(root, "fixtures", "labels"))) {
@@ -33,8 +49,9 @@ async function localCases(): Promise<GoldenCase[]> {
       continue;
     }
     const pages = await parsePdf(new Uint8Array(readFileSync(pdf)));
-    for (const p of checkLabelQuotes(f.labels, pages)) console.log(`LABEL WARNING ${f.sample} ${p}`);
-    out.push({ name: f.sample, pages, llm: {}, labels: f.labels });
+    const labels = await labelsFor(f.sample, f.labels);
+    for (const p of checkLabelQuotes(labels, pages)) console.log(`LABEL WARNING ${f.sample} ${p}`);
+    out.push({ name: f.sample, pages, llm: {}, labels });
   }
   return out;
 }

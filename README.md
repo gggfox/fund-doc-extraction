@@ -311,3 +311,10 @@ Each upload is scanned before parsing. The pipeline sends the bytes to the share
 3. Optional: set `MALWARE_SCANNER_URL` to use another scanner host.
 
 A file with malware or a type outside the allow-list (PDF, PNG, JPEG) gets the status `quarantined`. The reason shows in the document page. A scanner outage gives `scan_hold` and a retry with backoff (5 attempts), then `quarantined`. `MALWARE_SCAN=off` skips the scan outside production only.
+
+## Golden labels
+
+1. Run `npm run import-labels` once. It loads the draft files from `fixtures/labels` into Convex as `verified: false`. It needs `CONVEX_URL` and `EVAL_INGEST_TOKEN`.
+2. Open the review screen. Check a field against the highlighted page. Select "Add to golden set". Verify the label in the list.
+3. Run `npm run eval:local`. It reads verified labels from Convex. It uses the file labels when Convex has none.
+4. Run `npm run export-labels` to write verified labels to `fixtures/labels`. CI then runs without Convex.
