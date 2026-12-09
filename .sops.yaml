@@ -1,0 +1,4 @@
+# Public keys only. owner: the repo owner. ci: GitHub secret SOPS_AGE_KEY.
+creation_rules:
+  - path_regex: ^secrets/preview\.enc\.yaml$
+    age: "age10wwsmzm9zad32j78t0z2z9ecvhffn2ye0yttjgrdc7c75xgwfvuscwl84d,age1v7wmj8p83pldth9e2f25na9cvl3q58w642e7k0600t33gtvag30qk0pduk"
