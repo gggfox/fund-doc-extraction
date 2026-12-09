@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConvexHttpClient } from "convex/browser";
 import { CONFIG } from "../src/config";
+import { confusionAccuracy, confusionCount, type ConfusionCell } from "../src/lib/evalConfusion";
+import { DOC_TYPES } from "../src/lib/types";
 import { evalCase, type CaseResult, type GoldenCase } from "../src/lib/evalRun";
 import { buildReport, gateReport, parseBaseline, toBaseline, type RunReport } from "../src/lib/evalReport";
 import { mergeEvalLabels } from "../src/lib/golden";
@@ -51,7 +53,7 @@ async function localCases(): Promise<GoldenCase[]> {
     const pages = await parsePdf(new Uint8Array(readFileSync(pdf)));
     const labels = await labelsFor(f.sample, f.labels);
     for (const p of checkLabelQuotes(labels, pages)) console.log(`LABEL WARNING ${f.sample} ${p}`);
-    out.push({ name: f.sample, pages, llm: {}, labels });
+    out.push({ name: f.sample, docType: f.docType, pages, llm: {}, labels });
   }
   return out;
 }
@@ -65,6 +67,13 @@ function printResult(r: CaseResult): void {
     const ok = s.expected === 0 ? s.predicted === 0 : s.correct === s.expected;
     console.log(`  ${ok ? "PASS" : "FAIL"} ${field} precision ${pct(s.precision)} recall ${pct(s.recall)}`);
   }
+}
+
+function printConfusion(cells: ConfusionCell[]): void {
+  const accuracy = confusionAccuracy(cells);
+  console.log(`\nClassify confusion (rows expected, columns predicted), accuracy ${pct(accuracy)}`);
+  console.log(`  ${"".padEnd(9)}${DOC_TYPES.map((t) => t.padStart(7)).join("")}`);
+  for (const e of DOC_TYPES) console.log(`  ${e.padEnd(9)}${DOC_TYPES.map((p) => String(confusionCount(cells, e, p)).padStart(7)).join("")}`);
 }
 
 function localGate(results: CaseResult[]): string[] {
@@ -101,6 +110,7 @@ async function store(report: RunReport, gate: { passed: boolean; problems: strin
     costUsd: report.costUsd,
     avgLatencyMs: report.avgLatencyMs,
     maxLatencyMs: report.maxLatencyMs,
+    confusion: report.confusion,
     gate,
   });
   console.log(`\nStored eval run ${res.runId} in Convex (${res.diffCount} differences from the last run).`);
@@ -115,6 +125,7 @@ for (const c of cases) {
   results.push(r);
 }
 const report = buildReport(results);
+printConfusion(report.confusion);
 console.log(`\nTotal: precision ${pct(report.total.precision)}, recall ${pct(report.total.recall)}, accuracy ${pct(report.total.accuracy)}, cost ${report.costUsd.toFixed(4)} USD, latency avg ${Math.round(report.avgLatencyMs)} ms`);
 
 if (flags.has("--update-baseline")) {

@@ -4,7 +4,7 @@ import { CONFIG } from "../src/config";
 import { evalCase, recordedClient, type GoldenCase } from "../src/lib/evalRun";
 import { buildReport, diffReports, gateReport, parseBaseline, toBaseline } from "../src/lib/evalReport";
 import { scoreLabel, scoreLabels, scoreMetrics, sumScores, valuesEqual } from "../src/lib/evalScore";
-import { readEnv } from "../src/lib/env";
+import { ENV_KEYS, readEnv } from "../src/lib/env";
 import { checkLabelQuotes, loadGoldenCases, loadLabelFiles } from "../src/lib/goldenLoad";
 import { GoldenCaseSchema, labelsOf, splitPages } from "../src/lib/labels";
 import { safeEqual } from "../src/lib/safeEqual";
@@ -221,5 +221,12 @@ describe("ingest token", () => {
   it("needs a token of 16 characters or more", () => {
     expect(readEnv({ EVAL_INGEST_TOKEN: "x".repeat(16) }).EVAL_INGEST_TOKEN).toHaveLength(16);
     expect(() => readEnv({ EVAL_INGEST_TOKEN: "short" })).toThrow(/EVAL_INGEST_TOKEN/);
+  });
+});
+
+describe("env keys", () => {
+  it("lists every variable that the schema reads", () => {
+    expect(ENV_KEYS).toContain("EVAL_INGEST_TOKEN");
+    expect(ENV_KEYS).toContain("OPENROUTER_API_KEY");
   });
 });

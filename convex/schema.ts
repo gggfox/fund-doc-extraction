@@ -64,6 +64,8 @@ export const vEvalCase = v.object({
   latencyMs: v.number(),
 });
 
+export const vEvalConfusion = v.object({ expected: vDocType, predicted: vDocType, count: v.number() });
+
 export const vEvalDiff = v.object({
   kind: v.union(v.literal("field"), v.literal("case")),
   key: v.string(),
@@ -172,6 +174,7 @@ export default defineSchema({
     costUsd: v.number(),
     avgLatencyMs: v.number(),
     maxLatencyMs: v.number(),
+    confusion: v.optional(v.array(vEvalConfusion)),
     gate: v.object({ passed: v.boolean(), problems: v.array(v.string()) }),
     diffs: v.array(vEvalDiff),
     previousRunId: v.optional(v.id("evalRuns")),

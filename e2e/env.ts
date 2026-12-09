@@ -10,6 +10,7 @@ const Schema = z.object({
   E2E_STUB_PORT: z.coerce.number().int().min(1).max(65535).default(4010),
   E2E_BASE_URL: z.string().optional(),
   E2E_CONVEX_URL: z.string().optional(),
+  E2E_EVAL_TOKEN: z.string().default("e2e-eval-ingest-token"),
   E2E_TARGET_KIND: z.enum(["local", "preview"]).default("local"),
   E2E_PRODUCTION_URLS: list,
   CI: z.string().optional(),

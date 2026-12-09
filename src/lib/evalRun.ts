@@ -4,12 +4,13 @@ import { memoryOps } from "./stages/memory";
 import { runStages } from "./stages/run";
 import { recordedLlm } from "./recorded";
 import { scoreLabels, scoreMetrics, sumScores, type LabelScore, type ScoreMetrics } from "./evalScore";
-import type { Page } from "./types";
+import type { DocType, Page } from "./types";
 
 export type GoldenCase = {
   name: string;
   pages: Page[];
   llm: { classification?: unknown; w9?: unknown; lpa?: unknown; [schemaName: string]: unknown };
+  docType?: DocType;
   expected?: Record<string, unknown>;
   labels?: Label[];
   expectedStatus?: "complete" | "needs_review";
@@ -17,6 +18,8 @@ export type GoldenCase = {
 
 export type CaseResult = {
   name: string;
+  expectedType?: DocType;
+  predictedType: DocType;
   status: string;
   statusOk: boolean;
   issues: number;
@@ -51,6 +54,8 @@ export async function evalCase(
   const verifiedPaths = labels.filter((l) => l.verified !== false).map((l) => l.path);
   return {
     name: c.name,
+    ...(c.docType ? { expectedType: c.docType } : {}),
+    predictedType: result.docType,
     status: result.status,
     statusOk: c.expectedStatus === undefined || c.expectedStatus === result.status,
     issues: result.issues.length,

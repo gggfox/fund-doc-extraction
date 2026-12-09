@@ -1,10 +1,12 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
+import { CONFUSION_CELLS } from "../src/lib/evalConfusion";
+import { buildOverview } from "../src/lib/evalOverview";
 import { diffReports } from "../src/lib/evalReport";
 import { safeEqual } from "../src/lib/safeEqual";
 import { mutation, query } from "./_generated/server";
 import { convexEnv } from "./env";
-import { vEvalCase, vEvalField, vEvalLayer, vEvalMode, vEvalTotal } from "./schema";
+import { vEvalCase, vEvalConfusion, vEvalField, vEvalLayer, vEvalMode, vEvalTotal } from "./schema";
 
 export const record = mutation({
   args: {
@@ -21,6 +23,7 @@ export const record = mutation({
     costUsd: v.number(),
     avgLatencyMs: v.number(),
     maxLatencyMs: v.number(),
+    confusion: v.optional(v.array(vEvalConfusion)),
     gate: v.object({ passed: v.boolean(), problems: v.array(v.string()) }),
   },
   handler: async (ctx, { token, ...run }) => {
@@ -29,6 +32,7 @@ export const record = mutation({
     if (!safeEqual(token, expected)) throw new Error("Invalid eval ingest token.");
     if (run.perField.length > CONFIG.limits.maxEvalFields) throw new Error("Too many fields in the eval run.");
     if (run.cases.length > CONFIG.limits.maxEvalCases) throw new Error("Too many cases in the eval run.");
+    if ((run.confusion?.length ?? 0) > CONFUSION_CELLS) throw new Error("Too many confusion cells in the eval run.");
     const previous = await ctx.db
       .query("evalRuns")
       .withIndex("by_layer_mode", (q) => q.eq("layer", run.layer).eq("mode", run.mode))
@@ -66,6 +70,20 @@ export const list = query({
       gate: r.gate,
       diffCount: r.diffs.length,
     }));
+  },
+});
+
+export const overview = query({
+  args: {},
+  handler: async (ctx) => {
+    const latest = await ctx.db.query("evalRuns").order("desc").first();
+    if (!latest) return null;
+    const sameKind = await ctx.db
+      .query("evalRuns")
+      .withIndex("by_layer_mode", (q) => q.eq("layer", latest.layer).eq("mode", latest.mode))
+      .order("desc")
+      .take(CONFIG.limits.evalTrend + 1);
+    return buildOverview(latest, sameKind, CONFIG.limits.evalTrend);
   },
 });
 

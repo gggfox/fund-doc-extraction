@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CONFIG } from "../config";
+import { buildConfusion, type ConfusionCell } from "./evalConfusion";
 import type { CaseResult } from "./evalRun";
 import { addScores, EMPTY_SCORE, scoreMetrics, sumScores, type LabelScore, type ScoreMetrics } from "./evalScore";
 
@@ -25,6 +26,7 @@ export type RunReport = {
   costUsd: number;
   avgLatencyMs: number;
   maxLatencyMs: number;
+  confusion: ConfusionCell[];
 };
 
 const row = (path: string, s: LabelScore): FieldRow => ({ path, ...s, ...scoreMetrics(s) });
@@ -54,6 +56,7 @@ export function buildReport(results: CaseResult[]): RunReport {
     costUsd: results.reduce((a, r) => a + (r.usage.costUsd ?? 0), 0),
     avgLatencyMs: latencies.length === 0 ? 0 : latencies.reduce((a, b) => a + b, 0) / latencies.length,
     maxLatencyMs: Math.max(0, ...latencies),
+    confusion: buildConfusion(results.flatMap((r) => (r.expectedType ? [{ expected: r.expectedType, predicted: r.predictedType }] : []))),
   };
 }
 

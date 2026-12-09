@@ -11,6 +11,7 @@
 @import "./components.css";
 @import "./pipeline.css";
 @import "./review.css";
+@import "./evals.css";
 
 @property --ang {
   syntax: "<angle>";
