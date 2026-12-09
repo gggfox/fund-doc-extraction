@@ -74,3 +74,46 @@ def test_settings_need_a_token(monkeypatch):
         assert "DOCLING_TOKEN" in str(e)
     else:
         raise AssertionError("expected RuntimeError")
+
+
+def test_default_limits_allow_a_103_page_lpa(monkeypatch):
+    monkeypatch.setenv("DOCLING_TOKEN", "t" * 32)
+    cfg = Settings.from_env()
+    assert cfg.max_pages == 150
+    assert cfg.max_file_bytes == 50 * 1024 * 1024
+
+
+def test_one_parse_runs_at_a_time_and_extra_requests_get_503(pdf_bytes, auth):
+    import threading
+
+    state = {"now": 0, "peak": 0}
+    lock = threading.Lock()
+
+    def slow(_data):
+        with lock:
+            state["now"] += 1
+            state["peak"] = max(state["peak"], state["now"])
+        time.sleep(0.4)
+        with lock:
+            state["now"] -= 1
+        return sample_doc()
+
+    cfg = Settings(token="t" * 32, max_queued=2, timeout_s=10)
+    codes: list[int] = []
+
+    with TestClient(create_app(cfg, converter=slow)) as c:
+
+        def call():
+            r = c.post("/parse", files={"file": ("a.pdf", pdf_bytes, "application/pdf")}, headers=auth)
+            codes.append(r.status_code)
+            if r.status_code == 503:
+                assert r.headers["Retry-After"] == "10"
+
+        threads = [threading.Thread(target=call) for _ in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+    assert state["peak"] == 1
+    assert 503 in codes
+    assert codes.count(200) >= 2

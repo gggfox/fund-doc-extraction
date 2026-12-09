@@ -26,7 +26,7 @@ export const CONFIG = {
     llmTimeoutMs: 60_000,
     llmHttpRetries: 2,
     llmRetryBaseMs: 1_000,
-    doclingTimeoutMs: 150_000,
+    doclingTimeoutMs: 570_000,
     doclingHttpRetries: 1,
     doclingRetryBaseMs: 2_000,
     extractValidationRetries: 1,
