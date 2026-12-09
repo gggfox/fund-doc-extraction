@@ -5,6 +5,7 @@ import { CONFIG } from "../config";
 import type { Id } from "../../convex/_generated/dataModel";
 import { api } from "../../convex/_generated/api";
 import { Badge } from "./Badge";
+import { COPY } from "./copy";
 import { formatTime } from "./format";
 
 export function DocumentsPage() {
@@ -42,7 +43,7 @@ export function DocumentsPage() {
   }
   return (
     <>
-      <h1>Documents</h1>
+      <h1>{COPY.headings.documents}</h1>
       <UploadForm />
       {content()}
     </>
@@ -76,7 +77,7 @@ function UploadForm() {
 
   return (
     <div className="card upload">
-      <label htmlFor="pdf-upload">Upload a PDF</label>
+      <label htmlFor="pdf-upload">{COPY.upload.label}</label>
       <input
         id="pdf-upload"
         type="file"

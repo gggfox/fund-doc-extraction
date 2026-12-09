@@ -54,14 +54,18 @@ function readCompletion(body: CompletionBody) {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function openRouterClient(apiKey: string, fetchFn: FetchFn = fetch): LlmClient {
+export function openRouterClient(
+  apiKey: string,
+  fetchFn: FetchFn = fetch,
+  baseUrl: string = CONFIG.openRouterBaseUrl,
+): LlmClient {
   const { llmHttpRetries, llmRetryBaseMs, llmTimeoutMs, maxOutputTokens } = CONFIG.limits;
   return {
     async completeJson(req) {
       let lastError = "";
       for (let attempt = 0; attempt <= llmHttpRetries; attempt++) {
         if (attempt > 0) await sleep(llmRetryBaseMs * 2 ** (attempt - 1));
-        const res = await fetchFn(`${CONFIG.openRouterBaseUrl}/chat/completions`, {
+        const res = await fetchFn(`${baseUrl}/chat/completions`, {
           method: "POST",
           signal: AbortSignal.timeout(llmTimeoutMs),
           headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },

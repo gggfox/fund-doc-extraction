@@ -20,7 +20,9 @@
     "audit": "npm audit --audit-level=high",
     "eval": "tsx scripts/eval.ts",
     "fetch-samples": "tsx scripts/fetch-samples.ts",
-    "eval:local": "tsx scripts/eval.ts --local"
+    "eval:local": "tsx scripts/eval.ts --local",
+    "e2e": "playwright test",
+    "e2e:backend": "bash e2e/backend.sh"
   },
   "dependencies": {
     "@convex-dev/workflow": "^0.5.1",
@@ -36,7 +38,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

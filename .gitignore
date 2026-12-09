@@ -4,3 +4,5 @@ dist
 .convex
 coverage
 fixtures/local
+e2e/.results
+.env.local

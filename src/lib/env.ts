@@ -3,6 +3,7 @@ import { CONFIG } from "../config";
 
 const EnvSchema = z.object({
   OPENROUTER_API_KEY: z.string().min(1).optional(),
+  OPENROUTER_BASE_URL: z.url({ protocol: /^https?$/ }).optional(),
   DOCLING_URL: z.url({ protocol: /^https?$/ }).optional(),
   DOCLING_TOKEN: z.string().min(16).optional(),
   CONVEX_URL: z.url().optional(),
@@ -26,7 +27,14 @@ export function readEnv(source: Record<string, string | undefined>): Env {
     const names = [...new Set(parsed.error.issues.map((i) => String(i.path[0])))];
     throw new Error(`Invalid environment variables: ${names.join(", ")}.`);
   }
+  if (parsed.data.OPENROUTER_BASE_URL && parsed.data.ENVIRONMENT === "production") {
+    throw new Error("Invalid environment variables: OPENROUTER_BASE_URL. It must not be set when ENVIRONMENT is production.");
+  }
   return parsed.data;
+}
+
+export function openRouterBaseUrl(env: Env): string | undefined {
+  return env.OPENROUTER_BASE_URL?.replace(/\/+$/, "");
 }
 
 export function requireOpenRouterKey(env: Env): string {

@@ -49,14 +49,34 @@ export default tseslint.config(
     ]),
   },
   {
-    files: ["src/**/*.{ts,tsx}", "convex/**/*.ts", "scripts/**"],
-    ignores: ["convex/env.ts", "scripts/env.ts"],
+    files: ["src/**/*.{ts,tsx}", "convex/**/*.ts", "scripts/**", "e2e/**", "playwright.config.ts"],
+    ignores: ["convex/env.ts", "scripts/env.ts", "e2e/env.ts"],
     rules: {
       "no-restricted-properties": ["error", { object: "process", property: "env", message: "Read the environment through src/lib/env.ts or convex/env.ts." }],
     },
   },
   {
-    files: ["src/lib/wideEvent.ts", "scripts/**", "tests/**"],
+    files: ["e2e/**/*.spec.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.property.name=/^(getByText|getByLabel|getByPlaceholder|getByAltText|getByTitle)$/] > :matches(Literal, TemplateLiteral[expressions.length=0]).arguments:first-child",
+          message: "Do not write screen text in a spec. Read it from COPY in src/ui/copy.ts.",
+        },
+        {
+          selector: "CallExpression[callee.property.name='getByRole'] > ObjectExpression > Property[key.name='name'] > :matches(Literal, TemplateLiteral[expressions.length=0])",
+          message: "Do not write screen text in a spec. Read it from COPY in src/ui/copy.ts.",
+        },
+        {
+          selector: "CallExpression[callee.property.name=/^(toHaveText|toContainText|toHaveAccessibleName)$/] > :matches(Literal, TemplateLiteral[expressions.length=0]).arguments:first-child",
+          message: "Do not write screen text in a spec. Read it from COPY in src/ui/copy.ts.",
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/lib/wideEvent.ts", "scripts/**", "tests/**", "e2e/stub/main.ts"],
     rules: { "no-console": "off" },
   },
   {
