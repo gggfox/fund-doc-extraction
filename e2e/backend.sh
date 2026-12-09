@@ -15,6 +15,7 @@ test -f .convex/local/default/config.json || { echo "::error title=No local Conv
 npx convex env set OPENROUTER_API_KEY e2e-stub-key >/dev/null
 npx convex env set OPENROUTER_BASE_URL "http://127.0.0.1:$STUB_PORT/api/v1" >/dev/null
 npx convex env set ENVIRONMENT e2e >/dev/null
+npx convex env set MALWARE_SCAN off >/dev/null
 
 nohup npx convex dev --typecheck disable --codegen disable >"$LOGS/convex.log" 2>&1 &
 for _ in $(seq 1 120); do
