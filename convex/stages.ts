@@ -13,6 +13,8 @@ import { buildEvent, instrument, type Enricher, type WideEvent } from "../src/li
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
+import { queueDepthFields } from "../src/lib/queue";
+import { activeSummary } from "./queue";
 import { canDocEvent } from "../src/lib/docStatus";
 import { sendDocEvent } from "./docStatus";
 import { NO_WORKFLOW, beginStep, endStep, failRunningSteps } from "./progress";
@@ -52,7 +54,7 @@ export const ingest = internalMutation({
     if (!meta) throw new Error("Stored file is missing.");
     if (meta.size > CONFIG.limits.maxFileBytes) throw new Error("File is too large.");
     if (meta.contentType !== "application/pdf") throw new Error("Only PDF files are allowed.");
-    enrich({ doc: { size_bytes: meta.size } });
+    enrich({ doc: { size_bytes: meta.size }, queue: queueDepthFields(await activeSummary(ctx)) });
     await sendDocEvent(ctx, jobId, { type: "INGESTED" });
     await ctx.db.patch(jobId, { stage: "ingest", error: undefined });
   }),

@@ -7,6 +7,7 @@ const PAGES = [
   { path: "/", heading: COPY.headings.documents },
   { path: "/review", heading: COPY.headings.review },
   { path: "/runs", heading: COPY.headings.runs },
+  { path: "/queue", heading: COPY.headings.queue },
 ] as const;
 
 for (const { path, heading } of PAGES) {

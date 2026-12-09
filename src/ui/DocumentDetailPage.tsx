@@ -4,13 +4,16 @@ import { useState } from "react";
 import { ClassificationSchema, parseIssues, type Evidence } from "../lib/types";
 import { collectFields } from "../lib/verify";
 import { api } from "../../convex/_generated/api";
-import type { Id } from "../../convex/_generated/dataModel";
+import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { Badge } from "./Badge";
 import { COPY } from "./copy";
 import { FieldsTable } from "./FieldsTable";
 import { formatConfidence } from "./format";
 import { Panel } from "./kit/Panel";
+import { shapeClass } from "./kit/Shape";
+import { Tile } from "./kit/Tile";
 import { PageView } from "./PageView";
+import { RunHistory } from "./RunHistory";
 
 function classificationOf(raw: unknown) {
   const parsed = ClassificationSchema.safeParse(raw);
@@ -31,15 +34,17 @@ export function DocumentDetailPage({ jobId }: { jobId: Id<"jobs"> }) {
 
   return (
     <>
-      <p><Link to="/">{COPY.detail.documents}</Link> / {job.filename}</p>
+      <nav aria-label={COPY.detail.breadcrumb} className="crumbs">
+        <Link to="/">{COPY.detail.documents}</Link>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{job.filename}</span>
+      </nav>
       <h1>{job.filename}</h1>
-      <dl className="meta-list">
-        <dt>{COPY.detail.status}</dt><dd><Badge value={job.status} /></dd>
-        <dt>{COPY.detail.type}</dt>
-        <dd>{job.docType ?? "-"}{classification && ` (${COPY.detail.confidence} ${formatConfidence(classification.confidence)})`}</dd>
-        <dt>{COPY.detail.cost}</dt>
-        <dd title={job.usage?.costNote}>{job.usage?.costUsd == null ? COPY.detail.unknown : `$${job.usage.costUsd.toFixed(4)}`}</dd>
-      </dl>
+      <div className="row actions">
+        <Link className={shapeClass("cut", true, "btn")} to="/pipeline" search={{ job: job._id }}>{COPY.detail.pipeline}</Link>
+        {job.status === "needs_review" && <Link className={shapeClass("cut", true, "btn primary")} to="/review">{COPY.detail.review}</Link>}
+      </div>
+      <Summary job={job} confidence={classification ? formatConfidence(classification.confidence) : null} />
       {job.error && <p role="alert" className="error">{job.error}</p>}
       <div className="stack">
         {issues.length > 0 && (
@@ -57,8 +62,23 @@ export function DocumentDetailPage({ jobId }: { jobId: Id<"jobs"> }) {
             <EvidencePanel path={selected} evidence={evidence} pages={pages} />
           </Panel>
         )}
+        <RunHistory jobId={jobId} />
       </div>
     </>
+  );
+}
+
+function Summary({ job, confidence }: { job: Doc<"jobs">; confidence: string | null }) {
+  const cost = job.usage?.costUsd;
+  return (
+    <div className="tiles four">
+      <Tile label={COPY.detail.status} value={<Badge value={job.status} />} />
+      <Tile label={COPY.detail.type} value={job.docType ?? "-"}>
+        {confidence && <span className="sub">{COPY.detail.confidence} {confidence}</span>}
+      </Tile>
+      <Tile label={COPY.detail.pages} value={job.pageCount ?? "-"} />
+      <Tile label={COPY.detail.cost} value={cost == null ? COPY.detail.unknown : `$${cost.toFixed(4)}`} />
+    </div>
   );
 }
 
@@ -72,7 +92,7 @@ function EvidencePanel({ path, evidence, pages }: { path: string; evidence: Evid
       <h3>{COPY.detail.evidence} {path}</h3>
       <blockquote>{evidence.quote}</blockquote>
       {pageText !== undefined ? (
-        <PageView page={evidence.page} text={pageText} quote={evidence.quote} />
+        <div className="paper-col"><PageView page={evidence.page} text={pageText} quote={evidence.quote} /></div>
       ) : (
         <p className="muted">{pages === undefined ? COPY.detail.loadingPage : COPY.review.pageMissing}</p>
       )}
