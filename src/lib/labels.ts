@@ -7,8 +7,8 @@ export const LabelSchema = z.object({
   value: z.unknown().optional(),
   quote: z.string().optional(),
   page: z.number().int().min(1).optional(),
-  verified: z.boolean().optional(),
   note: z.string().optional(),
+  verified: z.boolean().optional(),
 });
 export type Label = z.infer<typeof LabelSchema>;
 

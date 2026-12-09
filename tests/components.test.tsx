@@ -33,7 +33,7 @@ describe("components", () => {
 
   it("highlights the quote in the page text", () => {
     const html = renderToStaticMarkup(<PageView page={2} text="Legal name: Acme Inc, Texas" quote="acme inc" />);
-    expect(html).toContain("<mark>Acme Inc</mark>");
+    expect(html).toContain(">Acme Inc</mark>");
     expect(html).toContain("Page 2");
   });
 

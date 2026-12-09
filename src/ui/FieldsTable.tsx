@@ -2,7 +2,10 @@ import type { Issue } from "../lib/types";
 import { collectFields } from "../lib/verify";
 import { formatValue } from "../lib/reviewQueue";
 import { Badge } from "./Badge";
+import { COPY } from "./copy";
 import { formatConfidence } from "./format";
+import { Pill } from "./kit/Pill";
+import { shapeClass } from "./kit/Shape";
 
 export function FieldsTable({
   fields,
@@ -17,32 +20,34 @@ export function FieldsTable({
 }) {
   const rows = collectFields(fields);
   const failing = new Set(issues.map((i) => i.path));
-  if (rows.length === 0) return <p>No fields extracted.</p>;
+  if (rows.length === 0) return <p>{COPY.review.noFields}</p>;
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" role="region" aria-label={COPY.detail.tableHelp} tabIndex={0}>
       <table>
-        <caption className="visually-hidden">Extracted fields. Select a field to see its evidence.</caption>
+        <caption className="visually-hidden">{COPY.detail.tableHelp}</caption>
         <thead>
           <tr>
-            <th scope="col">Field</th>
-            <th scope="col">Value</th>
-            <th scope="col">Status</th>
-            <th scope="col">Confidence</th>
-            <th scope="col">Checks</th>
+            <th scope="col">{COPY.detail.field}</th>
+            <th scope="col">{COPY.detail.value}</th>
+            <th scope="col">{COPY.detail.statusCol}</th>
+            <th scope="col">{COPY.detail.confidenceCol}</th>
+            <th scope="col">{COPY.detail.checks}</th>
           </tr>
         </thead>
         <tbody>
           {rows.map(([path, f]) => (
             <tr key={path} className={path === selected ? "selected" : undefined}>
               <th scope="row">
-                <button type="button" className="link-button" aria-pressed={path === selected} onClick={() => onSelect(path)}>
+                <button type="button" className={shapeClass("cut", true, "fpick")} aria-pressed={path === selected} onClick={() => onSelect(path)}>
                   {path}
                 </button>
               </th>
               <td>{formatValue(f.value) || "-"}</td>
               <td><Badge value={f.status} /></td>
               <td>{formatConfidence(f.confidence)}</td>
-              <td>{failing.has(path) ? <span className="badge badge-failed">Fail</span> : <span className="badge badge-complete">Ok</span>}</td>
+              <td>
+                {failing.has(path) ? <Pill tone="bad" icon="alert">{COPY.detail.fail}</Pill> : <Pill tone="ok" icon="check">{COPY.detail.ok}</Pill>}
+              </td>
             </tr>
           ))}
         </tbody>

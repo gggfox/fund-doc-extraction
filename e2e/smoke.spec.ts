@@ -36,9 +36,10 @@ test("a W-9 with a wrong quote goes to review and a person approves it", async (
   await expect(row.getByText(COPY.status.needs_review)).toBeVisible();
 
   await page.getByRole("navigation", { name: COPY.nav.label }).getByRole("link", { name: COPY.nav.review }).click();
-  const card = page.getByRole("region").filter({ has: page.getByRole("link", { name }) });
-  await card.getByRole("button", { name: COPY.review.approve }).click();
-  await expect(card).toBeHidden();
+  const job = page.getByRole("list", { name: COPY.pipeline.jobs }).getByRole("button", { name });
+  await job.click();
+  await page.getByRole("button", { name: COPY.review.approve }).click();
+  await expect(job).toBeHidden();
 
   await page.getByRole("navigation", { name: COPY.nav.label }).getByRole("link", { name: COPY.nav.documents }).click();
   await expect(page.getByRole("row").filter({ has: page.getByRole("link", { name }) }).getByText(COPY.status.approved)).toBeVisible();
