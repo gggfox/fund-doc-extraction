@@ -16,6 +16,7 @@ export function loadGoldenCases(dir: string): GoldenCase[] {
       name: c.name,
       pages,
       llm: c.llm,
+      ...(c.docType ? { docType: c.docType } : {}),
       ...(c.labels ? { labels: c.labels } : {}),
       ...(c.expected ? { expected: c.expected } : {}),
       ...(c.expectedStatus ? { expectedStatus: c.expectedStatus } : {}),

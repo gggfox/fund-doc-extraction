@@ -1,0 +1,89 @@
+import { confusionAccuracy, type ConfusionCell } from "./evalConfusion";
+import type { FieldRow } from "./evalReport";
+import type { ScoreMetrics, LabelScore } from "./evalScore";
+
+export type OverviewRun<Id extends string = string> = {
+  _id: Id;
+  startedAt: number;
+  gitSha: string;
+  layer: "ci" | "local";
+  mode: "recorded" | "live";
+  promptVersion: string;
+  schemaVersions: Record<string, number>;
+  perField: FieldRow[];
+  total: LabelScore & ScoreMetrics;
+  costUsd: number;
+  avgLatencyMs: number;
+  maxLatencyMs: number;
+  gate: { passed: boolean; problems: string[] };
+  confusion?: ConfusionCell[] | undefined;
+};
+
+export type FieldView = FieldRow & { wrong: number };
+
+export type TrendPoint = { runId: string; startedAt: number; gitSha: string; precision: number | null; recall: number | null; costUsd: number };
+
+export type EvalOverview = {
+  runId: string;
+  startedAt: number;
+  gitSha: string;
+  layer: "ci" | "local";
+  mode: "recorded" | "live";
+  promptVersion: string;
+  schemaVersions: Record<string, number>;
+  gate: { passed: boolean; problems: string[] };
+  precision: number | null;
+  recall: number | null;
+  accuracy: number | null;
+  previousPrecision: number | null;
+  costUsd: number;
+  avgLatencyMs: number;
+  maxLatencyMs: number;
+  labels: number;
+  fields: FieldView[];
+  confusion: { cells: ConfusionCell[]; accuracy: number | null } | null;
+  trend: TrendPoint[];
+};
+
+export const wrongCount = (f: Pick<LabelScore, "predicted" | "correct">): number => Math.max(0, f.predicted - f.correct);
+
+export function fieldViews(fields: FieldRow[]): FieldView[] {
+  return fields
+    .map((f) => ({ ...f, wrong: wrongCount(f) }))
+    .sort((a, b) => b.wrong - a.wrong || a.path.localeCompare(b.path));
+}
+
+const point = (r: OverviewRun): TrendPoint => ({
+  runId: r._id,
+  startedAt: r.startedAt,
+  gitSha: r.gitSha,
+  precision: r.total.precision,
+  recall: r.total.recall,
+  costUsd: r.costUsd,
+});
+
+export function buildOverview(latest: OverviewRun, sameKindNewestFirst: OverviewRun[], maxTrend: number): EvalOverview {
+  const recent = sameKindNewestFirst.slice(0, maxTrend);
+  const previous = sameKindNewestFirst.find((r) => r._id !== latest._id && r.startedAt <= latest.startedAt);
+  return {
+    runId: latest._id,
+    startedAt: latest.startedAt,
+    gitSha: latest.gitSha,
+    layer: latest.layer,
+    mode: latest.mode,
+    promptVersion: latest.promptVersion,
+    schemaVersions: latest.schemaVersions,
+    gate: latest.gate,
+    precision: latest.total.precision,
+    recall: latest.total.recall,
+    accuracy: latest.total.accuracy,
+    previousPrecision: previous?.total.precision ?? null,
+    costUsd: latest.costUsd,
+    avgLatencyMs: latest.avgLatencyMs,
+    maxLatencyMs: latest.maxLatencyMs,
+    labels: latest.total.labels,
+    fields: fieldViews(latest.perField),
+    confusion: latest.confusion && latest.confusion.length > 0 ? { cells: latest.confusion, accuracy: confusionAccuracy(latest.confusion) } : null,
+    trend: recent.map(point).reverse(),
+  };
+}

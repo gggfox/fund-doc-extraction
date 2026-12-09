@@ -18,6 +18,8 @@ const EnvSchema = z.object({
   CHROME_PATH: z.string().min(1).optional(),
 });
 
+export const ENV_KEYS: readonly string[] = Object.keys(EnvSchema.shape);
+
 export type Env = z.infer<typeof EnvSchema>;
 
 export function readEnv(source: Record<string, string | undefined>): Env {
