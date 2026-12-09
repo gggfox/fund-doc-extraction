@@ -101,6 +101,13 @@ export default defineSchema({
     .index("by_status", ["status"])
     .index("by_workflow", ["workflowId"]),
 
+  modelConfig: defineTable({
+    step: v.union(v.literal("classify"), v.literal("extract")),
+    model: v.string(),
+    contextTokens: v.number(),
+    updatedAt: v.number(),
+  }).index("by_step", ["step"]),
+
   pages: defineTable({ jobId: v.id("jobs"), page: v.number(), text: v.string() }).index("by_job", ["jobId"]),
 
   extractionRuns: defineTable({

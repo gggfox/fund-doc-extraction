@@ -1,4 +1,3 @@
-import { CONFIG } from "../../config";
 import { budgetIssue } from "../budget";
 import { DOC_TYPE_DEFS } from "../doctypes";
 import { scoreFields, total, metrics } from "../evalMetrics";
@@ -9,13 +8,14 @@ import { extract, EXTRACT_SYSTEM, ExtractionError } from "../extract";
 import { normalizeDoc } from "../fieldNormalize";
 import { guard, type GuardResult } from "../guards";
 import type { LlmClient, LlmUsage } from "../llm";
+import { DEFAULT_MODEL_SETTINGS, type ModelSettings } from "../modelConfig";
 import { fitsContext } from "../tokens";
 import type { DocType, Issue, Page } from "../types";
 import { collectFields, EVIDENCE_CODES, verify } from "../verify";
 import type { ClassifyOut, EvaluateOut, ExtractOut, Halt, VerifyOut } from "./types";
 
-const tooLarge = (model: string, text: string): { issue: Issue; guard: GuardResult } | null => {
-  const fit = fitsContext(model, text);
+const tooLarge = (model: string, text: string, windows: ReadonlyMap<string, number>): { issue: Issue; guard: GuardResult } | null => {
+  const fit = fitsContext(model, text, windows);
   if (fit.fits) return null;
   const message = `Prompt has about ${fit.tokens} tokens. Budget is ${fit.budget}.`;
   return { issue: { path: "context", code: "context_too_large", message }, guard: guard("context_fit", false, message) };
@@ -31,13 +31,16 @@ const haltValidation = (e: unknown, name: string): Halt => {
   };
 };
 
-export async function classifyStage(pages: Page[], llm: LlmClient, used: LlmUsage): Promise<ClassifyOut> {
-  const issue = budgetIssue(used);
+export type StageRun = { used: LlmUsage; settings?: ModelSettings };
+
+export async function classifyStage(pages: Page[], llm: LlmClient, run: StageRun): Promise<ClassifyOut> {
+  const { models, contextTokens } = run.settings ?? DEFAULT_MODEL_SETTINGS;
+  const issue = budgetIssue(run.used);
   if (issue) return { ok: false, issue };
-  const big = tooLarge(CONFIG.models.classify, CLASSIFY_SYSTEM + classifyPrompt(pages));
+  const big = tooLarge(models.classify, CLASSIFY_SYSTEM + classifyPrompt(pages), contextTokens);
   if (big) return { ok: false, issue: big.issue, guards: [big.guard] };
   try {
-    const { classification, usage, validationRetries } = await classify(pages, llm);
+    const { classification, usage, validationRetries } = await classify(pages, llm, models.classify);
     return {
       ok: true,
       classification,
@@ -53,14 +56,15 @@ export async function extractStage(
   context: string,
   docType: Exclude<DocType, "other">,
   llm: LlmClient,
-  used: LlmUsage,
+  run: StageRun,
 ): Promise<ExtractOut> {
-  const issue = budgetIssue(used);
+  const { models, contextTokens } = run.settings ?? DEFAULT_MODEL_SETTINGS;
+  const issue = budgetIssue(run.used);
   if (issue) return { ok: false, issue };
-  const big = tooLarge(CONFIG.models.extract, EXTRACT_SYSTEM + context);
+  const big = tooLarge(models.extract, EXTRACT_SYSTEM + context, contextTokens);
   if (big) return { ok: false, issue: big.issue, guards: [big.guard] };
   try {
-    const r = await extract(context, llm, DOC_TYPE_DEFS[docType], docType);
+    const r = await extract(context, llm, { ...DOC_TYPE_DEFS[docType], model: models.extract }, docType);
     if (!isRecord(r.doc)) throw new Error("Extracted document is not an object.");
     const normalized = normalizeDoc(r.doc);
     return {

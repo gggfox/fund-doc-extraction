@@ -15,9 +15,11 @@ Never guess. Never invent a quote.`;
 
 export type ExtractResult = { doc: unknown; usage: LlmUsage; validationRetries: number };
 
-export function extractRequest(context: string, def: { schema: z.ZodType; instructions: string }, name: string) {
+export type ExtractDef = { schema: z.ZodType; instructions: string; model?: string };
+
+export function extractRequest(context: string, def: ExtractDef, name: string) {
   return {
-    model: CONFIG.models.extract,
+    model: def.model ?? CONFIG.models.extract,
     system: EXTRACT_SYSTEM,
     user: `Document:\n${context}\n\n${def.instructions}`,
     schemaName: name,
@@ -28,7 +30,7 @@ export function extractRequest(context: string, def: { schema: z.ZodType; instru
 export async function extract(
   context: string,
   llm: LlmClient,
-  def: { schema: z.ZodType; instructions: string },
+  def: ExtractDef,
   name: string,
 ): Promise<ExtractResult> {
   const r = await completeValidated(llm, extractRequest(context, def, name), (json) =>

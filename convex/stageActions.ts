@@ -130,12 +130,14 @@ export const classify = internalAction({
   handler: (ctx, { jobId }): Promise<ClassifyOut> => step(ctx, "classify", jobId, async (enrich, rec) => {
     const job = await ctx.runQuery(internal.stages.getJob, { jobId });
     const pages = await ctx.runQuery(internal.stages.getPages, { jobId });
-    const out = await classifyStage(pages, llmClient(), job?.usage ?? ZERO_USAGE);
+    const settings = await ctx.runQuery(internal.modelConfig.get, {});
+    const out = await classifyStage(pages, llmClient(), { used: job?.usage ?? ZERO_USAGE, settings });
     enrich({ budget_halt: !out.ok });
     rec.guards.push(...(out.guards ?? []));
     if (out.usage) rec.usage = out.usage;
-    rec.model = CONFIG.models.classify;
-    if (out.usage) enrich(llmFields(CONFIG.models.classify, out.usage, 0));
+    rec.model = settings.models.classify;
+    enrich({ models: { classify: settings.models.classify } });
+    if (out.usage) enrich(llmFields(settings.models.classify, out.usage, 0));
     if (out.ok) enrich({ doc: { type: out.classification.doc_type, confidence: out.classification.confidence } });
     return out;
   }),
@@ -145,7 +147,8 @@ export const evidence = internalAction({
   args: { jobId: v.id("jobs"), docType: vExtractableDocType },
   handler: (ctx, { jobId, docType }): Promise<EvidenceOut> => step(ctx, "evidence", jobId, async (enrich, rec) => {
     const pages = await ctx.runQuery(internal.stages.getPages, { jobId });
-    const e = await buildEvidence(pages, docType);
+    const settings = await ctx.runQuery(internal.modelConfig.get, {});
+    const e = await buildEvidence(pages, docType, undefined, settings);
     await ctx.runMutation(internal.stages.setStage, { jobId, stage: "evidence" });
     rec.guards.push(...e.guards);
     rec.contextPath = e.strategy;
@@ -178,14 +181,16 @@ export const extract = internalAction({
   args: { jobId: v.id("jobs"), docType: vExtractableDocType, context: v.string() },
   handler: (ctx, { jobId, docType, context }): Promise<ExtractOut> => step(ctx, "extract", jobId, async (enrich, rec) => {
     const job = await ctx.runQuery(internal.stages.getJob, { jobId });
-    const out = await extractStage(context, docType, llmClient(), job?.usage ?? ZERO_USAGE);
+    const settings = await ctx.runQuery(internal.modelConfig.get, {});
+    const out = await extractStage(context, docType, llmClient(), { used: job?.usage ?? ZERO_USAGE, settings });
     const schemaVersion = schemaVersionOf(docType);
     enrich({ doc: { type: docType }, budget_halt: !out.ok, schema_version: schemaVersion, context: { est_tokens: estimateTokens(context) } });
     rec.guards.push(...(out.guards ?? []));
-    rec.model = CONFIG.models.extract;
+    rec.model = settings.models.extract;
+    enrich({ models: { extract: settings.models.extract } });
     if (out.usage) {
       rec.usage = out.usage;
-      enrich(llmFields(CONFIG.models.extract, out.usage, schemaVersion));
+      enrich(llmFields(settings.models.extract, out.usage, schemaVersion));
     }
     if (out.ok) enrich({ validation_retries: out.validationRetries });
     return out;

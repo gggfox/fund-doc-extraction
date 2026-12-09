@@ -5,6 +5,8 @@ export const CONFIG = {
     extract: "openai/gpt-4o",
   },
   limits: {
+    maxModelIdChars: 100,
+    maxOpenRouterModels: 5_000,
     maxFileBytes: 20 * 1024 * 1024,
     maxPages: 150,
     maxPageChars: 20_000,

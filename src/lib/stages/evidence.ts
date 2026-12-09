@@ -3,6 +3,7 @@ import { DOC_TYPE_DEFS } from "../doctypes";
 import { guard, type GuardResult } from "../guards";
 import { pagesToPrompt } from "../parse";
 import { buildRefGraph, contextForSection, type Section } from "../refgraph";
+import { DEFAULT_MODEL_SETTINGS, type ModelSettings } from "../modelConfig";
 import { contextBudgetTokens, estimateTokens } from "../tokens";
 import type { DocType, Issue, Page } from "../types";
 import type { ContextPath } from "./types";
@@ -130,9 +131,9 @@ export async function buildEvidence(
   pages: Page[],
   docType: DocType,
   retrieve: SectionRetriever = keywordRetriever,
-  model: string = CONFIG.models.extract,
+  settings: ModelSettings = DEFAULT_MODEL_SETTINGS,
 ): Promise<EvidenceContext> {
-  const budget = contextBudgetTokens(model);
+  const budget = contextBudgetTokens(settings.models.extract, settings.contextTokens);
   const whole = pagesToPrompt(pages, Number.MAX_SAFE_INTEGER);
   if (estimateTokens(whole) <= budget) {
     return fullResult("whole_document", whole, { pagesIncluded: pages.length, budgetTokens: budget, sectionsIncluded: 0, sectionsTotal: 0 }, []);
