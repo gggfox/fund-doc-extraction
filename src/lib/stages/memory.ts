@@ -23,6 +23,10 @@ export function memoryOps(
     async ingest() {
       mark("ingest");
     },
+    async scan() {
+      mark("scan");
+      return { ok: true as const };
+    },
     async parse() {
       mark("parse");
       return { pageCount: pages.length };

@@ -235,15 +235,31 @@ Fixtures: `fixtures/fw9.pdf` is the blank IRS Form W-9 (US government work, publ
 
 CI (`.github/workflows/ci.yml`) runs typecheck, lint, tests, eval and build. It needs no secrets.
 
-To get a Convex preview deployment for each pull request, the repo owner does these steps.
+The workflow `.github/workflows/convex-preview.yml` deploys one Convex preview deployment for each pull request that changes `convex/` or `src/`. The preview is named `pr-<number>`. A new push recreates it. Convex expires old previews by itself.
 
-1. Open the Convex dashboard. Go to the project, then Settings, then Deploy Keys.
-2. Create a **Preview Deploy Key**.
-3. In GitHub, open Settings, Secrets and variables, Actions. Add the secret `CONVEX_DEPLOY_KEY` with that key.
-4. Add a job to the workflow that runs `npx convex deploy --cmd 'npm run build'` with `CONVEX_DEPLOY_KEY` in `env`. With a preview key, Convex creates one preview deployment for each branch.
-5. In the dashboard, set `OPENROUTER_API_KEY` as a default environment variable for preview deployments.
+| Item | Rule |
+| --- | --- |
+| Secret | `secrets/preview.enc.yaml` holds the Convex **preview** deploy key, encrypted with SOPS and age. Same pattern as Xuntas. |
+| Decrypt key | One GitHub Actions secret, `SOPS_AGE_KEY` (the age private key). |
+| Missing secret | When `SOPS_AGE_KEY` or the file is missing, the job ends green with a notice. Nothing is deployed. |
+| Fork pull request | The job ends green with a notice. Forks get no secrets. |
+| Wrong key | The job fails when the decrypted key does not start with `preview:`. It never touches production. |
+| Comment | The job writes one pull request comment with the URL and edits it on each push. |
+| Job outputs | `preview-url` (the preview URL) and `deployed` (`true` or `false`). |
+| Seed data | None. The schema has no settings table. The e2e tests (#36) upload their own fixture. |
 
-The repo is public, so do not run the deploy job for pull requests from forks.
+The e2e job reads the URL like this: `needs: preview`, then `E2E_CONVEX_URL: ${{ needs.preview.outputs.preview-url }}`. Run it only when `needs.preview.outputs.deployed == 'true'`.
+
+The repo is public. Only encrypted values are committed. The age private key stays in one GitHub secret and in no file.
+
+Owner steps (once):
+
+1. Open the Convex dashboard. Go to the project, then Settings, then Deploy Keys. Create a **Preview Deploy Key**.
+2. Run `cd /Users/gerardogalan/Code/fund-doc-extraction && ./scripts/setup-preview-secret.sh`. Paste the key at the hidden prompt. The script prints only the length and a prefix. It writes `.sops.yaml` and `secrets/preview.enc.yaml`, and sets the GitHub secret `SOPS_AGE_KEY`.
+3. Commit and push the two files with the command the script prints.
+4. In the Convex dashboard, open Settings, then Environment Variables. Set `DOCLING_URL`, `DOCLING_TOKEN` and `OPENROUTER_API_KEY` as **default variables for preview deployments**. A new preview copies them. The workflow does not pass them.
+
+LLM cost plan: the `OPENROUTER_API_KEY` for previews must be a separate OpenRouter key with a hard credit limit (for example 5 USD). When the limit is gone, calls fail and the job shows `failed`. The e2e tests (#36) should use recorded output where they can. A recorded mode in the backend is not part of this change.
 
 ## Design decisions and trade-offs
 
@@ -285,3 +301,13 @@ The LPA schema in `src/lib/schemas/lpa.ts` is a stub: management fee schedule (r
 3. Set `DOCLING_URL` and `DOCLING_TOKEN` in the Convex environment with `npx convex env set`.
 
 Limits (environment variables): `DOCLING_MAX_FILE_BYTES` (50 MB), `DOCLING_MAX_PAGES` (150), `DOCLING_TIMEOUT_S` (540), `DOCLING_MAX_QUEUED` (3, including the running parse), `DOCLING_OCR` (true: OCR runs only when a page has no text layer). The service runs one worker and one parse at a time. Extra requests wait in the queue. Beyond the queue limit the service returns 503 with `Retry-After`.
+
+## Malware scan
+
+Each upload is scanned before parsing. The pipeline sends the bytes to the shared scanner on Dokploy (`https://scan.gggfox.com`, project `shared-tools`). The scanner runs ClamAV. This repo adds no scanner of its own.
+
+1. Ask the owner to make a key for this project with `scripts/new-key.sh` in `Garzafox/shared-tools` and to add its hash to `SCANNER_KEYS`.
+2. Set `MALWARE_SCANNER_API_KEY` in the Convex environment with `npx convex env set`.
+3. Optional: set `MALWARE_SCANNER_URL` to use another scanner host.
+
+A file with malware or a type outside the allow-list (PDF, PNG, JPEG) gets the status `quarantined`. The reason shows in the document page. A scanner outage gives `scan_hold` and a retry with backoff (5 attempts), then `quarantined`. `MALWARE_SCAN=off` skips the scan outside production only.

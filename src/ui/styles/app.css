@@ -152,7 +152,8 @@ tr.selected { background: var(--surface); }
 }
 .badge-complete, .badge-approved, .badge-found { background: var(--badge-ok-bg); color: var(--badge-ok-fg); }
 .badge-needs_review, .badge-ambiguous { background: var(--badge-warn-bg); color: var(--badge-warn-fg); }
-.badge-failed, .badge-rejected { background: var(--badge-bad-bg); color: var(--badge-bad-fg); }
+.badge-scan_hold { background: var(--badge-warn-bg); color: var(--badge-warn-fg); }
+.badge-failed, .badge-rejected, .badge-quarantined { background: var(--badge-bad-bg); color: var(--badge-bad-fg); }
 
 button, input[type="file"]::file-selector-button {
   font: inherit;

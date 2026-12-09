@@ -1,5 +1,8 @@
 const LABELS: Record<string, string> = {
   uploaded: "Uploaded",
+  scanning: "Scanning",
+  scan_hold: "Scan on hold",
+  quarantined: "Quarantined",
   parsing: "Parsing",
   classifying: "Classifying",
   extracting: "Extracting",

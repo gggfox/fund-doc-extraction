@@ -316,7 +316,7 @@ describe("step progress", () => {
       guards: [guard("evidence_check", false, "x"), guard("business_rules", true)],
     }).row;
     const view = pipelineView([ingest, evidence, verify, { ...startRow(undefined, "extract", 3), usage: { ...ZERO_USAGE, costUsd: 0.5 }, model: "m" }], 2);
-    expect(view).toHaveLength(9);
+    expect(view).toHaveLength(10);
     expect(view.find((s) => s.step === "parse")).toMatchObject({ state: "pending", attempts: 0, badges: [] });
     expect(view.find((s) => s.step === "extract")).toMatchObject({ state: "running", costUsd: 0.5, model: "m" });
     expect(view.find((s) => s.step === "ingest")?.badges).toEqual([{ label: "deduped x2", ok: true }]);

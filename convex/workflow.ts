@@ -3,7 +3,7 @@ import { vResultValidator } from "@convex-dev/workpool";
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
 import { runStages } from "../src/lib/stages/run";
-import type { StageOps } from "../src/lib/stages/types";
+import { QuarantineError, type StageOps } from "../src/lib/stages/types";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
@@ -18,6 +18,7 @@ function convexOps(step: WorkflowCtx): StageOps {
   const id = (s: string) => s as Id<"jobs">;
   return {
     ingest: (jobId) => step.runMutation(internal.stages.ingest, { jobId: id(jobId) }),
+    scan: (jobId) => step.runAction(internal.stageActions.scan, { jobId: id(jobId) }, { retry: R.scan }),
     parse: async (jobId) => {
       const out = await step.runAction(internal.stageActions.parse, { jobId: id(jobId) }, { retry: R.parse });
       await step.runMutation(internal.stages.advance, { jobId: id(jobId), event: "PARSED" });
@@ -52,7 +53,11 @@ function convexOps(step: WorkflowCtx): StageOps {
 export const processDocument = workflow.define({
   args: { jobId: v.id("jobs") },
   handler: async (step, { jobId }): Promise<void> => {
-    await runStages(convexOps(step), jobId);
+    try {
+      await runStages(convexOps(step), jobId);
+    } catch (e) {
+      if (!(e instanceof QuarantineError)) throw e;
+    }
   },
 });
 
