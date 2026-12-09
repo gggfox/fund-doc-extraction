@@ -8,7 +8,8 @@ export const vUsage = v.object({
   promptTokens: v.number(),
   completionTokens: v.number(),
   cachedTokens: v.number(),
-  costUsd: v.number(),
+  costUsd: v.union(v.number(), v.null()),
+  costNote: v.optional(v.string()),
 });
 
 export const vGuard = v.object({ name: v.string(), passed: v.boolean(), detail: v.optional(v.string()) });

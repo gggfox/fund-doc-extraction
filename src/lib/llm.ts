@@ -8,15 +8,21 @@ export type LlmRequest = {
   jsonSchema: Record<string, unknown>;
 };
 
-export type LlmUsage = { promptTokens: number; completionTokens: number; cachedTokens: number; costUsd: number };
+export type LlmUsage = { promptTokens: number; completionTokens: number; cachedTokens: number; costUsd: number | null; costNote?: string };
 
 export const ZERO_USAGE: LlmUsage = { promptTokens: 0, completionTokens: 0, cachedTokens: 0, costUsd: 0 };
+
+export const addCost = (a: LlmUsage, b: LlmUsage): Pick<LlmUsage, "costUsd" | "costNote"> => {
+  if (a.costUsd !== null && b.costUsd !== null) return { costUsd: a.costUsd + b.costUsd };
+  const costNote = a.costNote ?? b.costNote ?? "cost unknown";
+  return { costUsd: null, costNote };
+};
 
 export const addUsage = (a: LlmUsage, b: LlmUsage): LlmUsage => ({
   promptTokens: a.promptTokens + b.promptTokens,
   completionTokens: a.completionTokens + b.completionTokens,
   cachedTokens: a.cachedTokens + b.cachedTokens,
-  costUsd: a.costUsd + b.costUsd,
+  ...addCost(a, b),
 });
 
 export type LlmResult = { text: string; usage: LlmUsage };
@@ -37,7 +43,14 @@ type CompletionBody = {
   };
 };
 
-function readCompletion(body: CompletionBody) {
+function costOf(model: string, promptTokens: number, completionTokens: number, reported?: number) {
+  if (typeof reported === "number") return { costUsd: reported };
+  const price = CONFIG.pricesUsdPerMillionTokens[model];
+  if (!price) return { costUsd: null, costNote: `OpenRouter sent no usage.cost and the price list has no ${model}` };
+  return { costUsd: (promptTokens * price.input + completionTokens * price.output) / 1_000_000 };
+}
+
+function readCompletion(body: CompletionBody, model: string) {
   const content = body.choices?.[0]?.message?.content;
   if (typeof content !== "string") return null;
   const u = body.usage ?? {};
@@ -47,7 +60,7 @@ function readCompletion(body: CompletionBody) {
       promptTokens: u.prompt_tokens ?? 0,
       completionTokens: u.completion_tokens ?? 0,
       cachedTokens: u.prompt_tokens_details?.cached_tokens ?? 0,
-      costUsd: u.cost ?? 0,
+      ...costOf(model, u.prompt_tokens ?? 0, u.completion_tokens ?? 0, u.cost),
     },
   };
 }
@@ -86,7 +99,7 @@ export function openRouterClient(
           }),
         });
         if (res.ok) {
-          const completion = readCompletion((await res.json()) as CompletionBody);
+          const completion = readCompletion((await res.json()) as CompletionBody, req.model);
           if (completion) return completion;
           lastError = "empty response";
           continue;

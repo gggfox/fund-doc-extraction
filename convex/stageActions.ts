@@ -67,6 +67,7 @@ const llmFields = (model: string, u: LlmUsage, schemaVersion: number) => ({
     completion_tokens: u.completionTokens,
     cached_tokens: u.cachedTokens,
     cost_usd: u.costUsd,
+    cost_note: u.costNote,
   },
 });
 

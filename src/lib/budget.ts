@@ -7,7 +7,7 @@ export function budgetIssue(used: LlmUsage): Issue | null {
   if (tokens >= CONFIG.limits.maxTokensPerDoc) {
     return { path: "budget", code: "budget_exceeded", message: `Token limit reached: ${tokens}.` };
   }
-  if (used.costUsd >= CONFIG.limits.maxCostUsdPerDoc) {
+  if (used.costUsd !== null && used.costUsd >= CONFIG.limits.maxCostUsdPerDoc) {
     return { path: "budget", code: "budget_exceeded", message: `Cost limit reached: ${used.costUsd} USD.` };
   }
   return null;

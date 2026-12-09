@@ -38,7 +38,7 @@ export function RunsPage() {
                 <td><code>{r.promptVersion}</code></td>
                 <td><code>{r.schemaVersion}</code></td>
                 <td>{r.issueCount}</td>
-                <td>${r.usage.costUsd.toFixed(4)}</td>
+                <td title={r.usage.costNote}>{r.usage.costUsd === null ? "unknown" : `$${r.usage.costUsd.toFixed(4)}`}</td>
               </tr>
             ))}
           </tbody>

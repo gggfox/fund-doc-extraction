@@ -43,7 +43,7 @@ function printResult(r: CaseResult): void {
   console.log(
     `\n${r.name} (${mode}): precision ${pct(r.total.precision)}, recall ${pct(r.total.recall)}, status ${r.status}, issues ${r.issues} [${r.issueCodes.join(", ")}]`,
   );
-  console.log(`  cost ${r.usage.costUsd.toFixed(4)} USD, tokens ${r.usage.promptTokens}+${r.usage.completionTokens}, latency ${r.latencyMs} ms`);
+  console.log(`  cost ${(r.usage.costUsd ?? 0).toFixed(4)} USD, tokens ${r.usage.promptTokens}+${r.usage.completionTokens}, latency ${r.latencyMs} ms`);
   for (const [field, s] of Object.entries(r.perField)) {
     const ok = s.expected === 0 ? s.predicted === 0 : s.correct === s.expected;
     console.log(`  ${ok ? "PASS" : "FAIL"} ${field} precision ${pct(s.precision)} recall ${pct(s.recall)}`);
