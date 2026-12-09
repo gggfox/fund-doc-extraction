@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { addUsage, openRouterClient, ZERO_USAGE } from "../src/lib/llm";
 import { budgetIssue } from "../src/lib/budget";
+import { fakeFetch } from "./support";
 
 const req = { model: "openai/gpt-4o", system: "s", user: "u", schemaName: "n", jsonSchema: { type: "object" } };
 
 const clientFor = (model: string, usage: Record<string, unknown>) => {
-  const fetchFn = (async () =>
-    new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }], usage }), { status: 200 })) as unknown as typeof fetch;
+  const fetchFn = fakeFetch(async () =>
+    new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }], usage }), { status: 200 }));
   return openRouterClient("k", fetchFn).completeJson({ ...req, model });
 };
 

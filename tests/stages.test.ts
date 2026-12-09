@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { gate, metrics, scoreFields } from "../src/lib/evalMetrics";
-import type { GoldenCase } from "../src/lib/evalRun";
 import { recordedClient } from "../src/lib/evalRun";
 import { normalizeNumber, numbersIn, parseWithNumberCoercion } from "../src/lib/normalize";
 import { buildRefGraph } from "../src/lib/refgraph";
@@ -15,8 +13,9 @@ import { QuarantineError, STAGES } from "../src/lib/stages/types";
 import { LpaFeeTermsSchema } from "../src/lib/schemas/lpa";
 import { recordedLlm } from "../src/lib/recorded";
 import { verifyField } from "../src/lib/verify";
+import { w9Golden } from "./support";
 
-const golden = JSON.parse(readFileSync("fixtures/eval/w9-filled.json", "utf8")) as GoldenCase;
+const golden = w9Golden();
 
 describe("runStages", () => {
   it("runs the stages in order for a W-9", async () => {
@@ -114,8 +113,8 @@ describe("number normalization", () => {
       side_letter_fee_pct: f(null),
       mfn_clause_present: f(null),
     };
-    const out = parseWithNumberCoercion(LpaFeeTermsSchema, raw) as { carry_pct: { value: number } };
-    expect(out.carry_pct.value).toBe(20);
+    const out = parseWithNumberCoercion(LpaFeeTermsSchema, raw);
+    expect(getByPath(out, "carry_pct.value")).toBe(20);
     expect(() => parseWithNumberCoercion(LpaFeeTermsSchema, { ...raw, carry_pct: f("twenty") })).toThrow();
   });
 

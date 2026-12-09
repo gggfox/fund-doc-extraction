@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { isRecord } from "./isRecord";
 
 export function normalizeNumber(s: string): number | null {
   const t = s.trim();
@@ -21,10 +22,10 @@ export function numbersIn(text: string): number[] {
 }
 
 function setPath(root: unknown, path: PropertyKey[], value: unknown): void {
-  let node = root as Record<PropertyKey, unknown>;
-  for (const key of path.slice(0, -1)) node = node[key] as Record<PropertyKey, unknown>;
+  let node = root;
+  for (const key of path.slice(0, -1)) node = isRecord(node) ? node[key] : undefined;
   const last = path.at(-1);
-  if (last !== undefined) node[last] = value;
+  if (last !== undefined && isRecord(node)) node[last] = value;
 }
 
 export function parseWithNumberCoercion(schema: z.ZodType, json: unknown): unknown {
@@ -35,7 +36,7 @@ export function parseWithNumberCoercion(schema: z.ZodType, json: unknown): unkno
   for (const issue of first.error.issues) {
     if (issue.code !== "invalid_type" || issue.expected !== "number") continue;
     let node: unknown = copy;
-    for (const key of issue.path) node = (node as Record<PropertyKey, unknown> | undefined)?.[key];
+    for (const key of issue.path) node = isRecord(node) ? node[key] : undefined;
     if (typeof node !== "string") continue;
     const n = normalizeNumber(node);
     if (n === null) continue;

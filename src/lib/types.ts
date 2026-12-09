@@ -2,6 +2,16 @@ import { z } from "zod";
 
 export const DOC_TYPES = ["w9", "lpa", "other"] as const;
 export type DocType = (typeof DOC_TYPES)[number];
+export const EXTRACTABLE_DOC_TYPES = ["w9", "lpa"] as const satisfies readonly DocType[];
+export type ExtractableDocType = (typeof EXTRACTABLE_DOC_TYPES)[number];
+
+export function isDocType(s: string): s is DocType {
+  return DOC_TYPES.some((t) => t === s);
+}
+
+export function isExtractableDocType(s: string): s is ExtractableDocType {
+  return s !== "other" && isDocType(s);
+}
 
 export const FIELD_STATUS = ["found", "not_found", "ambiguous"] as const;
 
@@ -35,7 +45,14 @@ export const ClassificationSchema = z.object({
 });
 export type Classification = z.infer<typeof ClassificationSchema>;
 
-export type Issue = { path: string; code: string; message: string };
+export const IssueSchema = z.object({ path: z.string(), code: z.string(), message: z.string() });
+export type Issue = z.infer<typeof IssueSchema>;
+
+const IssuesSchema = z.array(IssueSchema);
+
+export function parseIssues(raw: unknown): Issue[] {
+  return IssuesSchema.parse(raw ?? []);
+}
 
 export type ReviewStatus = "complete" | "needs_review";
 

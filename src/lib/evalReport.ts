@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { CONFIG } from "../config";
 import type { CaseResult } from "./evalRun";
 import { addScores, EMPTY_SCORE, scoreMetrics, sumScores, type LabelScore, type ScoreMetrics } from "./evalScore";
@@ -56,7 +57,16 @@ export function buildReport(results: CaseResult[]): RunReport {
   };
 }
 
-export type Baseline = { promptVersion: string; perField: Record<string, { precision: number | null }>; total: { precision: number | null } };
+const BaselineSchema = z.object({
+  promptVersion: z.string(),
+  perField: z.record(z.string(), z.object({ precision: z.number().nullable() })),
+  total: z.object({ precision: z.number().nullable() }),
+});
+export type Baseline = z.infer<typeof BaselineSchema>;
+
+export function parseBaseline(text: string): Baseline {
+  return BaselineSchema.parse(JSON.parse(text));
+}
 
 export function toBaseline(report: RunReport): Baseline {
   return {

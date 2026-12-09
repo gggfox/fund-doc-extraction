@@ -1,4 +1,4 @@
-import { getByPath } from "./paths";
+import { readField, type FieldView } from "./paths";
 import type { Label } from "./labels";
 import { normalize } from "./verify";
 
@@ -21,7 +21,7 @@ export type ScoreMetrics = {
 
 export const EMPTY_SCORE: LabelScore = { labels: 0, expected: 0, predicted: 0, correct: 0, abstainOk: 0, pageChecked: 0, pageCorrect: 0 };
 
-type Got = { value?: unknown; status?: string; evidence?: { page?: number } | null } | undefined;
+type Got = FieldView | undefined;
 
 export function valuesEqual(a: unknown, b: unknown): boolean {
   if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) < 1e-9;
@@ -60,7 +60,7 @@ export function addScores(a: LabelScore, b: LabelScore): LabelScore {
 
 export function scoreLabels(labels: Label[], fields: unknown): Record<string, LabelScore> {
   const out: Record<string, LabelScore> = {};
-  for (const label of labels) out[label.path] = scoreLabel(label, getByPath(fields ?? {}, label.path) as Got);
+  for (const label of labels) out[label.path] = scoreLabel(label, readField(fields ?? {}, label.path));
   return out;
 }
 

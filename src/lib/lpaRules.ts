@@ -1,5 +1,5 @@
 import { CONFIG } from "../config";
-import type { LpaFeeTerms } from "./schemas/lpa";
+import { LpaFeeTermsSchema, type LpaFeeTerms } from "./schemas/lpa";
 import type { Issue } from "./types";
 
 const label = (s: string | null): string | null =>
@@ -57,7 +57,7 @@ function sideLetterIssues(d: LpaFeeTerms): Issue[] {
 }
 
 export function lpaRules(doc: unknown): Issue[] {
-  const d = doc as LpaFeeTerms;
+  const d = LpaFeeTermsSchema.parse(doc);
   return [
     ...scheduleIssues(d.management_fee_schedule),
     ...outOfRange("carry_pct", d.carry_pct.value, CONFIG.rules.maxCarryPct),

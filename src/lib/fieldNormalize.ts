@@ -8,10 +8,11 @@ export function normalizeDoc(doc: Record<string, unknown>): { doc: Record<string
   const copy = structuredClone(doc);
   const rescaled: string[] = [];
   for (const [path, f] of collectFields(copy)) {
-    if (typeof f.value !== "number" || f.evidence === null) continue;
+    const value = f.value;
+    if (typeof value !== "number" || f.evidence === null) continue;
     const nums = numbersIn(f.evidence.quote);
-    if (nums.some((n) => close(n, f.value as number))) continue;
-    const scaled = nums.find((n) => close(n / 100, f.value as number));
+    if (nums.some((n) => close(n, value))) continue;
+    const scaled = nums.find((n) => close(n / 100, value));
     if (scaled !== undefined) {
       f.value = scaled;
       rescaled.push(path);

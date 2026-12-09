@@ -1,19 +1,21 @@
+import { z } from "zod";
 import { CONFIG } from "../config";
 import type { Env } from "./env";
 
 export type EventFields = Record<string, unknown>;
-export type WideEvent = EventFields & {
-  timestamp: string;
-  kind: "job";
-  event: "pipeline_step" | "document_run";
-  request_id: string;
-  service: string;
-  environment: string;
-  commit_hash: string;
-  prompt_version: string;
-  duration_ms: number;
-  outcome: "success" | "error";
-};
+export const WideEventSchema = z.looseObject({
+  timestamp: z.string(),
+  kind: z.literal("job"),
+  event: z.enum(["pipeline_step", "document_run"]),
+  request_id: z.string(),
+  service: z.string(),
+  environment: z.string(),
+  commit_hash: z.string(),
+  prompt_version: z.string(),
+  duration_ms: z.number(),
+  outcome: z.enum(["success", "error"]),
+});
+export type WideEvent = z.infer<typeof WideEventSchema>;
 
 export type Sink = (event: WideEvent) => Promise<void>;
 

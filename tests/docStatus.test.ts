@@ -26,7 +26,7 @@ const EVENTS: Record<DocEvent["type"], DocEvent> = {
   RETRY: { type: "RETRY" },
   RERUN: { type: "RERUN" },
 };
-const CLEAN: Partial<Record<DocEvent["type"], DocEvent>> = {
+const CLEAN: { REVIEWED: DocEvent; CORRECTED: DocEvent } = {
   REVIEWED: { type: "REVIEWED", issueCount: 0 },
   CORRECTED: { type: "CORRECTED", issueCount: 0 },
 };
@@ -68,11 +68,11 @@ describe("docStatus machine", () => {
   });
 
   it("approves a clean review", () => {
-    expect(nextDocStatus("verifying", CLEAN.REVIEWED as DocEvent)).toBe("approved");
+    expect(nextDocStatus("verifying", CLEAN.REVIEWED)).toBe("approved");
   });
 
   it("approves a correction that clears every issue", () => {
-    expect(nextDocStatus("needs_review", CLEAN.CORRECTED as DocEvent)).toBe("approved");
+    expect(nextDocStatus("needs_review", CLEAN.CORRECTED)).toBe("approved");
   });
 
   it("throws on every invalid transition", () => {
@@ -109,7 +109,7 @@ describe("docStatus machine", () => {
     const steps: DocEvent[] = [EVENTS.INGESTED, EVENTS.SCAN_CLEAN, EVENTS.PARSED, EVENTS.CLASSIFIED, EVENTS.EXTRACTED];
     const at = steps.reduce<DocStatus>((s, e) => nextDocStatus(s, e), "uploaded");
     expect(at).toBe("verifying");
-    expect(nextDocStatus(at, CLEAN.REVIEWED as DocEvent)).toBe("approved");
+    expect(nextDocStatus(at, CLEAN.REVIEWED)).toBe("approved");
     expect(nextDocStatus(at, EVENTS.REVIEWED)).toBe("needs_review");
   });
 });

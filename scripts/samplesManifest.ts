@@ -16,7 +16,7 @@ const sampleSchema = z.object({
   name: z.string().regex(/^[a-z0-9][a-z0-9_-]*$/, "name must be lowercase letters, digits, - or _"),
   url: z.url().refine((u) => {
     const parsed = new URL(u);
-    return parsed.protocol === "https:" && (ALLOWED_HOSTS as readonly string[]).includes(parsed.hostname);
+    return parsed.protocol === "https:" && ALLOWED_HOSTS.some((host) => host === parsed.hostname);
   }, `url must use https and one of: ${ALLOWED_HOSTS.join(", ")}`),
   docType: z.enum(DOC_TYPES),
   notes: z.string().max(300),

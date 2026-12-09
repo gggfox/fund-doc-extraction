@@ -9,6 +9,7 @@ export type UploadError = { code: UploadErrorCode; message: string };
 export type UploadContext = { file: UploadFile | null; result: UploadResult | null; error: UploadError | null };
 export type UploadEvent = { type: "PICK"; file: UploadFile } | { type: "RESET" };
 
+const sampleEvent = (): UploadEvent => ({ type: "RESET" });
 const EMPTY: UploadContext = { file: null, result: null, error: null };
 
 export function checkFile(file: UploadFile): UploadError | null {
@@ -23,7 +24,7 @@ const onPick = [
 ] as const;
 
 export const uploadMachine = setup({
-  types: { context: {} as UploadContext, events: {} as UploadEvent },
+  types: { context: EMPTY, events: sampleEvent() },
   actors: {
     send: fromPromise<UploadResult, { file: UploadFile }>(async () => {
       throw new Error("No upload actor was provided.");

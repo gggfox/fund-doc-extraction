@@ -2,7 +2,8 @@ import { CONFIG } from "../../config";
 import { budgetIssue } from "../budget";
 import { DOC_TYPE_DEFS } from "../doctypes";
 import { scoreFields, total, metrics } from "../evalMetrics";
-import { getByPath } from "../paths";
+import { isRecord } from "../isRecord";
+import { readField } from "../paths";
 import { classify, CLASSIFY_SYSTEM, classifyPrompt } from "../classify";
 import { extract, EXTRACT_SYSTEM, ExtractionError } from "../extract";
 import { normalizeDoc } from "../fieldNormalize";
@@ -60,7 +61,8 @@ export async function extractStage(
   if (big) return { ok: false, issue: big.issue, guards: [big.guard] };
   try {
     const r = await extract(context, llm, DOC_TYPE_DEFS[docType], docType);
-    const normalized = normalizeDoc(r.doc as Record<string, unknown>);
+    if (!isRecord(r.doc)) throw new Error("Extracted document is not an object.");
+    const normalized = normalizeDoc(r.doc);
     return {
       ok: true,
       doc: normalized.doc,
@@ -91,12 +93,12 @@ export function verifyStage(docType: Exclude<DocType, "other">, doc: unknown, pa
 export type CorrectedCase = { path: string; expected: unknown };
 
 export function evaluateStage(
-  fields: Record<string, { value: unknown; status?: string }> | null,
+  fields: Record<string, unknown> | null,
   cases: CorrectedCase[],
 ): EvaluateOut {
   if (cases.length === 0 || !fields) return null;
   const actual = Object.fromEntries(
-    cases.map((c) => [c.path, getByPath(fields, c.path) as { value: unknown; status?: string } | undefined]),
+    cases.map((c) => [c.path, readField(fields, c.path)]),
   );
   const scores = scoreFields(Object.fromEntries(cases.map((c) => [c.path, c.expected])), actual);
   const t = total(scores);

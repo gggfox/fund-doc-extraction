@@ -1,8 +1,14 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { DOC_STATUSES } from "../src/lib/docStatus";
+import { STAGES } from "../src/lib/stages/types";
+import { DOC_TYPES, EXTRACTABLE_DOC_TYPES } from "../src/lib/types";
 
 export const jobStatus = v.union(...DOC_STATUSES.map((s) => v.literal(s)));
+
+export const vStage = v.union(...STAGES.map((s) => v.literal(s)));
+export const vDocType = v.union(...DOC_TYPES.map((t) => v.literal(t)));
+export const vExtractableDocType = v.union(...EXTRACTABLE_DOC_TYPES.map((t) => v.literal(t)));
 
 export const vUsage = v.object({
   promptTokens: v.number(),
@@ -117,7 +123,7 @@ export default defineSchema({
   stepRuns: defineTable({
     jobId: v.id("jobs"),
     workflowId: v.string(),
-    step: v.string(),
+    step: vStage,
     state: vStepState,
     attempts: v.number(),
     startedAt: v.number(),

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readEnv } from "../src/lib/env";
 import { instrument, posthogSink, type WideEvent } from "../src/lib/wideEvent";
+import { z } from "zod";
+import { getByPath } from "../src/lib/paths";
+import { bodyJson, fakeFetch } from "./support";
 
 const env = readEnv({});
 const base = { event: "pipeline_step" as const, requestId: "r1", env };
@@ -41,8 +44,8 @@ describe("instrument", () => {
     expect(events).toHaveLength(1);
     const e = events[0]!;
     expect(e.outcome).toBe("error");
-    expect((e["error"] as { message: string; type: string }).message).toHaveLength(500);
-    expect((e["error"] as { type: string }).type).toBe("Error");
+    expect(getByPath(e, "error.message")).toHaveLength(500);
+    expect(getByPath(e, "error.type")).toBe("Error");
   });
 
   it("does not fail the step when the sink fails", async () => {
@@ -52,7 +55,19 @@ describe("instrument", () => {
 });
 
 describe("posthogSink", () => {
-  const event = { timestamp: "t", kind: "job", event: "document_run", request_id: "r", job: { id: "j1" } } as unknown as WideEvent;
+  const event: WideEvent = {
+    timestamp: "t",
+    kind: "job",
+    event: "document_run",
+    request_id: "r",
+    service: "s",
+    environment: "test",
+    commit_hash: "c",
+    prompt_version: "p",
+    duration_ms: 1,
+    outcome: "success",
+    job: { id: "j1" },
+  };
 
   it("logs to the console when no key is set", async () => {
     const lines: string[] = [];
@@ -66,10 +81,10 @@ describe("posthogSink", () => {
   it("posts to PostHog when the key is set and never logs the key", async () => {
     const calls: { url: string; body: Record<string, unknown> }[] = [];
     const lines: string[] = [];
-    const fake = (async (url: string, init: RequestInit) => {
-      calls.push({ url, body: JSON.parse(init.body as string) });
+    const fake = fakeFetch(async (url, init) => {
+      calls.push({ url, body: z.record(z.string(), z.unknown()).parse(bodyJson(init)) });
       return new Response("", { status: 200 });
-    }) as unknown as typeof fetch;
+    });
     const e = readEnv({ POSTHOG_API_KEY: "phc_secret", POSTHOG_HOST: "https://eu.i.posthog.com" });
     await posthogSink(e, fake, (l) => lines.push(l))(event);
     expect(calls[0]!.url).toBe("https://eu.i.posthog.com/capture/");
@@ -79,7 +94,7 @@ describe("posthogSink", () => {
 
   it("logs a send failure without the key", async () => {
     const lines: string[] = [];
-    const fake = (async () => new Response("", { status: 500 })) as unknown as typeof fetch;
+    const fake = fakeFetch(async () => new Response("", { status: 500 }));
     await posthogSink(readEnv({ POSTHOG_API_KEY: "phc_secret" }), fake, (l) => lines.push(l))(event);
     expect(lines.join("")).toContain("500");
     expect(lines.join("")).not.toContain("phc_secret");

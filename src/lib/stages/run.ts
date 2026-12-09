@@ -6,7 +6,7 @@ import { QuarantineError, type StageOps, type StoreIn } from "./types";
 
 export type RunOutcome = PipelineResult & { runId: string };
 
-export async function runStages(ops: StageOps, jobId: string): Promise<RunOutcome> {
+export async function runStages<J extends string, R extends string>(ops: StageOps<J, R>, jobId: J): Promise<RunOutcome> {
   await ops.ingest(jobId);
   const scan = await ops.scan(jobId);
   if (!scan.ok) throw new QuarantineError(scan.reason);
@@ -54,7 +54,7 @@ function notFoundAfterRetrieval(doc: unknown): Issue[] {
 
 type Finish = Omit<StoreIn, "classification" | "status"> & { classification: Classification | null };
 
-async function finish(ops: StageOps, jobId: string, f: Finish): Promise<RunOutcome> {
+async function finish<J extends string, R extends string>(ops: StageOps<J, R>, jobId: J, f: Finish): Promise<RunOutcome> {
   const { classification, docType, fields, issues, validationRetries } = f;
   const { status } = await ops.review(jobId, issues);
   const { runId } = await ops.store(jobId, { docType, classification, fields, issues, status, validationRetries });

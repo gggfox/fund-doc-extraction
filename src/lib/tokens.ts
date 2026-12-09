@@ -5,7 +5,7 @@ export function estimateTokens(text: string): number {
 }
 
 export function contextBudgetTokens(model: string): number {
-  const window = CONFIG.contextTokens[model];
+  const window = CONFIG.contextTokens.get(model);
   if (window === undefined) throw new Error(`No context window is set for model ${model}.`);
   return window - CONFIG.limits.maxOutputTokens - CONFIG.limits.promptOverheadTokens;
 }

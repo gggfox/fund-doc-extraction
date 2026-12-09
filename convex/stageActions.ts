@@ -8,17 +8,17 @@ import { parsePdf } from "../src/lib/parse";
 import { buildEvidence } from "../src/lib/stages/evidence";
 import { classifyStage, extractStage, verifyStage } from "../src/lib/stages/logic";
 import type { ClassifyOut, EvidenceOut, ExtractOut, ParseOut, ScanOut, VerifyOut } from "../src/lib/stages/types";
-import type { DocType } from "../src/lib/types";
 import { guardSummary, type GuardResult } from "../src/lib/guards";
 import { estimateTokens } from "../src/lib/tokens";
 import { instrument, posthogSink, type Enricher } from "../src/lib/wideEvent";
-import { CONFIG } from "../src/config";
+import { CONFIG, schemaVersionOf } from "../src/config";
 import type { Stage } from "../src/lib/stages/types";
 import type { LlmUsage } from "../src/lib/llm";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, type ActionCtx } from "./_generated/server";
 import { convexEnv } from "./env";
+import { vExtractableDocType } from "./schema";
 
 type Rec = { guards: GuardResult[]; model?: string; contextPath?: string; usage?: LlmUsage };
 
@@ -142,10 +142,10 @@ export const classify = internalAction({
 });
 
 export const evidence = internalAction({
-  args: { jobId: v.id("jobs"), docType: v.string() },
+  args: { jobId: v.id("jobs"), docType: vExtractableDocType },
   handler: (ctx, { jobId, docType }): Promise<EvidenceOut> => step(ctx, "evidence", jobId, async (enrich, rec) => {
     const pages = await ctx.runQuery(internal.stages.getPages, { jobId });
-    const e = await buildEvidence(pages, docType as DocType);
+    const e = await buildEvidence(pages, docType);
     await ctx.runMutation(internal.stages.setStage, { jobId, stage: "evidence" });
     rec.guards.push(...e.guards);
     rec.contextPath = e.strategy;
@@ -175,11 +175,11 @@ export const evidence = internalAction({
 });
 
 export const extract = internalAction({
-  args: { jobId: v.id("jobs"), docType: v.string(), context: v.string() },
+  args: { jobId: v.id("jobs"), docType: vExtractableDocType, context: v.string() },
   handler: (ctx, { jobId, docType, context }): Promise<ExtractOut> => step(ctx, "extract", jobId, async (enrich, rec) => {
     const job = await ctx.runQuery(internal.stages.getJob, { jobId });
-    const out = await extractStage(context, docType as Exclude<DocType, "other">, llmClient(), job?.usage ?? ZERO_USAGE);
-    const schemaVersion = (CONFIG.versions.schema as Record<string, number>)[docType] ?? 0;
+    const out = await extractStage(context, docType, llmClient(), job?.usage ?? ZERO_USAGE);
+    const schemaVersion = schemaVersionOf(docType);
     enrich({ doc: { type: docType }, budget_halt: !out.ok, schema_version: schemaVersion, context: { est_tokens: estimateTokens(context) } });
     rec.guards.push(...(out.guards ?? []));
     rec.model = CONFIG.models.extract;
@@ -193,11 +193,11 @@ export const extract = internalAction({
 });
 
 export const verify = internalAction({
-  args: { jobId: v.id("jobs"), docType: v.string(), doc: v.any() },
+  args: { jobId: v.id("jobs"), docType: vExtractableDocType, doc: v.any() },
   handler: (ctx, { jobId, docType, doc }): Promise<VerifyOut> => step(ctx, "verify", jobId, async (enrich, rec) => {
     const pages = await ctx.runQuery(internal.stages.getPages, { jobId });
     await ctx.runMutation(internal.stages.setStage, { jobId, stage: "verify" });
-    const out = verifyStage(docType as Exclude<DocType, "other">, doc, pages);
+    const out = verifyStage(docType, doc, pages);
     rec.guards.push(...out.guards);
     enrich({
       doc: { type: docType },

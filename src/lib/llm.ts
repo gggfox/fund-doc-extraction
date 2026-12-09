@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { CONFIG } from "../config";
 
 export type LlmRequest = {
@@ -33,19 +34,22 @@ export interface LlmClient {
 
 type FetchFn = typeof fetch;
 
-type CompletionBody = {
-  choices?: { message?: { content?: string } }[];
-  usage?: {
-    prompt_tokens?: number;
-    completion_tokens?: number;
-    cost?: number;
-    prompt_tokens_details?: { cached_tokens?: number };
-  };
-};
+const CompletionBodySchema = z.object({
+  choices: z.array(z.object({ message: z.object({ content: z.string().optional() }).optional() })).optional(),
+  usage: z
+    .object({
+      prompt_tokens: z.number().optional(),
+      completion_tokens: z.number().optional(),
+      cost: z.number().optional(),
+      prompt_tokens_details: z.object({ cached_tokens: z.number().optional() }).optional(),
+    })
+    .optional(),
+});
+type CompletionBody = z.infer<typeof CompletionBodySchema>;
 
 function costOf(model: string, promptTokens: number, completionTokens: number, reported?: number) {
   if (typeof reported === "number") return { costUsd: reported };
-  const price = CONFIG.pricesUsdPerMillionTokens[model];
+  const price = CONFIG.pricesUsdPerMillionTokens.get(model);
   if (!price) return { costUsd: null, costNote: `OpenRouter sent no usage.cost and the price list has no ${model}` };
   return { costUsd: (promptTokens * price.input + completionTokens * price.output) / 1_000_000 };
 }
@@ -99,7 +103,8 @@ export function openRouterClient(
           }),
         });
         if (res.ok) {
-          const completion = readCompletion((await res.json()) as CompletionBody, req.model);
+          const body = CompletionBodySchema.safeParse(await res.json());
+          const completion = body.success ? readCompletion(body.data, req.model) : null;
           if (completion) return completion;
           lastError = "empty response";
           continue;

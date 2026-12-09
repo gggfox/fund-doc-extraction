@@ -14,7 +14,7 @@ export type DocTypeDef = {
 };
 
 const w9Rules = (doc: unknown): Issue[] => {
-  const d = doc as { signed: { value: boolean | null }; name: { value: unknown } };
+  const d = W9Schema.parse(doc);
   const issues: Issue[] = [];
   if (d.signed.value === false) {
     issues.push({ path: "signed", code: "rule_unsigned", message: "Form is not signed." });

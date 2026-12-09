@@ -1,3 +1,4 @@
+import type { FieldView } from "./paths";
 export type FieldScore = { expected: number; predicted: number; correct: number };
 
 export type Metrics = { precision: number | null; recall: number | null; accuracy: number | null };
@@ -12,7 +13,7 @@ export function metrics(s: FieldScore): Metrics {
 
 export function scoreFields(
   expected: Record<string, unknown>,
-  fields: Record<string, { value: unknown; status?: string } | undefined>,
+  fields: Record<string, FieldView | undefined>,
 ): Record<string, FieldScore> {
   const out: Record<string, FieldScore> = {};
   for (const [k, want] of Object.entries(expected)) {

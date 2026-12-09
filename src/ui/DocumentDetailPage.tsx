@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { useState } from "react";
-import type { Evidence, Issue } from "../lib/types";
+import { ClassificationSchema, parseIssues, type Evidence } from "../lib/types";
 import { collectFields } from "../lib/verify";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
@@ -10,6 +10,11 @@ import { FieldsTable } from "./FieldsTable";
 import { PageView } from "./PageView";
 import { formatConfidence } from "./format";
 
+function classificationOf(raw: unknown) {
+  const parsed = ClassificationSchema.safeParse(raw);
+  return parsed.success ? parsed.data : undefined;
+}
+
 export function DocumentDetailPage({ jobId }: { jobId: Id<"jobs"> }) {
   const job = useQuery(api.jobs.get, { jobId });
   const pages = useQuery(api.views.pages, { jobId });
@@ -17,11 +22,11 @@ export function DocumentDetailPage({ jobId }: { jobId: Id<"jobs"> }) {
   if (job === undefined) return <p role="status">Loading...</p>;
   if (job === null) return <p>Document not found. <Link to="/">Back to documents</Link></p>;
 
-  const issues = (job.issues ?? []) as Issue[];
+  const issues = parseIssues(job.issues);
   const fields = collectFields(job.fields);
   const field = fields.find(([p]) => p === selected)?.[1];
   const evidence = field?.evidence ?? null;
-  const classification = job.classification as { confidence: number } | undefined;
+  const classification = classificationOf(job.classification);
 
   return (
     <>
