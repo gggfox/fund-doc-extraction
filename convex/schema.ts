@@ -11,6 +11,65 @@ export const vUsage = v.object({
   costUsd: v.number(),
 });
 
+export const vGuard = v.object({ name: v.string(), passed: v.boolean(), detail: v.optional(v.string()) });
+
+const vMaybe = v.union(v.number(), v.null());
+
+export const vEvalField = v.object({
+  path: v.string(),
+  labels: v.number(),
+  expected: v.number(),
+  predicted: v.number(),
+  correct: v.number(),
+  abstainOk: v.number(),
+  pageChecked: v.number(),
+  pageCorrect: v.number(),
+  precision: vMaybe,
+  recall: vMaybe,
+  accuracy: vMaybe,
+  pageAccuracy: vMaybe,
+});
+
+export const vEvalTotal = v.object({
+  labels: v.number(),
+  expected: v.number(),
+  predicted: v.number(),
+  correct: v.number(),
+  abstainOk: v.number(),
+  pageChecked: v.number(),
+  pageCorrect: v.number(),
+  precision: vMaybe,
+  recall: vMaybe,
+  accuracy: vMaybe,
+  pageAccuracy: vMaybe,
+});
+
+export const vEvalCase = v.object({
+  name: v.string(),
+  status: v.string(),
+  statusOk: v.boolean(),
+  issues: v.number(),
+  precision: vMaybe,
+  recall: vMaybe,
+  costUsd: v.number(),
+  promptTokens: v.number(),
+  completionTokens: v.number(),
+  latencyMs: v.number(),
+});
+
+export const vEvalDiff = v.object({
+  kind: v.union(v.literal("field"), v.literal("case")),
+  key: v.string(),
+  metric: v.string(),
+  before: v.union(v.number(), v.string(), v.null()),
+  after: v.union(v.number(), v.string(), v.null()),
+});
+
+export const vEvalLayer = v.union(v.literal("ci"), v.literal("local"));
+export const vEvalMode = v.union(v.literal("recorded"), v.literal("live"));
+
+export const vStepState = v.union(v.literal("running"), v.literal("succeeded"), v.literal("failed"));
+
 export default defineSchema({
   jobs: defineTable({
     storageId: v.id("_storage"),
@@ -29,8 +88,10 @@ export default defineSchema({
     pageCount: v.optional(v.number()),
     latestRunId: v.optional(v.id("extractionRuns")),
     evalScore: v.optional(v.any()),
+    dedupeHits: v.optional(v.number()),
   })
     .index("by_sha256", ["sha256"])
+    .index("by_status", ["status"])
     .index("by_workflow", ["workflowId"]),
 
   pages: defineTable({ jobId: v.id("jobs"), page: v.number(), text: v.string() }).index("by_job", ["jobId"]),
@@ -47,7 +108,28 @@ export default defineSchema({
     issues: v.any(),
     usage: vUsage,
     validationRetries: v.number(),
-  }).index("by_job", ["jobId"]),
+    idempotencyKey: v.optional(v.string()),
+  })
+    .index("by_job", ["jobId"])
+    .index("by_idempotency_key", ["idempotencyKey"]),
+
+  stepRuns: defineTable({
+    jobId: v.id("jobs"),
+    workflowId: v.string(),
+    step: v.string(),
+    state: vStepState,
+    attempts: v.number(),
+    startedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+    durationMs: v.optional(v.number()),
+    guards: v.array(vGuard),
+    idempotentHits: v.number(),
+    model: v.optional(v.string()),
+    promptVersion: v.optional(v.string()),
+    contextPath: v.optional(v.string()),
+    usage: v.optional(vUsage),
+    error: v.optional(v.string()),
+  }).index("by_job_step", ["jobId", "workflowId", "step"]),
 
   fieldEvidence: defineTable({
     runId: v.id("extractionRuns"),
@@ -58,7 +140,26 @@ export default defineSchema({
     quote: v.optional(v.string()),
     page: v.optional(v.number()),
     confidence: v.number(),
+    guards: v.optional(v.array(vGuard)),
   }).index("by_run", ["runId"]),
+
+  evalRuns: defineTable({
+    startedAt: v.number(),
+    gitSha: v.string(),
+    layer: vEvalLayer,
+    mode: vEvalMode,
+    promptVersion: v.string(),
+    schemaVersions: v.record(v.string(), v.number()),
+    perField: v.array(vEvalField),
+    total: vEvalTotal,
+    cases: v.array(vEvalCase),
+    costUsd: v.number(),
+    avgLatencyMs: v.number(),
+    maxLatencyMs: v.number(),
+    gate: v.object({ passed: v.boolean(), problems: v.array(v.string()) }),
+    diffs: v.array(vEvalDiff),
+    previousRunId: v.optional(v.id("evalRuns")),
+  }).index("by_layer_mode", ["layer", "mode"]),
 
   evalCases: defineTable({
     sha256: v.string(),

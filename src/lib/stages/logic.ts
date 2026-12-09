@@ -1,19 +1,51 @@
+import { CONFIG } from "../../config";
 import { budgetIssue } from "../budget";
-import { classify } from "../classify";
 import { DOC_TYPE_DEFS } from "../doctypes";
 import { scoreFields, total, metrics } from "../evalMetrics";
 import { getByPath } from "../paths";
-import { extract } from "../extract";
+import { classify, CLASSIFY_SYSTEM, classifyPrompt } from "../classify";
+import { extract, EXTRACT_SYSTEM, ExtractionError } from "../extract";
+import { normalizeDoc } from "../fieldNormalize";
+import { guard, type GuardResult } from "../guards";
 import type { LlmClient, LlmUsage } from "../llm";
-import type { DocType, Page } from "../types";
-import { verify } from "../verify";
-import type { ClassifyOut, EvaluateOut, ExtractOut, VerifyOut } from "./types";
+import { fitsContext } from "../tokens";
+import type { DocType, Issue, Page } from "../types";
+import { collectFields, EVIDENCE_CODES, verify } from "../verify";
+import type { ClassifyOut, EvaluateOut, ExtractOut, Halt, VerifyOut } from "./types";
+
+const tooLarge = (model: string, text: string): { issue: Issue; guard: GuardResult } | null => {
+  const fit = fitsContext(model, text);
+  if (fit.fits) return null;
+  const message = `Prompt has about ${fit.tokens} tokens. Budget is ${fit.budget}.`;
+  return { issue: { path: "context", code: "context_too_large", message }, guard: guard("context_fit", false, message) };
+};
+
+const haltValidation = (e: unknown, name: string): Halt => {
+  if (!(e instanceof ExtractionError)) throw e;
+  return {
+    ok: false,
+    issue: { path: name, code: "validation_failed", message: e.message },
+    usage: e.usage,
+    guards: [guard("schema_valid", false, e.message)],
+  };
+};
 
 export async function classifyStage(pages: Page[], llm: LlmClient, used: LlmUsage): Promise<ClassifyOut> {
   const issue = budgetIssue(used);
   if (issue) return { ok: false, issue };
-  const { classification, usage } = await classify(pages, llm);
-  return { ok: true, classification, usage };
+  const big = tooLarge(CONFIG.models.classify, CLASSIFY_SYSTEM + classifyPrompt(pages));
+  if (big) return { ok: false, issue: big.issue, guards: [big.guard] };
+  try {
+    const { classification, usage, validationRetries } = await classify(pages, llm);
+    return {
+      ok: true,
+      classification,
+      usage,
+      guards: [guard("schema_valid", true, `${validationRetries} retries`), guard("context_fit", true)],
+    };
+  } catch (e) {
+    return haltValidation(e, "classification");
+  }
 }
 
 export async function extractStage(
@@ -24,12 +56,36 @@ export async function extractStage(
 ): Promise<ExtractOut> {
   const issue = budgetIssue(used);
   if (issue) return { ok: false, issue };
-  const r = await extract(context, llm, DOC_TYPE_DEFS[docType], docType);
-  return { ok: true, doc: r.doc as Record<string, unknown>, usage: r.usage, validationRetries: r.validationRetries };
+  const big = tooLarge(CONFIG.models.extract, EXTRACT_SYSTEM + context);
+  if (big) return { ok: false, issue: big.issue, guards: [big.guard] };
+  try {
+    const r = await extract(context, llm, DOC_TYPE_DEFS[docType], docType);
+    const normalized = normalizeDoc(r.doc as Record<string, unknown>);
+    return {
+      ok: true,
+      doc: normalized.doc,
+      usage: r.usage,
+      validationRetries: r.validationRetries,
+      guards: [guard("schema_valid", true, `${r.validationRetries} retries`), guard("context_fit", true), ...normalized.guards],
+    };
+  } catch (e) {
+    return haltValidation(e, docType);
+  }
 }
 
 export function verifyStage(docType: Exclude<DocType, "other">, doc: unknown, pages: Page[]): VerifyOut {
-  return { issues: verify(doc, pages, DOC_TYPE_DEFS[docType].rules) };
+  const def = DOC_TYPE_DEFS[docType];
+  const issues = verify(doc, pages, def.rules);
+  const checked = collectFields(doc).length;
+  const evidenceFailed = issues.filter((i) => EVIDENCE_CODES.has(i.code)).length;
+  const ruleIssues = issues.filter((i) => i.code.startsWith("rule_")).length;
+  return {
+    issues,
+    guards: [
+      guard("evidence_check", evidenceFailed === 0, `${checked} fields checked, ${evidenceFailed} failed`),
+      guard("business_rules", ruleIssues === 0, `${ruleIssues} rule issues`),
+    ],
+  };
 }
 
 export type CorrectedCase = { path: string; expected: unknown };

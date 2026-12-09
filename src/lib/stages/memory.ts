@@ -40,7 +40,7 @@ export function memoryOps(
     async evidence(_id, docType: DocType) {
       mark("evidence");
       const e = await buildEvidence(pages, docType);
-      return { text: e.text, strategy: e.strategy, issues: e.issues };
+      return { text: e.text, strategy: e.strategy, issues: e.issues, guards: e.guards, tokens: e.tokens, budgetTokens: e.budgetTokens, sectionsIncluded: e.sectionsIncluded, sectionsTotal: e.sectionsTotal };
     },
     async extract(_id, docType, context) {
       mark("extract");

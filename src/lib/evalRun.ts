@@ -1,36 +1,65 @@
-import { metrics, scoreFields, total, type FieldScore, type Metrics } from "./evalMetrics";
-import { runPipeline } from "./pipeline";
+import { labelsOf, type Label } from "./labels";
+import type { LlmClient, LlmUsage } from "./llm";
+import { memoryOps } from "./stages/memory";
+import { runStages } from "./stages/run";
 import { recordedLlm } from "./recorded";
-import type { LlmClient } from "./llm";
+import { scoreLabels, scoreMetrics, sumScores, type LabelScore, type ScoreMetrics } from "./evalScore";
 import type { Page } from "./types";
 
 export type GoldenCase = {
   name: string;
   pages: Page[];
-  llm: { classification: unknown; w9: unknown };
-  expected: Record<string, unknown>;
+  llm: { classification?: unknown; w9?: unknown; lpa?: unknown; [schemaName: string]: unknown };
+  expected?: Record<string, unknown>;
+  labels?: Label[];
+  expectedStatus?: "complete" | "needs_review";
 };
 
-export type EvalReport = {
+export type CaseResult = {
   name: string;
-  perField: Record<string, FieldScore & Metrics>;
-  total: Metrics;
   status: string;
+  statusOk: boolean;
   issues: number;
+  issueCodes: string[];
+  perField: Record<string, LabelScore & ScoreMetrics>;
+  total: LabelScore & ScoreMetrics;
+  usage: LlmUsage;
+  latencyMs: number;
+  unverifiedLabels: number;
+  verifiedTotal: LabelScore & ScoreMetrics;
 };
 
-export function recordedClient(c: GoldenCase): LlmClient {
-  return recordedLlm({ classification: () => c.llm.classification, w9: () => c.llm.w9 });
+export type EvalReport = CaseResult;
+
+export function recordedClient(c: Pick<GoldenCase, "llm">): LlmClient {
+  return recordedLlm(Object.fromEntries(Object.entries(c.llm).map(([k, v]) => [k, () => v])));
 }
 
-export async function evalCase(c: GoldenCase, llm: LlmClient = recordedClient(c)): Promise<EvalReport> {
-  const result = await runPipeline(c.pages, llm);
-  const scores = scoreFields(c.expected, (result.fields ?? {}) as Record<string, { value: unknown; status?: string }>);
+const withMetrics = (s: LabelScore) => ({ ...s, ...scoreMetrics(s) });
+
+export async function evalCase(
+  c: GoldenCase,
+  llm: LlmClient = recordedClient(c),
+  now: () => number = Date.now,
+): Promise<CaseResult> {
+  const labels = labelsOf(c);
+  const ops = memoryOps(c.pages, llm);
+  const start = now();
+  const result = await runStages(ops, c.name);
+  const latencyMs = now() - start;
+  const scores = scoreLabels(labels, result.fields);
+  const verifiedPaths = labels.filter((l) => l.verified !== false).map((l) => l.path);
   return {
     name: c.name,
-    perField: Object.fromEntries(Object.entries(scores).map(([k, s]) => [k, { ...s, ...metrics(s) }])),
-    total: metrics(total(scores)),
     status: result.status,
+    statusOk: c.expectedStatus === undefined || c.expectedStatus === result.status,
     issues: result.issues.length,
+    issueCodes: [...new Set(result.issues.map((i) => i.code))],
+    perField: Object.fromEntries(Object.entries(scores).map(([k, s]) => [k, withMetrics(s)])),
+    total: withMetrics(sumScores(Object.values(scores))),
+    usage: ops.state.usage,
+    latencyMs,
+    unverifiedLabels: labels.length - verifiedPaths.length,
+    verifiedTotal: withMetrics(sumScores(verifiedPaths.flatMap((p) => (scores[p] ? [scores[p]] : [])))),
   };
 }

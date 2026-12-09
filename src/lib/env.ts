@@ -5,6 +5,8 @@ const EnvSchema = z.object({
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   DOCLING_URL: z.url({ protocol: /^https?$/ }).optional(),
   DOCLING_TOKEN: z.string().min(16).optional(),
+  CONVEX_URL: z.url().optional(),
+  EVAL_INGEST_TOKEN: z.string().min(16).optional(),
   MALWARE_SCANNER_URL: z.url({ protocol: /^https$/ }).optional(),
   MALWARE_SCANNER_API_KEY: z.string().min(16).optional(),
   MALWARE_SCAN: z.enum(["on", "off"]).default("on"),

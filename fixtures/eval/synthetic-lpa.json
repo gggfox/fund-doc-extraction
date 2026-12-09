@@ -1,0 +1,211 @@
+{
+  "name": "synthetic-lpa",
+  "docType": "lpa",
+  "pagesFrom": "synthetic-lpa.md",
+  "expectedStatus": "complete",
+  "llm": {
+    "classification": {
+      "doc_type": "lpa",
+      "confidence": 0.97
+    },
+    "lpa": {
+      "management_fee_schedule": [
+        {
+          "rate_pct": {
+            "value": 2,
+            "status": "found",
+            "evidence": {
+              "quote": "the Management Fee Rate is two percent (2.0%) per annum of Committed Capital",
+              "page": 6
+            },
+            "confidence": 0.95
+          },
+          "basis": {
+            "value": "committed_capital",
+            "status": "found",
+            "evidence": {
+              "quote": "the Management Fee Rate is two percent (2.0%) per annum of Committed Capital",
+              "page": 6
+            },
+            "confidence": 0.95
+          },
+          "period_start": {
+            "value": "Initial Closing Date",
+            "status": "found",
+            "evidence": {
+              "quote": "the period that begins on the Initial Closing Date and ends on the fifth (5th) anniversary of the Final Closing Date",
+              "page": 3
+            },
+            "confidence": 0.95
+          },
+          "period_end": {
+            "value": "end of the Investment Period",
+            "status": "found",
+            "evidence": {
+              "quote": "From the end of the Investment Period until the dissolution of the Partnership",
+              "page": 7
+            },
+            "confidence": 0.95
+          },
+          "step_down": {
+            "value": false,
+            "status": "found",
+            "evidence": {
+              "quote": "the Management Fee Rate is two percent (2.0%) per annum of Committed Capital",
+              "page": 6
+            },
+            "confidence": 0.8
+          }
+        },
+        {
+          "rate_pct": {
+            "value": 1.5,
+            "status": "found",
+            "evidence": {
+              "quote": "steps down to one and one-half percent (1.5%) per annum of Invested Capital",
+              "page": 7
+            },
+            "confidence": 0.95
+          },
+          "basis": {
+            "value": "invested_capital",
+            "status": "found",
+            "evidence": {
+              "quote": "steps down to one and one-half percent (1.5%) per annum of Invested Capital",
+              "page": 7
+            },
+            "confidence": 0.95
+          },
+          "period_start": {
+            "value": "end of the Investment Period",
+            "status": "found",
+            "evidence": {
+              "quote": "From the end of the Investment Period until the dissolution of the Partnership",
+              "page": 7
+            },
+            "confidence": 0.95
+          },
+          "period_end": {
+            "value": "dissolution of the Partnership",
+            "status": "found",
+            "evidence": {
+              "quote": "until the dissolution of the Partnership",
+              "page": 7
+            },
+            "confidence": 0.95
+          },
+          "step_down": {
+            "value": true,
+            "status": "found",
+            "evidence": {
+              "quote": "steps down to one and one-half percent (1.5%)",
+              "page": 7
+            },
+            "confidence": 0.95
+          }
+        }
+      ],
+      "carry_pct": {
+        "value": 20,
+        "status": "found",
+        "evidence": {
+          "quote": "eighty percent (80%) to the Limited Partners and twenty percent (20%) to the General Partner (the \"Carried Interest\")",
+          "page": 8
+        },
+        "confidence": 0.95
+      },
+      "hurdle_pct": {
+        "value": 8,
+        "status": "found",
+        "evidence": {
+          "quote": "equal to eight percent (8%) per annum on the unreturned capital contributions of a Limited Partner",
+          "page": 3
+        },
+        "confidence": 0.95
+      },
+      "side_letter_fee_pct": {
+        "value": 1.75,
+        "status": "found",
+        "evidence": {
+          "quote": "the Management Fee Rate that applies to the Investor during the Investment Period is one and three-quarters percent (1.75%) per annum of the Investor's Commitment",
+          "page": 11
+        },
+        "confidence": 0.95
+      },
+      "mfn_clause_present": {
+        "value": true,
+        "status": "found",
+        "evidence": {
+          "quote": "Most Favored Nation. Each Limited Partner whose Commitment is at least twenty-five million dollars ($25,000,000)",
+          "page": 10
+        },
+        "confidence": 0.95
+      }
+    }
+  },
+  "labels": [
+    {
+      "path": "management_fee_schedule[0].rate_pct",
+      "status": "found",
+      "value": 2,
+      "quote": "the Management Fee Rate is two percent (2.0%) per annum of Committed Capital",
+      "page": 6
+    },
+    {
+      "path": "management_fee_schedule[0].basis",
+      "status": "found",
+      "value": "committed_capital",
+      "quote": "the Management Fee Rate is two percent (2.0%) per annum of Committed Capital",
+      "page": 6
+    },
+    {
+      "path": "management_fee_schedule[1].rate_pct",
+      "status": "found",
+      "value": 1.5,
+      "quote": "steps down to one and one-half percent (1.5%) per annum of Invested Capital",
+      "page": 7
+    },
+    {
+      "path": "management_fee_schedule[1].basis",
+      "status": "found",
+      "value": "invested_capital",
+      "quote": "steps down to one and one-half percent (1.5%) per annum of Invested Capital",
+      "page": 7
+    },
+    {
+      "path": "management_fee_schedule[1].step_down",
+      "status": "found",
+      "value": true,
+      "quote": "steps down to one and one-half percent (1.5%)",
+      "page": 7
+    },
+    {
+      "path": "carry_pct",
+      "status": "found",
+      "value": 20,
+      "quote": "eighty percent (80%) to the Limited Partners and twenty percent (20%) to the General Partner (the \"Carried Interest\")",
+      "page": 8
+    },
+    {
+      "path": "hurdle_pct",
+      "status": "found",
+      "value": 8,
+      "quote": "equal to eight percent (8%) per annum on the unreturned capital contributions of a Limited Partner",
+      "page": 3
+    },
+    {
+      "path": "side_letter_fee_pct",
+      "status": "found",
+      "value": 1.75,
+      "quote": "the Management Fee Rate that applies to the Investor during the Investment Period is one and three-quarters percent (1.75%) per annum of the Investor's Commitment",
+      "page": 11
+    },
+    {
+      "path": "mfn_clause_present",
+      "status": "found",
+      "value": true,
+      "quote": "Most Favored Nation. Each Limited Partner whose Commitment is at least twenty-five million dollars ($25,000,000)",
+      "page": 10
+    }
+  ]
+}

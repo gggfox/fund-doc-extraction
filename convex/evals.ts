@@ -1,0 +1,102 @@
+import { v } from "convex/values";
+import { CONFIG } from "../src/config";
+import { diffReports } from "../src/lib/evalReport";
+import { safeEqual } from "../src/lib/safeEqual";
+import { mutation, query } from "./_generated/server";
+import { convexEnv } from "./env";
+import { vEvalCase, vEvalField, vEvalLayer, vEvalMode, vEvalTotal } from "./schema";
+
+export const record = mutation({
+  args: {
+    token: v.string(),
+    startedAt: v.number(),
+    gitSha: v.string(),
+    layer: vEvalLayer,
+    mode: vEvalMode,
+    promptVersion: v.string(),
+    schemaVersions: v.record(v.string(), v.number()),
+    perField: v.array(vEvalField),
+    total: vEvalTotal,
+    cases: v.array(vEvalCase),
+    costUsd: v.number(),
+    avgLatencyMs: v.number(),
+    maxLatencyMs: v.number(),
+    gate: v.object({ passed: v.boolean(), problems: v.array(v.string()) }),
+  },
+  handler: async (ctx, { token, ...run }) => {
+    const expected = convexEnv().EVAL_INGEST_TOKEN;
+    if (!expected) throw new Error("EVAL_INGEST_TOKEN is not set in the Convex environment.");
+    if (!safeEqual(token, expected)) throw new Error("Invalid eval ingest token.");
+    if (run.perField.length > CONFIG.limits.maxEvalFields) throw new Error("Too many fields in the eval run.");
+    if (run.cases.length > CONFIG.limits.maxEvalCases) throw new Error("Too many cases in the eval run.");
+    const previous = await ctx.db
+      .query("evalRuns")
+      .withIndex("by_layer_mode", (q) => q.eq("layer", run.layer).eq("mode", run.mode))
+      .order("desc")
+      .first();
+    const diffs = diffReports(previous, run);
+    const gate = { passed: run.gate.passed, problems: run.gate.problems.slice(0, CONFIG.limits.maxEvalProblems) };
+    const runId = await ctx.db.insert("evalRuns", {
+      ...run,
+      gate,
+      diffs,
+      ...(previous ? { previousRunId: previous._id } : {}),
+    });
+    return { runId, diffCount: diffs.length };
+  },
+});
+
+export const list = query({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("evalRuns").order("desc").take(CONFIG.limits.listEvalRuns);
+    return rows.map((r) => ({
+      _id: r._id,
+      startedAt: r.startedAt,
+      gitSha: r.gitSha,
+      layer: r.layer,
+      mode: r.mode,
+      promptVersion: r.promptVersion,
+      schemaVersions: r.schemaVersions,
+      precision: r.total.precision,
+      recall: r.total.recall,
+      accuracy: r.total.accuracy,
+      costUsd: r.costUsd,
+      avgLatencyMs: r.avgLatencyMs,
+      gate: r.gate,
+      diffCount: r.diffs.length,
+    }));
+  },
+});
+
+export const get = query({
+  args: { runId: v.id("evalRuns") },
+  handler: async (ctx, { runId }) => ctx.db.get(runId),
+});
+
+export const latest = query({
+  args: { layer: vEvalLayer, mode: vEvalMode },
+  handler: async (ctx, { layer, mode }) =>
+    ctx.db
+      .query("evalRuns")
+      .withIndex("by_layer_mode", (q) => q.eq("layer", layer).eq("mode", mode))
+      .order("desc")
+      .first(),
+});
+
+export const fieldHistory = query({
+  args: { path: v.string(), layer: vEvalLayer, mode: vEvalMode },
+  handler: async (ctx, { path, layer, mode }) => {
+    const rows = await ctx.db
+      .query("evalRuns")
+      .withIndex("by_layer_mode", (q) => q.eq("layer", layer).eq("mode", mode))
+      .order("desc")
+      .take(CONFIG.limits.listEvalRuns);
+    return rows
+      .map((r) => {
+        const f = r.perField.find((x) => x.path === path);
+        return { runId: r._id, startedAt: r.startedAt, gitSha: r.gitSha, precision: f?.precision ?? null, recall: f?.recall ?? null };
+      })
+      .reverse();
+  },
+});

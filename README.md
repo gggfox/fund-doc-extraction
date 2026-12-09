@@ -222,6 +222,12 @@ Skipped, with the reason:
 | `npm run audit` | `npm audit` for high severity issues. |
 | `npm run eval` | Golden set with recorded LLM output. Prints precision and recall for each field. Exits with an error when precision is below 100% or recall is below 80%. |
 | `npm run eval -- --live` | Same golden set with the real model. Needs `OPENROUTER_API_KEY` in your shell. Costs money. |
+| `npm run eval -- --update-baseline` | Writes `fixtures/baseline/ci.json` from the recorded run. CI fails when the precision of a field drops below this file. |
+| `npm run eval:local` | Layer 2. Scores the real SEC sample LPAs in `fixtures/local` (see `npm run fetch-samples`) against the draft labels in `fixtures/labels`. Needs `OPENROUTER_API_KEY`. Costs money. Labels with `verified: false` do not gate. |
+
+The eval stores a run in the Convex table `evalRuns` when `CONVEX_URL` and `EVAL_INGEST_TOKEN` are set in your shell. The Evals page reads the queries in `convex/evals.ts`. Each run has the git SHA, the prompt and schema versions, per-field precision, recall and accuracy, cost and latency for each document, and the differences from the previous run.
+
+Layer 1 (CI): `fixtures/eval/*.json` with recorded model output. `synthetic-lpa.md` is a fictional 12-page LPA with a fee schedule in prose, a step-down, carry, a hurdle defined in another section, a side letter and a most favored nation clause. Layer 2 (local): `fixtures/labels/*.json`, draft labels for the real sample documents. The owner must check every label and set `verified` to `true`.
 
 Fixtures: `fixtures/fw9.pdf` is the blank IRS Form W-9 (US government work, public domain). `fixtures/eval/w9-filled.json` is a synthetic filled form with fictional data.
 

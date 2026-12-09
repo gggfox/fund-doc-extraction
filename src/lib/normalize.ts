@@ -13,7 +13,9 @@ export function numbersIn(text: string): number[] {
   const out: number[] = [];
   for (const m of text.matchAll(/\(?[$€£]?-?\d[\d,]*(?:\.\d+)?%?\)?/g)) {
     const n = normalizeNumber(m[0]);
-    if (n !== null) out.push(n);
+    if (n === null) continue;
+    out.push(n);
+    if (n < 0 && m[0].startsWith("(") && m[0].endsWith(")")) out.push(-n);
   }
   return out;
 }

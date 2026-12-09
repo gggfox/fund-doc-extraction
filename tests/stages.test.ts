@@ -78,10 +78,10 @@ describe("evidence", () => {
   });
 
   it("truncates and flags a document over the limit", async () => {
-    const big = Array.from({ length: 8 }, (_, i) => ({ page: i + 1, text: "x".repeat(20_000) }));
+    const big = Array.from({ length: 40 }, (_, i) => ({ page: i + 1, text: "x".repeat(20_000) }));
     const e = await buildEvidence(big, "w9");
     expect(e.strategy).toBe("truncated");
-    expect(e.text.length).toBeLessThanOrEqual(CONFIG.limits.maxPromptChars);
+    expect(e.tokens).toBeLessThanOrEqual(e.budgetTokens);
     expect(e.issues.map((i) => i.code)).toEqual(["evidence_truncated"]);
   });
 
@@ -102,6 +102,7 @@ describe("number normalization", () => {
     expect(normalizeNumber("(5)")).toBe(-5);
     expect(normalizeNumber("abc")).toBeNull();
     expect(numbersIn("a fee of 1.5% and $2,000")).toEqual([1.5, 2000]);
+    expect(numbersIn("two percent (2.0%) per annum")).toEqual([-2, 2]);
   });
 
   it("coerces a numeric string only where the schema wants a number", () => {
@@ -110,6 +111,8 @@ describe("number normalization", () => {
       management_fee_schedule: [],
       carry_pct: f("20%"),
       hurdle_pct: f(8),
+      side_letter_fee_pct: f(null),
+      mfn_clause_present: f(null),
     };
     const out = parseWithNumberCoercion(LpaFeeTermsSchema, raw) as { carry_pct: { value: number } };
     expect(out.carry_pct.value).toBe(20);

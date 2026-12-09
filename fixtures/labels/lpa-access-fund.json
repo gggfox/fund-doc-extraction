@@ -1,0 +1,45 @@
+{
+  "sample": "lpa-access-fund",
+  "docType": "lpa",
+  "note": "Draft labels. Page numbers come from the PDF that npm run fetch-samples made with Chrome. Check each label against the document, then set verified to true.",
+  "labels": [
+    {
+      "path": "management_fee_schedule[0].rate_pct",
+      "status": "not_found",
+      "value": null,
+      "note": "The rate is in the Memorandum, not in the LPA (page 64).",
+      "verified": false
+    },
+    {
+      "path": "carry_pct",
+      "status": "found",
+      "value": 15,
+      "quote": "until the total amount allocated to the Recipient equals 15% of the sum of",
+      "page": 17,
+      "note": "Performance Participation Allocation, with a catch-up.",
+      "verified": false
+    },
+    {
+      "path": "hurdle_pct",
+      "status": "found",
+      "value": 5,
+      "quote": "the amount that results in a 5% annualized internal rate of return on the Net Asset Value of the Units outstanding",
+      "page": 7,
+      "note": "Hurdle Amount definition.",
+      "verified": false
+    },
+    {
+      "path": "side_letter_fee_pct",
+      "status": "not_found",
+      "value": null,
+      "verified": false
+    },
+    {
+      "path": "mfn_clause_present",
+      "status": "not_found",
+      "value": null,
+      "note": "No most favored nation text found with a keyword search.",
+      "verified": false
+    }
+  ]
+}

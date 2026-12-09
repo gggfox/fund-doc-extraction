@@ -6,9 +6,20 @@ export const CONFIG = {
   },
   limits: {
     maxFileBytes: 20 * 1024 * 1024,
-    maxPages: 100,
+    maxPages: 150,
     maxPageChars: 20_000,
-    maxPromptChars: 120_000,
+    charsPerToken: 3.5,
+    promptOverheadTokens: 8_000,
+    retrievalFrontChars: 6_000,
+    retrievalMaxSections: 200,
+    maxGuardsPerStep: 40,
+    maxStepRows: 50,
+    activeJobs: 20,
+    maxEvalFields: 200,
+    maxEvalCases: 100,
+    maxEvalDiffs: 200,
+    maxEvalProblems: 50,
+    listEvalRuns: 30,
     classifyPages: 2,
     classifyChars: 6_000,
     maxOutputTokens: 4_000,
@@ -31,9 +42,13 @@ export const CONFIG = {
     fuzzyMaxWindows: 2_000,
     scanTimeoutMs: 130_000,
   },
+  contextTokens: {
+    "openai/gpt-4o-mini": 128_000,
+    "openai/gpt-4o": 128_000,
+  } as Record<string, number>,
   versions: {
-    prompt: "2026-12-08.1",
-    schema: { w9: 1, lpa: 0 },
+    prompt: "2026-12-09.1",
+    schema: { w9: 1, lpa: 1 },
   },
   scan: {
     defaultUrl: "https://scan.gggfox.com",
@@ -53,6 +68,11 @@ export const CONFIG = {
     minQuoteSimilarity: 0.9,
     evalMinPrecision: 1,
     evalMinRecall: 0.8,
+  },
+  rules: {
+    maxFeePct: 5,
+    maxCarryPct: 50,
+    maxHurdlePct: 25,
   },
 } as const;
 

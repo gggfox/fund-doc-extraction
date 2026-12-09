@@ -9,29 +9,60 @@ import { buildEvidence } from "../src/lib/stages/evidence";
 import { classifyStage, extractStage, verifyStage } from "../src/lib/stages/logic";
 import type { ClassifyOut, EvidenceOut, ExtractOut, ParseOut, ScanOut, VerifyOut } from "../src/lib/stages/types";
 import type { DocType } from "../src/lib/types";
+import { guardSummary, type GuardResult } from "../src/lib/guards";
+import { estimateTokens } from "../src/lib/tokens";
 import { instrument, posthogSink, type Enricher } from "../src/lib/wideEvent";
 import { CONFIG } from "../src/config";
 import type { Stage } from "../src/lib/stages/types";
 import type { LlmUsage } from "../src/lib/llm";
 import { internal } from "./_generated/api";
-import { internalAction } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import { internalAction, type ActionCtx } from "./_generated/server";
 import { convexEnv } from "./env";
 
-function step<T>(name: Stage, jobId: string, run: (enrich: Enricher) => Promise<T>): Promise<T> {
+type Rec = { guards: GuardResult[]; model?: string; contextPath?: string; usage?: LlmUsage };
+
+async function step<T>(
+  ctx: ActionCtx,
+  name: Stage,
+  jobId: Id<"jobs">,
+  run: (enrich: Enricher, rec: Rec) => Promise<T>,
+): Promise<T> {
   const env = convexEnv();
-  return instrument(
-    { event: "pipeline_step", requestId: crypto.randomUUID(), env },
-    { step: name, job: { id: jobId } },
-    posthogSink(env),
-    run,
-  );
+  const stepRunId = await ctx.runMutation(internal.progress.startStep, { jobId, step: name });
+  const rec: Rec = { guards: [] };
+  try {
+    const out = await instrument(
+      { event: "pipeline_step", requestId: crypto.randomUUID(), env },
+      { step: name, job: { id: jobId } },
+      posthogSink(env),
+      async (enrich) => {
+        const result = await run(enrich, rec);
+        enrich({ guards: guardSummary(rec.guards), idempotency_key: `${jobId}:${name}` });
+        return result;
+      },
+    );
+    await ctx.runMutation(internal.progress.finishStep, {
+      stepRunId,
+      outcome: "succeeded",
+      guards: rec.guards,
+      ...(rec.model ? { model: rec.model } : {}),
+      ...(rec.contextPath ? { contextPath: rec.contextPath } : {}),
+      ...(rec.usage ? { usage: rec.usage } : {}),
+    });
+    return out;
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    await ctx.runMutation(internal.progress.finishStep, { stepRunId, outcome: "failed", error }).catch(() => undefined);
+    throw e;
+  }
 }
 
-const schemaVersions: Record<string, number> = CONFIG.versions.schema;
-
-const llmFields = (model: string, u: LlmUsage) => ({
+const llmFields = (model: string, u: LlmUsage, schemaVersion: number) => ({
   llm: {
     model,
+    prompt_version: CONFIG.versions.prompt,
+    schema_version: schemaVersion,
     prompt_tokens: u.promptTokens,
     completion_tokens: u.completionTokens,
     cached_tokens: u.cachedTokens,
@@ -45,7 +76,7 @@ function llmClient() {
 
 export const scan = internalAction({
   args: { jobId: v.id("jobs") },
-  handler: (ctx, { jobId }): Promise<ScanOut> => step("scan", jobId, async (enrich) => {
+  handler: (ctx, { jobId }): Promise<ScanOut> => step(ctx, "scan", jobId, async (enrich) => {
     const settings = scanSettings(convexEnv());
     if (settings === "off") {
       enrich({ scan: { verdict: "skipped" } });
@@ -78,7 +109,7 @@ export const scan = internalAction({
 
 export const parse = internalAction({
   args: { jobId: v.id("jobs") },
-  handler: (ctx, { jobId }): Promise<ParseOut> => step("parse", jobId, async (enrich) => {
+  handler: (ctx, { jobId }): Promise<ParseOut> => step(ctx, "parse", jobId, async (enrich) => {
     const job = await ctx.runQuery(internal.stages.getJob, { jobId });
     if (!job) throw new Error("Job not found.");
     const blob = await ctx.storage.get(job.storageId);
@@ -94,50 +125,78 @@ export const parse = internalAction({
 
 export const classify = internalAction({
   args: { jobId: v.id("jobs") },
-  handler: (ctx, { jobId }): Promise<ClassifyOut> => step("classify", jobId, async (enrich) => {
+  handler: (ctx, { jobId }): Promise<ClassifyOut> => step(ctx, "classify", jobId, async (enrich, rec) => {
     const job = await ctx.runQuery(internal.stages.getJob, { jobId });
     const pages = await ctx.runQuery(internal.stages.getPages, { jobId });
     const out = await classifyStage(pages, llmClient(), job?.usage ?? ZERO_USAGE);
     enrich({ budget_halt: !out.ok });
-    if (out.ok) {
-      enrich({ ...llmFields(CONFIG.models.classify, out.usage), doc: { type: out.classification.doc_type, confidence: out.classification.confidence } });
-      await ctx.runMutation(internal.stages.addUsage, { jobId, usage: out.usage, stage: "classify" });
-    }
+    rec.guards.push(...(out.guards ?? []));
+    if (out.usage) rec.usage = out.usage;
+    rec.model = CONFIG.models.classify;
+    if (out.usage) enrich(llmFields(CONFIG.models.classify, out.usage, 0));
+    if (out.ok) enrich({ doc: { type: out.classification.doc_type, confidence: out.classification.confidence } });
     return out;
   }),
 });
 
 export const evidence = internalAction({
   args: { jobId: v.id("jobs"), docType: v.string() },
-  handler: (ctx, { jobId, docType }): Promise<EvidenceOut> => step("evidence", jobId, async (enrich) => {
+  handler: (ctx, { jobId, docType }): Promise<EvidenceOut> => step(ctx, "evidence", jobId, async (enrich, rec) => {
     const pages = await ctx.runQuery(internal.stages.getPages, { jobId });
     const e = await buildEvidence(pages, docType as DocType);
     await ctx.runMutation(internal.stages.setStage, { jobId, stage: "evidence" });
-    enrich({ doc: { type: docType }, evidence: { strategy: e.strategy, chars: e.text.length, issue_count: e.issues.length } });
-    return { text: e.text, strategy: e.strategy, issues: e.issues };
+    rec.guards.push(...e.guards);
+    rec.contextPath = e.strategy;
+    enrich({
+      doc: { type: docType },
+      evidence: { strategy: e.strategy, chars: e.text.length, issue_count: e.issues.length },
+      context: {
+        path: e.strategy,
+        est_tokens: e.tokens,
+        budget_tokens: e.budgetTokens,
+        sections_included: e.sectionsIncluded,
+        sections_total: e.sectionsTotal,
+        pages_included: e.pagesIncluded,
+      },
+    });
+    return {
+      text: e.text,
+      strategy: e.strategy,
+      issues: e.issues,
+      guards: e.guards,
+      tokens: e.tokens,
+      budgetTokens: e.budgetTokens,
+      sectionsIncluded: e.sectionsIncluded,
+      sectionsTotal: e.sectionsTotal,
+    };
   }),
 });
 
 export const extract = internalAction({
   args: { jobId: v.id("jobs"), docType: v.string(), context: v.string() },
-  handler: (ctx, { jobId, docType, context }): Promise<ExtractOut> => step("extract", jobId, async (enrich) => {
+  handler: (ctx, { jobId, docType, context }): Promise<ExtractOut> => step(ctx, "extract", jobId, async (enrich, rec) => {
     const job = await ctx.runQuery(internal.stages.getJob, { jobId });
     const out = await extractStage(context, docType as Exclude<DocType, "other">, llmClient(), job?.usage ?? ZERO_USAGE);
-    enrich({ doc: { type: docType }, budget_halt: !out.ok, schema_version: schemaVersions[docType] ?? 0 });
-    if (out.ok) {
-      enrich({ ...llmFields(CONFIG.models.extract, out.usage), validation_retries: out.validationRetries });
-      await ctx.runMutation(internal.stages.addUsage, { jobId, usage: out.usage, stage: "extract" });
+    const schemaVersion = (CONFIG.versions.schema as Record<string, number>)[docType] ?? 0;
+    enrich({ doc: { type: docType }, budget_halt: !out.ok, schema_version: schemaVersion, context: { est_tokens: estimateTokens(context) } });
+    rec.guards.push(...(out.guards ?? []));
+    rec.model = CONFIG.models.extract;
+    if (out.usage) {
+      rec.usage = out.usage;
+      enrich(llmFields(CONFIG.models.extract, out.usage, schemaVersion));
     }
+    if (out.ok) enrich({ validation_retries: out.validationRetries });
     return out;
   }),
 });
 
 export const verify = internalAction({
   args: { jobId: v.id("jobs"), docType: v.string(), doc: v.any() },
-  handler: (ctx, { jobId, docType, doc }): Promise<VerifyOut> => step("verify", jobId, async (enrich) => {
+  handler: (ctx, { jobId, docType, doc }): Promise<VerifyOut> => step(ctx, "verify", jobId, async (enrich, rec) => {
     const pages = await ctx.runQuery(internal.stages.getPages, { jobId });
     await ctx.runMutation(internal.stages.setStage, { jobId, stage: "verify" });
     const out = verifyStage(docType as Exclude<DocType, "other">, doc, pages);
+    rec.guards.push(...out.guards);
     enrich({
       doc: { type: docType },
       validation: { issue_count: out.issues.length, issue_codes: [...new Set(out.issues.map((i) => i.code))] },
