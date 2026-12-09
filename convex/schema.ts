@@ -75,8 +75,6 @@ export const vEvalDiff = v.object({
 export const vEvalLayer = v.union(v.literal("ci"), v.literal("local"));
 export const vEvalMode = v.union(v.literal("recorded"), v.literal("live"));
 
-export const vDocType = v.union(...DOC_TYPES.map((t) => v.literal(t)));
-
 export const vGoldenStatus = v.union(v.literal("found"), v.literal("not_found"), v.literal("ambiguous"));
 
 export const vStepState = v.union(v.literal("running"), v.literal("succeeded"), v.literal("failed"));
