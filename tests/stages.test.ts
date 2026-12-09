@@ -11,7 +11,7 @@ import { buildEvidence, expandWithReferences } from "../src/lib/stages/evidence"
 import { evaluateStage } from "../src/lib/stages/logic";
 import { memoryOps } from "../src/lib/stages/memory";
 import { runStages } from "../src/lib/stages/run";
-import { STAGES } from "../src/lib/stages/types";
+import { QuarantineError, STAGES } from "../src/lib/stages/types";
 import { LpaFeeTermsSchema } from "../src/lib/schemas/lpa";
 import { recordedLlm } from "../src/lib/recorded";
 import { verifyField } from "../src/lib/verify";
@@ -26,6 +26,13 @@ describe("runStages", () => {
     expect(ops.state.calls).toEqual(STAGES.slice());
     expect(ops.state.runs).toHaveLength(1);
     expect(ops.state.usage.promptTokens).toBeGreaterThan(0);
+  });
+
+  it("stops before parse when the scan does not pass", async () => {
+    const ops = memoryOps(golden.pages, recordedClient(golden));
+    ops.scan = async () => ({ ok: false, reason: "infected" });
+    await expect(runStages(ops, "j")).rejects.toThrow(QuarantineError);
+    expect(ops.state.calls).toEqual(["ingest"]);
   });
 
   it("skips evidence and extract for unsupported types", async () => {

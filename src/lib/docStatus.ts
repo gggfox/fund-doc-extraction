@@ -2,6 +2,9 @@ import { getNextSnapshot, setup } from "xstate";
 
 export const DOC_STATUSES = [
   "uploaded",
+  "scanning",
+  "scan_hold",
+  "quarantined",
   "parsing",
   "classifying",
   "extracting",
@@ -15,6 +18,10 @@ export type DocStatus = (typeof DOC_STATUSES)[number];
 
 export type DocEvent =
   | { type: "INGESTED" }
+  | { type: "SCAN_CLEAN" }
+  | { type: "SCAN_HOLD" }
+  | { type: "SCAN_RETRY" }
+  | { type: "QUARANTINE" }
   | { type: "PARSED" }
   | { type: "CLASSIFIED" }
   | { type: "EXTRACTED" }
@@ -35,7 +42,12 @@ export const docStatusMachine = setup({
   id: "docStatus",
   initial: "uploaded",
   states: {
-    uploaded: { on: { INGESTED: "parsing", FAIL: "failed" } },
+    uploaded: { on: { INGESTED: "scanning", FAIL: "failed" } },
+    scanning: {
+      on: { SCAN_CLEAN: "parsing", SCAN_HOLD: "scan_hold", QUARANTINE: "quarantined", FAIL: "failed" },
+    },
+    scan_hold: { on: { SCAN_RETRY: "scanning", QUARANTINE: "quarantined", FAIL: "failed" } },
+    quarantined: { on: { RERUN: "uploaded" } },
     parsing: { on: { PARSED: "classifying", FAIL: "failed" } },
     classifying: { on: { CLASSIFIED: "extracting", REVIEWED: "needs_review", FAIL: "failed" } },
     extracting: { on: { EXTRACTED: "verifying", REVIEWED: "needs_review", FAIL: "failed" } },

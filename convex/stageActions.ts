@@ -1,12 +1,13 @@
 "use node";
 import { v } from "convex/values";
-import { doclingConfig, requireOpenRouterKey } from "../src/lib/env";
+import { doclingConfig, requireOpenRouterKey, scanSettings } from "../src/lib/env";
+import { decideScan, scanFile } from "../src/lib/scan";
 import { openRouterClient, ZERO_USAGE } from "../src/lib/llm";
 import { parseWithDocling } from "../src/lib/docling";
 import { parsePdf } from "../src/lib/parse";
 import { buildEvidence } from "../src/lib/stages/evidence";
 import { classifyStage, extractStage, verifyStage } from "../src/lib/stages/logic";
-import type { ClassifyOut, EvidenceOut, ExtractOut, ParseOut, VerifyOut } from "../src/lib/stages/types";
+import type { ClassifyOut, EvidenceOut, ExtractOut, ParseOut, ScanOut, VerifyOut } from "../src/lib/stages/types";
 import type { DocType } from "../src/lib/types";
 import { guardSummary, type GuardResult } from "../src/lib/guards";
 import { estimateTokens } from "../src/lib/tokens";
@@ -72,6 +73,39 @@ const llmFields = (model: string, u: LlmUsage, schemaVersion: number) => ({
 function llmClient() {
   return openRouterClient(requireOpenRouterKey(convexEnv()));
 }
+
+export const scan = internalAction({
+  args: { jobId: v.id("jobs") },
+  handler: (ctx, { jobId }): Promise<ScanOut> => step(ctx, "scan", jobId, async (enrich) => {
+    const settings = scanSettings(convexEnv());
+    if (settings === "off") {
+      enrich({ scan: { verdict: "skipped" } });
+      await ctx.runMutation(internal.stages.recordScan, { jobId, event: "SCAN_CLEAN" });
+      return { ok: true };
+    }
+    const job = await ctx.runQuery(internal.stages.getJob, { jobId });
+    if (!job) throw new Error("Job not found.");
+    const blob = await ctx.storage.get(job.storageId);
+    if (!blob) throw new Error("Stored file is missing.");
+    await ctx.runMutation(internal.stages.resumeScan, { jobId });
+    const outcome = await scanFile(blob, { baseUrl: settings.url, apiKey: settings.apiKey });
+    const decision = decideScan(outcome);
+    enrich({
+      scan: {
+        verdict: decision.verdict,
+        signature: outcome.status === "rejected" && outcome.reason === "infected" ? outcome.signature : null,
+        detected_type: "detectedType" in outcome ? outcome.detectedType : null,
+      },
+    });
+    await ctx.runMutation(internal.stages.recordScan, {
+      jobId,
+      event: decision.event,
+      ...(decision.message ? { message: decision.message } : {}),
+    });
+    if (decision.event === "SCAN_HOLD") throw new Error(`Malware scan on hold: ${decision.verdict}.`);
+    return decision.event === "SCAN_CLEAN" ? { ok: true } : { ok: false, reason: decision.verdict };
+  }),
+});
 
 export const parse = internalAction({
   args: { jobId: v.id("jobs") },

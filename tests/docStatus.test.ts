@@ -11,6 +11,10 @@ import {
 
 const EVENTS: Record<DocEvent["type"], DocEvent> = {
   INGESTED: { type: "INGESTED" },
+  SCAN_CLEAN: { type: "SCAN_CLEAN" },
+  SCAN_HOLD: { type: "SCAN_HOLD" },
+  SCAN_RETRY: { type: "SCAN_RETRY" },
+  QUARANTINE: { type: "QUARANTINE" },
   PARSED: { type: "PARSED" },
   CLASSIFIED: { type: "CLASSIFIED" },
   EXTRACTED: { type: "EXTRACTED" },
@@ -29,7 +33,15 @@ const CLEAN: Partial<Record<DocEvent["type"], DocEvent>> = {
 
 type Row = [DocStatus, DocEvent["type"], DocStatus];
 const VALID: Row[] = [
-  ["uploaded", "INGESTED", "parsing"],
+  ["uploaded", "INGESTED", "scanning"],
+  ["scanning", "SCAN_CLEAN", "parsing"],
+  ["scanning", "SCAN_HOLD", "scan_hold"],
+  ["scanning", "QUARANTINE", "quarantined"],
+  ["scanning", "FAIL", "failed"],
+  ["scan_hold", "SCAN_RETRY", "scanning"],
+  ["scan_hold", "QUARANTINE", "quarantined"],
+  ["scan_hold", "FAIL", "failed"],
+  ["quarantined", "RERUN", "uploaded"],
   ["uploaded", "FAIL", "failed"],
   ["parsing", "PARSED", "classifying"],
   ["parsing", "FAIL", "failed"],
@@ -94,7 +106,7 @@ describe("docStatus machine", () => {
   });
 
   it("reaches approved and needs_review from uploaded", () => {
-    const steps: DocEvent[] = [EVENTS.INGESTED, EVENTS.PARSED, EVENTS.CLASSIFIED, EVENTS.EXTRACTED];
+    const steps: DocEvent[] = [EVENTS.INGESTED, EVENTS.SCAN_CLEAN, EVENTS.PARSED, EVENTS.CLASSIFIED, EVENTS.EXTRACTED];
     const at = steps.reduce<DocStatus>((s, e) => nextDocStatus(s, e), "uploaded");
     expect(at).toBe("verifying");
     expect(nextDocStatus(at, CLEAN.REVIEWED as DocEvent)).toBe("approved");

@@ -28,3 +28,30 @@ describe("workflow hardening", () => {
     expect(read(file)).toMatch(/^permissions:/m);
   });
 });
+
+describe("convex preview workflow", () => {
+  const text = read("convex-preview.yml");
+
+  it("never runs with the pull_request_target trigger", () => {
+    expect(text).not.toMatch(/pull_request_target/);
+  });
+
+  it("skips fork pull requests and a missing secret", () => {
+    expect(text).toMatch(/IS_FORK/);
+    expect(text).toMatch(/HAS_AGE_KEY/);
+    expect(text).toMatch(/SECRETS_FILE/);
+  });
+
+  it("refuses a key that is not a preview key", () => {
+    expect(text).toMatch(/preview:\*\)/);
+  });
+
+  it("creates one named preview for each pull request", () => {
+    expect(text).toMatch(/--preview-create "pr-\$\{PR_NUMBER\}"/);
+  });
+
+  it("exposes the preview URL as a job output", () => {
+    expect(text).toMatch(/preview-url: \$\{\{ steps\.deploy\.outputs\.preview-url \}\}/);
+  });
+});
+
