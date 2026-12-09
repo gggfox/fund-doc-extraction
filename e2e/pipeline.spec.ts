@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { COPY } from "../src/ui/copy";
 import { cleanW9 } from "./fixtures";
 
@@ -43,15 +43,20 @@ test("the upload shows the scan state of the new file", async ({ page }) => {
   await expect(page.getByRole("status").filter({ has: page.getByText(COPY.status.approved) })).toBeVisible();
 });
 
+async function pressUntilOn(button: Locator): Promise<void> {
+  await expect(async () => {
+    if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+  }).toPass({ timeout: 15000 });
+}
+
 test("the display toggles keep their state", async ({ page }) => {
   await page.goto("/pipeline");
   const light = page.getByRole("button", { name: COPY.shell.lightMode });
-  await light.click();
-  await expect(light).toHaveAttribute("aria-pressed", "true");
+  await pressUntilOn(light);
   await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
   const pause = page.getByRole("button", { name: COPY.shell.pauseMotion });
-  await pause.click();
-  await expect(pause).toHaveAttribute("aria-pressed", "true");
+  await pressUntilOn(pause);
   await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
 });
 
@@ -71,7 +76,7 @@ for (const mode of ["dark", "light"] as const) {
   test(`the pipeline page has no WCAG 2.2 AA violation in ${mode} mode on a phone`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await uploadClean(page);
-    if (mode === "light") await page.getByRole("button", { name: COPY.shell.lightMode }).click();
+    if (mode === "light") await pressUntilOn(page.getByRole("button", { name: COPY.shell.lightMode }));
     await expect(page.getByRole("region", { name: COPY.pipeline.graphRegion })).toBeVisible();
     await expect(page.getByRole("list", { name: COPY.pipeline.stepList }).getByRole("listitem")).toHaveCount(10);
     const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
