@@ -18,6 +18,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, type ActionCtx } from "./_generated/server";
 import { convexEnv } from "./env";
+import { fromWire } from "../src/lib/modelConfig";
 import { vExtractableDocType } from "./schema";
 
 type Rec = { guards: GuardResult[]; model?: string; contextPath?: string; usage?: LlmUsage };
@@ -130,7 +131,7 @@ export const classify = internalAction({
   handler: (ctx, { jobId }): Promise<ClassifyOut> => step(ctx, "classify", jobId, async (enrich, rec) => {
     const job = await ctx.runQuery(internal.stages.getJob, { jobId });
     const pages = await ctx.runQuery(internal.stages.getPages, { jobId });
-    const settings = await ctx.runQuery(internal.modelConfig.get, {});
+    const settings = fromWire(await ctx.runQuery(internal.modelConfig.get, {}));
     const out = await classifyStage(pages, llmClient(), { used: job?.usage ?? ZERO_USAGE, settings });
     enrich({ budget_halt: !out.ok });
     rec.guards.push(...(out.guards ?? []));
@@ -147,7 +148,7 @@ export const evidence = internalAction({
   args: { jobId: v.id("jobs"), docType: vExtractableDocType },
   handler: (ctx, { jobId, docType }): Promise<EvidenceOut> => step(ctx, "evidence", jobId, async (enrich, rec) => {
     const pages = await ctx.runQuery(internal.stages.getPages, { jobId });
-    const settings = await ctx.runQuery(internal.modelConfig.get, {});
+    const settings = fromWire(await ctx.runQuery(internal.modelConfig.get, {}));
     const e = await buildEvidence(pages, docType, undefined, settings);
     await ctx.runMutation(internal.stages.setStage, { jobId, stage: "evidence" });
     rec.guards.push(...e.guards);
@@ -181,7 +182,7 @@ export const extract = internalAction({
   args: { jobId: v.id("jobs"), docType: vExtractableDocType, context: v.string() },
   handler: (ctx, { jobId, docType, context }): Promise<ExtractOut> => step(ctx, "extract", jobId, async (enrich, rec) => {
     const job = await ctx.runQuery(internal.stages.getJob, { jobId });
-    const settings = await ctx.runQuery(internal.modelConfig.get, {});
+    const settings = fromWire(await ctx.runQuery(internal.modelConfig.get, {}));
     const out = await extractStage(context, docType, llmClient(), { used: job?.usage ?? ZERO_USAGE, settings });
     const schemaVersion = schemaVersionOf(docType);
     enrich({ doc: { type: docType }, budget_halt: !out.ok, schema_version: schemaVersion, context: { est_tokens: estimateTokens(context) } });

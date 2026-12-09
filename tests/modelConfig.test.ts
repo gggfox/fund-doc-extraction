@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
-import { findOpenRouterModel, resolveModelSettings } from "../src/lib/modelConfig";
+import { findOpenRouterModel, fromWire, resolveModelSettings, toWire } from "../src/lib/modelConfig";
 import { classifyStage, extractStage } from "../src/lib/stages/logic";
 import { ZERO_USAGE } from "../src/lib/llm";
 import { recordedLlm } from "../src/lib/recorded";
@@ -18,6 +18,13 @@ describe("model config", () => {
     const s = resolveModelSettings([]);
     expect(s.models).toEqual(CONFIG.models);
     expect(s.contextTokens.get("openai/gpt-4o")).toBe(128_000);
+  });
+
+  it("sends the settings between Convex functions as plain JSON", () => {
+    const s = resolveModelSettings([{ step: "classify", model: "typesafe/jev-router", contextTokens: 1_000_000 }]);
+    const wire = toWire(s);
+    expect(JSON.parse(JSON.stringify(wire))).toEqual(wire);
+    expect(fromWire(wire)).toEqual(s);
   });
 
   it("applies a row and keeps its context limit", () => {

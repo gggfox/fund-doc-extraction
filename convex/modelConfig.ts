@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
 import { openRouterBaseUrl } from "../src/lib/env";
-import { findOpenRouterModel, MODEL_STEPS, ModelIdSchema, resolveModelSettings, type ModelSettings } from "../src/lib/modelConfig";
+import { findOpenRouterModel, MODEL_STEPS, ModelIdSchema, resolveModelSettings, toWire, type ModelSettings } from "../src/lib/modelConfig";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { convexEnv } from "./env";
@@ -13,7 +13,7 @@ export async function readModelSettings(ctx: QueryCtx): Promise<ModelSettings> {
 
 export const get = internalQuery({
   args: {},
-  handler: (ctx) => readModelSettings(ctx),
+  handler: async (ctx) => toWire(await readModelSettings(ctx)),
 });
 
 export const save = internalMutation({

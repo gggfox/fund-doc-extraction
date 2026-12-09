@@ -16,6 +16,11 @@ export type ModelSet = z.infer<typeof ModelSetSchema>;
 
 export type ModelSettings = { models: ModelSet; contextTokens: ReadonlyMap<string, number> };
 
+export type ModelSettingsWire = { models: ModelSet; contextTokens: Record<string, number> };
+
+export const toWire = (s: ModelSettings): ModelSettingsWire => ({ models: s.models, contextTokens: Object.fromEntries(s.contextTokens) });
+export const fromWire = (w: ModelSettingsWire): ModelSettings => ({ models: w.models, contextTokens: new Map(Object.entries(w.contextTokens)) });
+
 export const DEFAULT_MODEL_SETTINGS: ModelSettings = {
   models: ModelSetSchema.parse(CONFIG.models),
   contextTokens: new Map(CONFIG.contextTokens),
