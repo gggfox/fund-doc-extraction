@@ -3,6 +3,7 @@ import type { LlmUsage } from "../llm";
 
 export const STAGES = [
   "ingest",
+  "scan",
   "parse",
   "classify",
   "evidence",
@@ -16,6 +17,13 @@ export type Stage = (typeof STAGES)[number];
 
 export type Halt = { ok: false; issue: Issue };
 
+export type ScanOut = { ok: true } | { ok: false; reason: string };
+export class QuarantineError extends Error {
+  constructor(readonly reason: string) {
+    super(reason);
+    this.name = "QuarantineError";
+  }
+}
 export type ParseOut = { pageCount: number };
 export type ClassifyOut = { ok: true; classification: Classification; usage: LlmUsage } | Halt;
 export type EvidenceOut = { text: string; strategy: "whole_document" | "truncated"; issues: Issue[] };
@@ -37,6 +45,7 @@ export type EvaluateOut = { checked: number; correct: number; precision: number 
 
 export interface StageOps {
   ingest(jobId: string): Promise<unknown>;
+  scan(jobId: string): Promise<ScanOut>;
   parse(jobId: string): Promise<ParseOut>;
   classify(jobId: string): Promise<ClassifyOut>;
   evidence(jobId: string, docType: DocType): Promise<EvidenceOut>;
