@@ -6,6 +6,7 @@ import type { Issue } from "../lib/types";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { Badge } from "./Badge";
+import { COPY } from "./copy";
 import { formatConfidence } from "./format";
 
 export function ReviewPage() {
@@ -17,8 +18,8 @@ export function ReviewPage() {
     .filter((q) => q.items.length > 0);
   return (
     <>
-      <h1>Review queue</h1>
-      {queue.length === 0 && <p>Nothing to review.</p>}
+      <h1>{COPY.headings.review}</h1>
+      {queue.length === 0 && <p>{COPY.review.empty}</p>}
       {queue.map(({ job, items }) => (
         <section key={job._id} className="card" aria-labelledby={`doc-${job._id}`}>
           <h2 id={`doc-${job._id}`}>
@@ -50,7 +51,7 @@ function DocumentActions({ jobId }: { jobId: Id<"jobs"> }) {
 
   return (
     <div className="row">
-      <button type="button" onClick={() => void run(approve)}>Approve document</button>
+      <button type="button" onClick={() => void run(approve)}>{COPY.review.approve}</button>
       <button type="button" className="secondary" onClick={() => void run(reject)}>Reject document</button>
       {error && <p role="alert" className="error">{error}</p>}
     </div>

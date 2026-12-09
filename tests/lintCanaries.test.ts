@@ -78,4 +78,15 @@ describe("lint canaries", { timeout: 30_000 }, () => {
     const found = await rules("export const k = process.env;\n", "convex/env.ts");
     expect(found).not.toContain("no-restricted-properties");
   });
+
+  it("rejects screen text in an e2e spec", async () => {
+    const code = 'export const f = (p: any) => p.getByRole("button", { name: "Save" });\n';
+    expect(await rules(code, "e2e/smoke.spec.ts")).toContain("no-restricted-syntax");
+    expect(await rules('export const f = (p: any) => p.getByText("Save");\n', "e2e/smoke.spec.ts")).toContain("no-restricted-syntax");
+  });
+
+  it("allows copy variables in an e2e spec", async () => {
+    const code = 'export const f = (p: any, t: string) => p.getByText(t);\n';
+    expect(await rules(code, "e2e/smoke.spec.ts")).not.toContain("no-restricted-syntax");
+  });
 });

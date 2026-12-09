@@ -1,0 +1,61 @@
+name: E2E
+
+on:
+  pull_request:
+    paths:
+      - src/**
+      - convex/**
+      - e2e/**
+      - fixtures/**
+      - playwright.config.ts
+      - package.json
+      - package-lock.json
+      - .github/actions/playwright/**
+      - .github/workflows/e2e.yml
+
+# One run at a time for each branch. For a shared preview deployment (#37),
+# change the group to the deployment name so two runs never share it.
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: "true"
+      E2E_LOGS: e2e/.results
+      # Target of the run. For a Convex preview deployment (#37), set the
+      # repository variables E2E_CONVEX_URL and E2E_PRODUCTION_URLS and
+      # E2E_TARGET_KIND=preview. The local backend step then does not run.
+      E2E_CONVEX_URL: ${{ vars.E2E_CONVEX_URL }}
+      E2E_TARGET_KIND: ${{ vars.E2E_TARGET_KIND }}
+      E2E_PRODUCTION_URLS: ${{ vars.E2E_PRODUCTION_URLS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Node, dependencies and Chromium
+        uses: ./.github/actions/playwright
+
+      - name: Start the local Convex backend
+        if: ${{ env.E2E_CONVEX_URL == '' }}
+        run: bash e2e/backend.sh
+
+      - name: Run the specs
+        run: npm run e2e
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() || cancelled() }}
+        with:
+          name: e2e-results
+          path: e2e/.results/
+          retention-days: 7
+          if-no-files-found: warn
+          include-hidden-files: true

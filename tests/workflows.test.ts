@@ -13,7 +13,7 @@ describe("workflow hardening", () => {
 
   it.each(files)("%s pins each action to a full commit SHA", (file) => {
     const uses = [...read(file).matchAll(/^\s*-?\s*uses:\s*(\S+)/gm)].map((m) => m[1] ?? "");
-    for (const ref of uses) expect(ref).toMatch(/@[0-9a-f]{40}$/);
+    for (const ref of uses.filter((u) => !u.startsWith("./"))) expect(ref).toMatch(/@[0-9a-f]{40}$/);
   });
 
   it.each(files)("%s sets a timeout on each job", (file) => {

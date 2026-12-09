@@ -1,6 +1,6 @@
 "use node";
 import { v } from "convex/values";
-import { doclingConfig, requireOpenRouterKey, scanSettings } from "../src/lib/env";
+import { doclingConfig, openRouterBaseUrl, requireOpenRouterKey, scanSettings } from "../src/lib/env";
 import { decideScan, scanFile } from "../src/lib/scan";
 import { openRouterClient, ZERO_USAGE } from "../src/lib/llm";
 import { parseWithDocling } from "../src/lib/docling";
@@ -71,7 +71,8 @@ const llmFields = (model: string, u: LlmUsage, schemaVersion: number) => ({
 });
 
 function llmClient() {
-  return openRouterClient(requireOpenRouterKey(convexEnv()));
+  const env = convexEnv();
+  return openRouterClient(requireOpenRouterKey(env), fetch, openRouterBaseUrl(env));
 }
 
 export const scan = internalAction({

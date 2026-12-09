@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { Badge } from "./Badge";
+import { COPY } from "./copy";
 import { formatTime } from "./format";
 
 export function RunsPage() {
@@ -47,7 +48,7 @@ export function RunsPage() {
   }
   return (
     <>
-      <h1>Runs</h1>
+      <h1>{COPY.headings.runs}</h1>
       <p className="muted">Runs are immutable. A correction does not change a run.</p>
       {content()}
     </>
