@@ -59,7 +59,9 @@ describe("eval overview", () => {
 
   it("limits the trend, orders it oldest first and finds the previous precision", () => {
     const rows = [run("r3", 3, 0.5), run("r2", 2, 0.9), run("r1", 1, 1)];
-    const o = buildOverview(rows[0] as OverviewRun, rows, 2);
+    const [latest] = rows;
+    if (!latest) throw new Error("no rows");
+    const o = buildOverview(latest, rows, 2);
     expect(o.trend.map((p) => p.runId)).toEqual(["r2", "r3"]);
     expect(o.previousPrecision).toBe(0.9);
     expect(o.confusion?.accuracy).toBe(0.5);
@@ -81,7 +83,9 @@ describe("eval overview", () => {
 
 describe("evals page parts", () => {
   const rows = [run("r2", 2, 0.5), run("r1", 1, 1)];
-  const o = buildOverview(rows[0] as OverviewRun, rows, 12);
+  const [latest] = rows;
+  if (!latest) throw new Error("no rows");
+  const o = buildOverview(latest, rows, 12);
 
   it("renders the matrix as a table with text in each cell", () => {
     const html = renderToStaticMarkup(<ConfusionMatrix confusion={o.confusion} />);

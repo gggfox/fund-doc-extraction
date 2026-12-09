@@ -219,7 +219,7 @@ export const COPY = {
       cost: "Cost",
       single: "Only one run exists. The trend starts with the second run.",
     },
-    golden: { title: "Golden set", slot: "The golden label list appears here when the review screen ships (#46)." },
+    golden: { title: "Golden set" },
   },
   status: {
     uploaded: "Uploaded",

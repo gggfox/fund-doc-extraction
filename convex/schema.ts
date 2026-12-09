@@ -64,8 +64,6 @@ export const vEvalCase = v.object({
   latencyMs: v.number(),
 });
 
-const vDocType = v.union(...DOC_TYPES.map((t) => v.literal(t)));
-
 export const vEvalConfusion = v.object({ expected: vDocType, predicted: vDocType, count: v.number() });
 
 export const vEvalDiff = v.object({
