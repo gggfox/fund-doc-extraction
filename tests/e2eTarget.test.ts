@@ -36,12 +36,12 @@ describe("e2e target guard", () => {
 describe("e2e fixtures", () => {
   it("the synthetic clean W-9 completes the pipeline", async () => {
     const pages = await parsePdf(new Uint8Array(cleanW9()));
-    const r = await runPipeline(pages, recordedClient(golden as never));
+    const r = await runPipeline(pages, recordedClient(golden));
     expect(r.status).toBe("complete");
   });
   it("the review W-9 goes to review", async () => {
     const pages = await parsePdf(new Uint8Array(reviewW9()));
-    const r = await runPipeline(pages, recordedClient(golden as never));
+    const r = await runPipeline(pages, recordedClient(golden));
     expect(r.status).toBe("needs_review");
   });
   it("each PDF is unique", () => {
