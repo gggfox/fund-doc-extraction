@@ -38,6 +38,21 @@ describe("lint canaries", { timeout: 30_000 }, () => {
     expect(found).toContain("@typescript-eslint/no-non-null-assertion");
   });
 
+  it("rejects a type cast", async () => {
+    const found = await rules("export const f = (a: unknown) => a as string;\n", "src/lib/review.ts");
+    expect(found).toContain("@typescript-eslint/consistent-type-assertions");
+  });
+
+  it("rejects a double cast in a test", async () => {
+    const found = await rules("export const f = (a: number) => a as unknown as string;\n", "tests/docStatus.test.ts");
+    expect(found).toContain("@typescript-eslint/consistent-type-assertions");
+  });
+
+  it("allows as const", async () => {
+    const found = await rules('export const f = ["a"] as const;\n', "src/lib/review.ts");
+    expect(found).not.toContain("@typescript-eslint/consistent-type-assertions");
+  });
+
   it("rejects a nested ternary", async () => {
     const found = await rules("export const f = (a: number) => (a > 1 ? 1 : a > 0 ? 2 : 3);\n", "src/lib/review.ts");
     expect(found).toContain("no-nested-ternary");

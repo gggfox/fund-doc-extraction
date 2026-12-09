@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { CONFIG } from "../src/config";
 import { extractRequest } from "../src/lib/extract";
 import { normalizeDoc } from "../src/lib/fieldNormalize";
 import { DOC_TYPE_DEFS } from "../src/lib/doctypes";
-import { type GoldenCase, recordedClient } from "../src/lib/evalRun";
+import { recordedClient } from "../src/lib/evalRun";
 import { openRouterClient } from "../src/lib/llm";
 import { lpaRules } from "../src/lib/lpaRules";
 import { recordedLlm } from "../src/lib/recorded";
@@ -20,8 +20,10 @@ import { collectFields, fieldGuards } from "../src/lib/verify";
 import { guard, guardSummary } from "../src/lib/guards";
 import { runPipeline } from "../src/lib/pipeline";
 import type { Page } from "../src/lib/types";
+import { bodyJson, fakeFetch, w9Golden } from "./support";
+import { getByPath } from "../src/lib/paths";
 
-const golden = JSON.parse(readFileSync("fixtures/eval/w9-filled.json", "utf8")) as GoldenCase;
+const golden = w9Golden();
 
 const f = (value: unknown, quote = "q", page = 1) => ({
   value,
@@ -153,10 +155,10 @@ describe("context fit", () => {
 describe("non-deterministic steps", () => {
   it("sends temperature 0 with a strict JSON schema", async () => {
     let body: Record<string, any> = {};
-    const fetchFn = (async (_url: unknown, init: { body: string }) => {
-      body = JSON.parse(init.body);
+    const fetchFn = fakeFetch(async (_url, init) => {
+      body = z.record(z.string(), z.any()).parse(bodyJson(init));
       return new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }], usage: {} }), { status: 200 });
-    }) as unknown as typeof fetch;
+    });
     await openRouterClient("k", fetchFn).completeJson({ model: "m", system: "s", user: "u", schemaName: "n", jsonSchema: { type: "object" } });
     expect(body["temperature"]).toBe(0);
     expect(body["response_format"].type).toBe("json_schema");
@@ -204,14 +206,14 @@ describe("non-deterministic steps", () => {
 describe("normalize in code", () => {
   it("rescales a fraction when the quote shows a percent", () => {
     const { doc, guards } = normalizeDoc({ carry_pct: f(0.2, "carry of 20%"), hurdle_pct: f(8, "8%"), other: f("x") });
-    expect((doc["carry_pct"] as { value: number }).value).toBe(20);
-    expect((doc["hurdle_pct"] as { value: number }).value).toBe(8);
+    expect(getByPath(doc, "carry_pct.value")).toBe(20);
+    expect(getByPath(doc, "hurdle_pct.value")).toBe(8);
     expect(guards[0]?.detail).toContain("1 rescaled: carry_pct");
   });
 
   it("does not change a value that is not in the quote at all", () => {
     const { doc } = normalizeDoc({ carry_pct: f(7, "carry of 20%") });
-    expect((doc["carry_pct"] as { value: number }).value).toBe(7);
+    expect(getByPath(doc, "carry_pct.value")).toBe(7);
   });
 });
 

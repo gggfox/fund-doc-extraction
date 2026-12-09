@@ -42,14 +42,14 @@ export const CONFIG = {
     fuzzyMaxWindows: 2_000,
     scanTimeoutMs: 130_000,
   },
-  pricesUsdPerMillionTokens: {
-    "openai/gpt-4o-mini": { input: 0.15, output: 0.6 },
-    "openai/gpt-4o": { input: 2.5, output: 10 },
-  } as Record<string, { input: number; output: number }>,
-  contextTokens: {
-    "openai/gpt-4o-mini": 128_000,
-    "openai/gpt-4o": 128_000,
-  } as Record<string, number>,
+  pricesUsdPerMillionTokens: new Map<string, { input: number; output: number }>([
+    ["openai/gpt-4o-mini", { input: 0.15, output: 0.6 }],
+    ["openai/gpt-4o", { input: 2.5, output: 10 }],
+  ]),
+  contextTokens: new Map<string, number>([
+    ["openai/gpt-4o-mini", 128_000],
+    ["openai/gpt-4o", 128_000],
+  ]),
   versions: {
     prompt: "2026-12-09.1",
     schema: { w9: 1, lpa: 1 },
@@ -81,3 +81,7 @@ export const CONFIG = {
 } as const;
 
 export type Config = typeof CONFIG;
+
+export function schemaVersionOf(docType: string): number {
+  return Object.entries(CONFIG.versions.schema).find(([key]) => key === docType)?.[1] ?? 0;
+}

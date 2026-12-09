@@ -12,9 +12,9 @@ describe("parseWithDocling", () => {
     const fetchFn = vi.fn().mockResolvedValue(json(good));
     const pages = await parseWithDocling(bytes, cfg, fetchFn);
     expect(pages).toEqual([{ page: 1, text: "## 1 Intro\n\nHello" }, { page: 2, text: "| a |" }]);
-    const [url, init] = fetchFn.mock.calls[0] as [string, RequestInit];
+    const [url, init] = fetchFn.mock.calls[0] ?? [];
     expect(url).toBe("https://docling.example.test/parse");
-    expect((init.headers as Record<string, string>)["Authorization"]).toBe(`Bearer ${cfg.token}`);
+    expect(init.headers["Authorization"]).toBe(`Bearer ${cfg.token}`);
     expect(init.body).toBeInstanceOf(FormData);
   });
 
@@ -30,7 +30,7 @@ describe("parseWithDocling", () => {
 
   it("does not retry a 401", async () => {
     const fetchFn = vi.fn().mockResolvedValue(json({}, 401));
-    await expect(parseWithDocling(bytes, cfg, fetchFn as unknown as typeof fetch)).rejects.toThrow("HTTP 401");
+    await expect(parseWithDocling(bytes, cfg, fetchFn)).rejects.toThrow("HTTP 401");
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
@@ -47,7 +47,7 @@ describe("parseWithDocling", () => {
 
   it("rejects a malformed body", async () => {
     const fetchFn = vi.fn().mockResolvedValue(json({ nope: true }));
-    await expect(parseWithDocling(bytes, cfg, fetchFn as unknown as typeof fetch)).rejects.toThrow("unexpected response");
+    await expect(parseWithDocling(bytes, cfg, fetchFn)).rejects.toThrow("unexpected response");
   });
 });
 

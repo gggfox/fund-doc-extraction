@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { useId, useState } from "react";
 import { formatValue, parseCorrection, reviewItems, type ReviewItem } from "../lib/reviewQueue";
-import type { Issue } from "../lib/types";
+import { parseIssues } from "../lib/types";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { Badge } from "./Badge";
@@ -14,7 +14,7 @@ export function ReviewPage() {
   if (jobs === undefined) return <p role="status">Loading...</p>;
   const queue = jobs
     .filter((j) => j.status === "needs_review")
-    .map((j) => ({ job: j, items: reviewItems(j.fields, (j.issues ?? []) as Issue[]) }))
+    .map((j) => ({ job: j, items: reviewItems(j.fields, parseIssues(j.issues)) }))
     .filter((q) => q.items.length > 0);
   return (
     <>

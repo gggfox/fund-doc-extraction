@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { DocumentDetailPage } from "../ui/DocumentDetailPage";
-import type { Id } from "../../convex/_generated/dataModel";
+import { isJobId } from "../ui/jobId";
 
 function DetailRoute() {
   const { id } = Route.useParams();
-  return <DocumentDetailPage jobId={id as Id<"jobs">} />;
+  if (!isJobId(id)) return <p>Document not found.</p>;
+  return <DocumentDetailPage jobId={id} />;
 }
 
 export const Route = createFileRoute("/documents/$id")({ component: DetailRoute });

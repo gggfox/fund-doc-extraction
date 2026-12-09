@@ -1,6 +1,6 @@
-import { CONFIG } from "../config";
+import { CONFIG, schemaVersionOf } from "../config";
 
 export function runKey(sha256: string, docType: string): string {
-  const schema = (CONFIG.versions.schema as Record<string, number>)[docType] ?? 0;
+  const schema = schemaVersionOf(docType);
   return `${sha256}:${docType}:${CONFIG.versions.prompt}:${schema}`;
 }

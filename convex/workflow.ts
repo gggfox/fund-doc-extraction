@@ -14,8 +14,8 @@ export const workflow = new WorkflowManager(components.workflow, {
 
 const R = CONFIG.retries;
 
-function convexOps(step: WorkflowCtx): StageOps {
-  const id = (s: string) => s as Id<"jobs">;
+function convexOps(step: WorkflowCtx): StageOps<Id<"jobs">, Id<"extractionRuns">> {
+  const id = (jobId: Id<"jobs">) => jobId;
   return {
     ingest: (jobId) => step.runMutation(internal.stages.ingest, { jobId: id(jobId) }),
     scan: (jobId) => step.runAction(internal.stageActions.scan, { jobId: id(jobId) }, { retry: R.scan }),
@@ -46,7 +46,7 @@ function convexOps(step: WorkflowCtx): StageOps {
       return { runId };
     },
     evaluate: (jobId, runId) =>
-      step.runMutation(internal.stages.evaluate, { jobId: id(jobId), runId: runId as Id<"extractionRuns"> }),
+      step.runMutation(internal.stages.evaluate, { jobId: id(jobId), runId }),
   };
 }
 

@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
+import { parseIssues } from "../src/lib/types";
 import { query } from "./_generated/server";
 
 export const pages = query({
@@ -27,7 +28,7 @@ export const runs = query({
           promptVersion: run.promptVersion,
           schemaVersion: run.schemaVersion,
           usage: run.usage,
-          issueCount: (run.issues as unknown[]).length,
+          issueCount: parseIssues(run.issues).length,
           filename: job?.filename ?? "(deleted)",
         };
       }),

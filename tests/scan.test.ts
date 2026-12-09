@@ -60,7 +60,7 @@ describe("scanFile", () => {
     expect(out).toEqual({ status: "rejected", reason: "file_too_large" });
   });
 
-  it.each([
+  it.each<[string, typeof fetch, string]>([
     ["scanner down", async () => json({ error: "scanner_unavailable" }, { status: 503, headers: { "retry-after": "30" } }), "scanner_unavailable"],
     ["bad key", async () => json({ error: "unauthorized" }, { status: 401 }), "unauthorized"],
     ["bad body", async () => json({ nope: true }), "bad_response"],
@@ -71,7 +71,7 @@ describe("scanFile", () => {
       },
       "network_error",
     ],
-  ] as [string, typeof fetch, string][])("holds on %s and never passes", async (_n, impl, reason) => {
+  ])("holds on %s and never passes", async (_n, impl, reason) => {
     const out = await scan(new Blob(["%PDF"]), impl);
     expect(out).toMatchObject({ status: "hold", reason });
     expect(decideScan(out).event).toBe("SCAN_HOLD");

@@ -3,15 +3,17 @@ import { describe, expect, it } from "vitest";
 import { classify } from "../src/lib/classify";
 import { extract, ExtractionError } from "../src/lib/extract";
 import { DOC_TYPE_DEFS } from "../src/lib/doctypes";
-import { evalCase, recordedClient, type GoldenCase } from "../src/lib/evalRun";
+import { evalCase, recordedClient } from "../src/lib/evalRun";
 import { openRouterClient } from "../src/lib/llm";
 import { parsePdf } from "../src/lib/parse";
 import { runPipeline } from "../src/lib/pipeline";
 import { recordedLlm } from "../src/lib/recorded";
 import { quoteSimilarity } from "../src/lib/verify";
+import { bodyJson, fakeFetch, w9Golden } from "./support";
+import { getByPath, setByPath } from "../src/lib/paths";
 
 const context = "[Page 1]\nplaceholder";
-const golden = JSON.parse(readFileSync("fixtures/eval/w9-filled.json", "utf8")) as GoldenCase;
+const golden = w9Golden();
 
 describe("pipeline", () => {
   it("completes a clean W-9", async () => {
@@ -21,8 +23,8 @@ describe("pipeline", () => {
   });
 
   it("flags needs_review when a quote is not on the page", async () => {
-    const bad = structuredClone(golden.llm.w9) as any;
-    bad.name.evidence.quote = "Name of entity/individual: John Invented";
+    const bad = structuredClone(golden.llm.w9);
+    setByPath(bad, "name.evidence.quote", "Name of entity/individual: John Invented");
     const llm = recordedLlm({ classification: () => golden.llm.classification, w9: () => bad });
     const r = await runPipeline(golden.pages, llm);
     expect(r.status).toBe("needs_review");
@@ -30,8 +32,8 @@ describe("pipeline", () => {
   });
 
   it("flags unsigned forms through the business rule hook", async () => {
-    const bad = structuredClone(golden.llm.w9) as any;
-    bad.signed.value = false;
+    const bad = structuredClone(golden.llm.w9);
+    setByPath(bad, "signed.value", false);
     const llm = recordedLlm({ classification: () => golden.llm.classification, w9: () => bad });
     const r = await runPipeline(golden.pages, llm);
     expect(r.issues.map((i) => i.code)).toContain("rule_unsigned");
@@ -108,17 +110,17 @@ describe("parsePdf", () => {
 describe("openRouterClient", () => {
   it("sends a json_schema request and retries 429 within the limit", async () => {
     const calls: unknown[] = [];
-    const fake = (async (_u: unknown, init: RequestInit) => {
-      calls.push(JSON.parse(init.body as string));
+    const fake = fakeFetch(async (_u, init) => {
+      calls.push(bodyJson(init));
       return calls.length === 1
         ? new Response("", { status: 429 })
         : new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }] }), { status: 200 });
-    }) as unknown as typeof fetch;
+    });
     const client = openRouterClient("test-key", fake);
     const out = await client.completeJson({ model: "m", system: "s", user: "u", schemaName: "x", jsonSchema: {} });
     expect(out.text).toBe("{}");
     expect(out.usage.promptTokens).toBe(0);
     expect(calls).toHaveLength(2);
-    expect((calls[0] as any).response_format.json_schema.strict).toBe(true);
+    expect(getByPath(calls[0], "response_format.json_schema.strict")).toBe(true);
   }, 10_000);
 });

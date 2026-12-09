@@ -5,12 +5,12 @@ import type { Stage } from "../src/lib/stages/types";
 import { finishRow, pipelineView, startRow, type FinishPatch, type StepRow } from "../src/lib/stepProgress";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { vGuard, vUsage } from "./schema";
+import { vGuard, vStage, vUsage } from "./schema";
 
 const RUNNING_STATUSES = ["uploaded", "parsing", "classifying", "extracting", "verifying"] as const;
 
 const toRow = (d: Doc<"stepRuns">): StepRow => ({
-  step: d.step as Stage,
+  step: d.step,
   state: d.state,
   attempts: d.attempts,
   startedAt: d.startedAt,
@@ -27,7 +27,7 @@ const toRow = (d: Doc<"stepRuns">): StepRow => ({
 
 const NO_WORKFLOW = "none";
 
-async function findRow(ctx: QueryCtx, jobId: Id<"jobs">, workflowId: string, step: string) {
+async function findRow(ctx: QueryCtx, jobId: Id<"jobs">, workflowId: string, step: Stage) {
   return ctx.db
     .query("stepRuns")
     .withIndex("by_job_step", (q) => q.eq("jobId", jobId).eq("workflowId", workflowId).eq("step", step))
@@ -80,8 +80,8 @@ async function addJobUsage(ctx: MutationCtx, jobId: Id<"jobs">, stage: string, u
 }
 
 export const startStep = internalMutation({
-  args: { jobId: v.id("jobs"), step: v.string() },
-  handler: (ctx, { jobId, step }) => beginStep(ctx, jobId, step as Stage),
+  args: { jobId: v.id("jobs"), step: vStage },
+  handler: (ctx, { jobId, step }) => beginStep(ctx, jobId, step),
 });
 
 export const finishStep = internalMutation({

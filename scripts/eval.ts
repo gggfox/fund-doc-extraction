@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { ConvexHttpClient } from "convex/browser";
 import { CONFIG } from "../src/config";
 import { evalCase, type CaseResult, type GoldenCase } from "../src/lib/evalRun";
-import { buildReport, gateReport, toBaseline, type Baseline, type RunReport } from "../src/lib/evalReport";
+import { buildReport, gateReport, parseBaseline, toBaseline, type RunReport } from "../src/lib/evalReport";
 import { checkLabelQuotes, loadGoldenCases, loadLabelFiles } from "../src/lib/goldenLoad";
 import { openRouterClient, type LlmClient } from "../src/lib/llm";
 import { parsePdf } from "../src/lib/parse";
@@ -107,7 +107,7 @@ if (flags.has("--update-baseline")) {
   console.log(`Wrote ${baselinePath}.`);
 }
 
-const baseline = !local && !live && existsSync(baselinePath) ? (JSON.parse(readFileSync(baselinePath, "utf8")) as Baseline) : null;
+const baseline = !local && !live && existsSync(baselinePath) ? parseBaseline(readFileSync(baselinePath, "utf8")) : null;
 const problems = local ? localGate(results) : gateReport(report, baseline);
 const blocking = local ? problems.filter((p) => !p.includes("gate skipped")) : problems;
 for (const p of problems) console.log(`GATE ${blocking.includes(p) ? "FAIL" : "NOTE"}: ${p}`);

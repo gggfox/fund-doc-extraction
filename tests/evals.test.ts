@@ -2,12 +2,13 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { evalCase, recordedClient, type GoldenCase } from "../src/lib/evalRun";
-import { buildReport, diffReports, gateReport, toBaseline, type Baseline } from "../src/lib/evalReport";
+import { buildReport, diffReports, gateReport, parseBaseline, toBaseline } from "../src/lib/evalReport";
 import { scoreLabel, scoreLabels, scoreMetrics, sumScores, valuesEqual } from "../src/lib/evalScore";
 import { readEnv } from "../src/lib/env";
 import { checkLabelQuotes, loadGoldenCases, loadLabelFiles } from "../src/lib/goldenLoad";
 import { GoldenCaseSchema, labelsOf, splitPages } from "../src/lib/labels";
 import { safeEqual } from "../src/lib/safeEqual";
+import { setByPath } from "../src/lib/paths";
 
 const cases = loadGoldenCases("fixtures/eval");
 const byName = (n: string) => cases.find((c) => c.name === n)!;
@@ -121,7 +122,7 @@ describe("eval run", () => {
 
   it("lowers precision when the model guesses a value for a missing field", async () => {
     const c = structuredClone<GoldenCase>(byName("lpa-terms-not-stated"));
-    (c.llm["lpa"] as any).carry_pct = { value: 20, status: "found", evidence: { quote: "ten (10) years", page: 2 }, confidence: 0.9 };
+    setByPath(c.llm["lpa"], "carry_pct", { value: 20, status: "found", evidence: { quote: "ten (10) years", page: 2 }, confidence: 0.9 });
     const r = await evalCase(c);
     expect(r.perField["carry_pct"]).toMatchObject({ predicted: 1, correct: 0, abstainOk: 0 });
     expect(r.issueCodes).toEqual(expect.arrayContaining(["value_not_in_quote"]));
@@ -129,9 +130,8 @@ describe("eval run", () => {
 
   it("flags a quote that is not on its page and lowers precision for a wrong value", async () => {
     const c = structuredClone<GoldenCase>(lpa);
-    const doc = c.llm["lpa"] as any;
-    doc.carry_pct.value = 25;
-    doc.hurdle_pct.evidence.quote = "A sentence that the document does not have at all.";
+    setByPath(c.llm["lpa"], "carry_pct.value", 25);
+    setByPath(c.llm["lpa"], "hurdle_pct.evidence.quote", "A sentence that the document does not have at all.");
     const r = await evalCase(c);
     expect(r.status).toBe("needs_review");
     expect(r.issueCodes).toEqual(expect.arrayContaining(["value_not_in_quote", "quote_not_on_page"]));
@@ -165,7 +165,7 @@ describe("report, gate and diff", () => {
 
   it("passes the committed baseline", async () => {
     const report = buildReport(await Promise.all(cases.map((c) => evalCase(c))));
-    const baseline = JSON.parse(readFileSync("fixtures/baseline/ci.json", "utf8")) as Baseline;
+    const baseline = parseBaseline(readFileSync("fixtures/baseline/ci.json", "utf8"));
     expect(gateReport(report, baseline)).toEqual([]);
     expect(baseline.perField["carry_pct"]?.precision).toBe(1);
   });
@@ -173,7 +173,7 @@ describe("report, gate and diff", () => {
   it("fails the gate when precision drops below the baseline", async () => {
     const good = buildReport([await evalCase(lpa)]);
     const bad = structuredClone<GoldenCase>(lpa);
-    (bad.llm["lpa"] as any).hurdle_pct.value = 9;
+    setByPath(bad.llm["lpa"], "hurdle_pct.value", 9);
     const worse = buildReport([await evalCase(bad)]);
     const problems = gateReport(worse, toBaseline(good));
     expect(problems.some((p) => p.startsWith("hurdle_pct: precision dropped from 1 to 0"))).toBe(true);
@@ -195,7 +195,7 @@ describe("report, gate and diff", () => {
   it("lists the differences from the previous run", async () => {
     const good = buildReport([await evalCase(lpa)]);
     const bad = structuredClone<GoldenCase>(lpa);
-    (bad.llm["lpa"] as any).carry_pct.value = 25;
+    setByPath(bad.llm["lpa"], "carry_pct.value", 25);
     const worse = buildReport([await evalCase(bad)]);
     expect(diffReports(null, good)).toEqual([]);
     expect(diffReports(good, good)).toEqual([]);

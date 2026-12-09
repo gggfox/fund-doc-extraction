@@ -1,4 +1,4 @@
-import type { Classification, DocType, Issue, ReviewStatus } from "../types";
+import type { Classification, DocType, ExtractableDocType, Issue, ReviewStatus } from "../types";
 import type { GuardResult } from "../guards";
 import type { LlmUsage } from "../llm";
 
@@ -51,18 +51,18 @@ export type StoreIn = {
   status: ReviewStatus;
   validationRetries: number;
 };
-export type StoreOut = { runId: string };
+export type StoreOut<R extends string = string> = { runId: R };
 export type EvaluateOut = { checked: number; correct: number; precision: number | null } | null;
 
-export interface StageOps {
-  ingest(jobId: string): Promise<unknown>;
-  scan(jobId: string): Promise<ScanOut>;
-  parse(jobId: string): Promise<ParseOut>;
-  classify(jobId: string): Promise<ClassifyOut>;
-  evidence(jobId: string, docType: DocType): Promise<EvidenceOut>;
-  extract(jobId: string, docType: DocType, context: string): Promise<ExtractOut>;
-  verify(jobId: string, docType: DocType, doc: Record<string, unknown>): Promise<VerifyOut>;
-  review(jobId: string, issues: Issue[]): Promise<ReviewOut>;
-  store(jobId: string, input: StoreIn): Promise<StoreOut>;
-  evaluate(jobId: string, runId: string): Promise<EvaluateOut>;
+export interface StageOps<J extends string = string, R extends string = string> {
+  ingest(jobId: J): Promise<unknown>;
+  scan(jobId: J): Promise<ScanOut>;
+  parse(jobId: J): Promise<ParseOut>;
+  classify(jobId: J): Promise<ClassifyOut>;
+  evidence(jobId: J, docType: ExtractableDocType): Promise<EvidenceOut>;
+  extract(jobId: J, docType: ExtractableDocType, context: string): Promise<ExtractOut>;
+  verify(jobId: J, docType: ExtractableDocType, doc: Record<string, unknown>): Promise<VerifyOut>;
+  review(jobId: J, issues: Issue[]): Promise<ReviewOut>;
+  store(jobId: J, input: StoreIn): Promise<StoreOut<R>>;
+  evaluate(jobId: J, runId: R): Promise<EvaluateOut>;
 }

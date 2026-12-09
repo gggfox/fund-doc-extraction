@@ -20,7 +20,7 @@ export async function parseWithDocling(
   for (let attempt = 0; attempt <= doclingHttpRetries; attempt++) {
     if (attempt > 0) await sleep(doclingRetryBaseMs * 2 ** (attempt - 1));
     const form = new FormData();
-    form.append("file", new Blob([data as BlobPart], { type: "application/pdf" }), "document.pdf");
+    form.append("file", new Blob([new Uint8Array(data)], { type: "application/pdf" }), "document.pdf");
     let res: Response;
     try {
       res = await fetchFn(`${cfg.url}/parse`, {

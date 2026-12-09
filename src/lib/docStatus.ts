@@ -33,10 +33,12 @@ export type DocEvent =
   | { type: "RETRY" }
   | { type: "RERUN" };
 
+const sampleEvent = (): DocEvent => ({ type: "RETRY" });
+
 const clean = ({ event }: { event: DocEvent }) => !("issueCount" in event) || event.issueCount === 0;
 
 export const docStatusMachine = setup({
-  types: { events: {} as DocEvent },
+  types: { events: sampleEvent() },
   guards: { clean },
 }).createMachine({
   id: "docStatus",

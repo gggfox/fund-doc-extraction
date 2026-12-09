@@ -21,7 +21,7 @@ Each layer imports only the layers below it. `eslint.config.js` enforces this wi
 5. Use `??` for a default value. Do not use `||`.
 6. A `switch` on a union covers each case.
 7. Do not read `process.env` in app code. Use `src/lib/env.ts`, `convex/env.ts` or `scripts/env.ts`.
-8. Do not add a type cast (`as Type`) to new code. Narrow with a type guard or a Zod parser. `as const` and `satisfies` are allowed. Old casts remain until the cast-ban issue closes.
+8. Do not write a type cast (`as Type`). Narrow with a type guard or a Zod parser. `as const` and `satisfies` are allowed. `npm run lint` fails on a cast, also in tests.
 9. Write comments only for a reason that the code cannot show. `npm run comment-ratchet` fails when a file has more comments than `tests/commentRatchet.baseline.json`. After you delete comments, run `npx tsx scripts/comment-ratchet.ts --update`. Never add an entry.
 
 ## Hooks

@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { CONFIG } from "../src/config";
+import { CONFIG, schemaVersionOf } from "../src/config";
 import type { Stage } from "../src/lib/stages/types";
 import { ZERO_USAGE } from "../src/lib/llm";
 import { evaluateStage } from "../src/lib/stages/logic";
@@ -7,7 +7,7 @@ import { collectFields, fieldGuards } from "../src/lib/verify";
 import { guard, type GuardResult } from "../src/lib/guards";
 import { runKey } from "../src/lib/runKey";
 import { reviewStatus } from "../src/lib/review";
-import type { Issue } from "../src/lib/types";
+import { parseIssues, type Issue } from "../src/lib/types";
 import { convexEnv } from "./env";
 import { buildEvent, instrument, type Enricher, type WideEvent } from "../src/lib/wideEvent";
 import { internal } from "./_generated/api";
@@ -127,7 +127,7 @@ export const savePages = internalMutation({
 export const review = internalMutation({
   args: { jobId: v.id("jobs"), issues: v.any() },
   handler: (ctx, { jobId, issues }) => mutationStep(ctx, "review", jobId, async (enrich) => {
-    const list = issues as Issue[];
+    const list = parseIssues(issues);
     const status = reviewStatus(list);
     enrich({ review: { status, issue_count: list.length } });
     await sendDocEvent(ctx, jobId, { type: "REVIEWED", issueCount: list.length });
@@ -169,7 +169,7 @@ export const store = internalMutation({
   handler: (ctx, { jobId, validationRetries, ...result }) => mutationStep(ctx, "store", jobId, async (enrich, guards) => {
     const job = await ctx.db.get(jobId);
     if (!job) throw new Error("Job not found.");
-    const schemaVersions = CONFIG.versions.schema as Record<string, number>;
+    const issues = parseIssues(result.issues);
     const idempotencyKey = runKey(job.sha256, result.docType);
     const prior = await ctx.db
       .query("extractionRuns")
@@ -185,7 +185,7 @@ export const store = internalMutation({
       jobId,
       docType: result.docType,
       promptVersion: CONFIG.versions.prompt,
-      schemaVersion: schemaVersions[result.docType] ?? 0,
+      schemaVersion: schemaVersionOf(result.docType),
       models: CONFIG.models,
       status: result.status,
       classification: result.classification,
@@ -194,7 +194,7 @@ export const store = internalMutation({
       usage: job.usage ?? ZERO_USAGE,
       validationRetries,
     });
-    const evidenceRows = await insertFieldEvidence(ctx, { runId, jobId, fields: result.fields, issues: result.issues as Issue[] });
+    const evidenceRows = await insertFieldEvidence(ctx, { runId, jobId, fields: result.fields, issues });
     await ctx.db.patch(jobId, {
       docType: result.docType,
       classification: result.classification,
@@ -205,8 +205,7 @@ export const store = internalMutation({
       error: undefined,
     });
     const usage = job.usage ?? ZERO_USAGE;
-    const issues = result.issues as Issue[];
-    const schemaVersion = schemaVersions[result.docType] ?? 0;
+    const schemaVersion = schemaVersionOf(result.docType);
     enrich({ run: { id: runId }, field_evidence_rows: evidenceRows });
     const run = buildEvent(
       {
