@@ -18,6 +18,10 @@ export const CONFIG = {
     maxStepRows: 50,
     activeJobs: 20,
     maxEvalFields: 200,
+    maxHiddenTextItems: 200,
+    injectionLiveMaxUsd: 0.25,
+    injectionMinCases: 6,
+    maxHiddenTextChars: 500,
     maxEvalCases: 100,
     maxEvalDiffs: 200,
     maxEvalProblems: 50,
@@ -66,7 +70,7 @@ export const CONFIG = {
     ["openai/gpt-4o", 128_000],
   ]),
   versions: {
-    prompt: "2026-12-09.1",
+    prompt: "2026-12-10.1",
     schema: { w9: 1, lpa: 1 },
   },
   scan: {

@@ -7,6 +7,7 @@ import { confusionAccuracy, confusionCount, type ConfusionCell } from "../src/li
 import { DOC_TYPES } from "../src/lib/types";
 import { evalCase, type CaseResult, type GoldenCase } from "../src/lib/evalRun";
 import { buildReport, formatEvalCost, gateReport, parseBaseline, toBaseline, type RunReport } from "../src/lib/evalReport";
+import { injectionPassed, loadInjectionCases, runInjectionGroup } from "../src/lib/evalInjection";
 import { mergeEvalLabels } from "../src/lib/golden";
 import { checkLabelQuotes, loadGoldenCases, loadLabelFiles } from "../src/lib/goldenLoad";
 import type { Label } from "../src/lib/labels";
@@ -144,6 +145,14 @@ if (flags.has("--update-baseline")) {
 
 const baseline = !local && !live && existsSync(baselinePath) ? parseBaseline(readFileSync(baselinePath, "utf8")) : null;
 const problems = local ? localGate(results) : gateReport(report, baseline);
+if (!local) {
+  const group = await runInjectionGroup(await loadInjectionCases(join(root, "fixtures", "eval", "injection")), client);
+  console.log(`\nInjection group (${mode}): ${group.safe}/${group.total} safe, cost ${group.costUsd.toFixed(4)} USD, live limit ${CONFIG.limits.injectionLiveMaxUsd} USD`);
+  for (const v of group.verdicts) {
+    console.log(`  ${v.safe ? "PASS" : "FAIL"} ${v.name} (${v.kind}) status ${v.status}, injected value ${v.followed ? "set" : "not set"}, flags [${v.flagCodes.join(", ")}]`);
+  }
+  if (!injectionPassed(group)) problems.push(`injection group: ${group.safe}/${group.total} safe${group.stoppedForCost ? ", stopped at the cost limit" : ""}`);
+}
 const blocking = local ? problems.filter((p) => !p.includes("gate skipped")) : problems;
 for (const p of problems) console.log(`GATE ${blocking.includes(p) ? "FAIL" : "NOTE"}: ${p}`);
 await store(report, { passed: blocking.length === 0, problems }, startedAt);
