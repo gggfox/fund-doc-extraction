@@ -1,4 +1,5 @@
 import { addUsage, ZERO_USAGE, type LlmClient, type LlmUsage } from "../llm";
+import { DEFAULT_MODEL_SETTINGS, type ModelSettings } from "../modelConfig";
 import { reviewStatus } from "../review";
 import { pagesIn, planSplit, type PageRange } from "../packet";
 import type { Issue, Page } from "../types";
@@ -17,7 +18,7 @@ export function memoryOps(
   pages: Page[],
   llm: LlmClient,
   cases: CorrectedCase[] = [],
-  parseIssues: Issue[] = [],
+  { parseIssues = [], settings = DEFAULT_MODEL_SETTINGS }: { parseIssues?: Issue[]; settings?: ModelSettings } = {},
 ): StageOps & { state: MemoryState } {
   const state: MemoryState = { usage: ZERO_USAGE, runs: [], calls: [], children: [] };
   const mark = (name: string) => state.calls.push(name);
@@ -44,7 +45,7 @@ export function memoryOps(
     },
     async classify() {
       mark("classify");
-      const r = await classifyStage(pages, llm, { used: state.usage });
+      const r = await classifyStage(pages, llm, { used: state.usage, settings });
       if (r.ok) state.usage = addUsage(state.usage, r.usage);
       return r;
     },
@@ -55,7 +56,7 @@ export function memoryOps(
     },
     async extract(_id, docType, context) {
       mark("extract");
-      const r = await extractStage(context, docType, llm, { used: state.usage });
+      const r = await extractStage(context, docType, llm, { used: state.usage, settings });
       if (r.ok) state.usage = addUsage(state.usage, r.usage);
       return r;
     },

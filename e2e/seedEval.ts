@@ -30,7 +30,15 @@ const field = (path: string, predicted: number, correct: number) => ({
   pageAccuracy: null,
 });
 
+export const SEED_MODELS = { classify: "openai/gpt-4o-mini", extract: "openai/gpt-4o" };
+export const OTHER_MODELS = { classify: "typesafe/jev-router", extract: "openai/gpt-4o" };
+
 export async function seedEvalRun(): Promise<void> {
+  await recordRun(OTHER_MODELS);
+  await recordRun(SEED_MODELS);
+}
+
+async function recordRun(models: { classify: string; extract: string }): Promise<void> {
   const report = buildReport([]);
   const perField = [field("legal_name", 4, 4), field(WRONG_FIELD, 4, 3)];
   const confusion = buildConfusion([
@@ -48,6 +56,7 @@ export async function seedEvalRun(): Promise<void> {
     mode: "recorded",
     promptVersion: "e2e",
     schemaVersions: { w9: 1 },
+    models,
     perField,
     total: { ...report.total, labels: 8, expected: 8, predicted: 8, correct: 7, precision: 7 / 8, recall: 7 / 8, accuracy: 7 / 8 },
     cases: [],

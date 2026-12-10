@@ -78,6 +78,8 @@ export const vEvalDiff = v.object({
   after: v.union(v.number(), v.string(), v.null()),
 });
 
+export const vModelSet = v.object({ classify: v.string(), extract: v.string() });
+
 export const vEvalLayer = v.union(v.literal("ci"), v.literal("local"));
 export const vEvalMode = v.union(v.literal("recorded"), v.literal("live"));
 
@@ -128,7 +130,7 @@ export default defineSchema({
     schemaVersion: v.number(),
     promptHash: v.optional(v.string()),
     schemaHash: v.optional(v.string()),
-    models: v.object({ classify: v.string(), extract: v.string() }),
+    models: vModelSet,
     status: v.union(v.literal("complete"), v.literal("needs_review")),
     classification: v.any(),
     fields: v.any(),
@@ -177,6 +179,7 @@ export default defineSchema({
     mode: vEvalMode,
     promptVersion: v.string(),
     schemaVersions: v.record(v.string(), v.number()),
+    models: v.optional(vModelSet),
     perField: v.array(vEvalField),
     total: vEvalTotal,
     cases: v.array(vEvalCase),

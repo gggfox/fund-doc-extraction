@@ -11,6 +11,7 @@ import { Tile } from "../kit/Tile";
 import { ConfusionMatrix } from "./ConfusionMatrix";
 import { FieldsPanel } from "./FieldsPanel";
 import { GoldenSlot } from "./GoldenSlot";
+import { ModelsPanel } from "./ModelsPanel";
 import { TrendPanel } from "./TrendPanel";
 
 const E = COPY.evals;
@@ -25,6 +26,7 @@ function RunMeta({ run }: { run: EvalOverview }) {
       <span>{E.run.layer[run.layer]}, {E.run.mode[run.mode].toLowerCase()}</span>
       <span>prompt <code>{run.promptVersion}</code></span>
       <span>schema <code>{versions}</code></span>
+      {run.models && <span>models <code>{run.models.classify}</code> <code>{run.models.extract}</code></span>}
       <span>commit <code>{run.gitSha.slice(0, 7)}</code></span>
     </div>
   );
@@ -59,10 +61,17 @@ function Body({ run }: { run: EvalOverview }) {
         <ConfusionMatrix confusion={run.confusion} />
         <FieldsPanel fields={run.fields} />
         <TrendPanel trend={run.trend} />
+        <ModelsSlot />
         <GoldenSlot />
       </div>
     </>
   );
+}
+
+function ModelsSlot() {
+  const rows = useQuery(api.evals.byModel);
+  if (rows === undefined || rows.length === 0) return null;
+  return <ModelsPanel rows={rows} />;
 }
 
 export function EmptyState() {

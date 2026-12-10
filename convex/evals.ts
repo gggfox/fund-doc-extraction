@@ -1,12 +1,14 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
 import { CONFUSION_CELLS } from "../src/lib/evalConfusion";
+import { compareModels } from "../src/lib/evalModels";
 import { buildOverview } from "../src/lib/evalOverview";
 import { diffReports } from "../src/lib/evalReport";
+import { ModelSetSchema } from "../src/lib/modelConfig";
 import { safeEqual } from "../src/lib/safeEqual";
 import { mutation, query } from "./_generated/server";
 import { convexEnv } from "./env";
-import { vEvalCase, vEvalConfusion, vEvalField, vEvalLayer, vEvalMode, vEvalTotal } from "./schema";
+import { vEvalCase, vEvalConfusion, vEvalField, vEvalLayer, vEvalMode, vEvalTotal, vModelSet } from "./schema";
 
 export const record = mutation({
   args: {
@@ -17,6 +19,7 @@ export const record = mutation({
     mode: vEvalMode,
     promptVersion: v.string(),
     schemaVersions: v.record(v.string(), v.number()),
+    models: v.optional(vModelSet),
     perField: v.array(vEvalField),
     total: vEvalTotal,
     cases: v.array(vEvalCase),
@@ -31,6 +34,7 @@ export const record = mutation({
     const expected = convexEnv().EVAL_INGEST_TOKEN;
     if (!expected) throw new Error("EVAL_INGEST_TOKEN is not set in the Convex environment.");
     if (!safeEqual(token, expected)) throw new Error("Invalid eval ingest token.");
+    if (run.models) ModelSetSchema.parse(run.models);
     if (run.perField.length > CONFIG.limits.maxEvalFields) throw new Error("Too many fields in the eval run.");
     if (run.cases.length > CONFIG.limits.maxEvalCases) throw new Error("Too many cases in the eval run.");
     if ((run.confusion?.length ?? 0) > CONFUSION_CELLS) throw new Error("Too many confusion cells in the eval run.");
@@ -63,6 +67,7 @@ export const list = query({
       mode: r.mode,
       promptVersion: r.promptVersion,
       schemaVersions: r.schemaVersions,
+      models: r.models ?? null,
       precision: r.total.precision,
       recall: r.total.recall,
       accuracy: r.total.accuracy,
@@ -86,6 +91,14 @@ export const overview = query({
       .order("desc")
       .take(CONFIG.limits.evalTrend + 1);
     return buildOverview(latest, sameKind, CONFIG.limits.evalTrend);
+  },
+});
+
+export const byModel = query({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("evalRuns").order("desc").take(CONFIG.limits.listEvalRuns);
+    return compareModels(rows, CONFIG.limits.evalModelRows);
   },
 });
 

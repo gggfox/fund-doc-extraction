@@ -1,12 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { buildConfusion } from "../src/lib/evalConfusion";
+import { compareModels, modelSetCount } from "../src/lib/evalModels";
 import { buildOverview, fieldViews, type OverviewRun } from "../src/lib/evalOverview";
 import type { FieldRow } from "../src/lib/evalReport";
 import { formatPercent } from "../src/lib/percent";
 import { ConfusionMatrix } from "../src/ui/evals/ConfusionMatrix";
 import { EmptyState } from "../src/ui/evals/EvalsPage";
 import { FieldsPanel } from "../src/ui/evals/FieldsPanel";
+import { ModelsPanel } from "../src/ui/evals/ModelsPanel";
 import { TrendPanel } from "../src/ui/evals/TrendPanel";
 
 const field = (path: string, predicted: number, correct: number): FieldRow => ({
@@ -110,5 +112,46 @@ describe("evals page parts", () => {
     expect(renderToStaticMarkup(<TrendPanel trend={o.trend} />)).toContain("100%");
     expect(renderToStaticMarkup(<TrendPanel trend={o.trend.slice(0, 1)} />)).toContain("Only one run");
     expect(renderToStaticMarkup(<EmptyState />)).toContain("No eval run yet");
+  });
+});
+
+describe("eval runs per model", () => {
+  const withModels = (id: string, startedAt: number, precision: number, extract?: string): OverviewRun => ({
+    ...run(id, startedAt, precision),
+    ...(extract ? { models: { classify: "openai/gpt-4o-mini", extract } } : {}),
+  });
+
+  it("keeps the latest run of each model set and counts the runs", () => {
+    const rows = compareModels(
+      [withModels("r4", 4, 0.9, "vendor/b"), withModels("r3", 3, 0.8, "openai/gpt-4o"), withModels("r2", 2, 0.5, "vendor/b"), withModels("r1", 1, 0.4)],
+      8,
+    );
+    expect(rows.map((r) => [r.runId, r.runs, r.precision])).toEqual([["r4", 2, 0.9], ["r3", 1, 0.8], ["r1", 1, 0.4]]);
+    expect(rows[2]?.models).toBeNull();
+    expect(rows[0]?.classifyAccuracy).toBe(0.5);
+    expect(modelSetCount(rows)).toBe(3);
+  });
+
+  it("keeps runs of other layers or modes apart and limits the rows", () => {
+    const live = { ...withModels("r2", 2, 0.7, "vendor/b"), layer: "local" as const, mode: "live" as const };
+    expect(compareModels([live, withModels("r1", 1, 0.9, "vendor/b")], 8)).toHaveLength(2);
+    expect(compareModels([withModels("r3", 3, 1, "vendor/c"), withModels("r2", 2, 1, "vendor/b"), withModels("r1", 1, 1, "vendor/c")], 1)).toEqual([
+      expect.objectContaining({ runId: "r3", runs: 2 }),
+    ]);
+  });
+
+  it("renders the models panel and asks for a second model set", () => {
+    const one = renderToStaticMarkup(<ModelsPanel rows={compareModels([withModels("r1", 1, 0.9, "vendor/b")], 8)} />);
+    expect(one).toContain("vendor/b");
+    expect(one).toContain("--extract-model");
+    const two = renderToStaticMarkup(<ModelsPanel rows={compareModels([withModels("r2", 2, 0.9, "vendor/b"), withModels("r1", 1, 0.9)], 8)} />);
+    expect(two).toContain("Not recorded");
+    expect(two).not.toContain("--extract-model");
+  });
+
+  it("shows the models of the last run in the overview", () => {
+    const latest = withModels("r1", 1, 1, "vendor/b");
+    expect(buildOverview(latest, [latest], 12).models?.extract).toBe("vendor/b");
+    expect(buildOverview(run("r0", 0, 1), [run("r0", 0, 1)], 12).models).toBeNull();
   });
 });

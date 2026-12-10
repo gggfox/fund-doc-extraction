@@ -29,6 +29,7 @@ export const CONFIG = {
     maxEvalProblems: 50,
     listEvalRuns: 30,
     evalTrend: 12,
+    evalModelRows: 8,
     classifyPages: 2,
     classifyChars: 6_000,
     maxOutputTokens: 4_000,

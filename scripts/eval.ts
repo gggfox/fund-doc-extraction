@@ -12,7 +12,9 @@ import { mergeEvalLabels } from "../src/lib/golden";
 import { PROMPT_VERSIONS } from "../src/lib/versions";
 import { checkLabelQuotes, loadGoldenCases, loadLabelFiles } from "../src/lib/goldenLoad";
 import type { Label } from "../src/lib/labels";
+import { openRouterBaseUrl } from "../src/lib/env";
 import { openRouterClient, type LlmClient } from "../src/lib/llm";
+import { lookupOpenRouterModel, parseModelFlags, resolveModelSettings, type ModelSettings } from "../src/lib/modelConfig";
 import { parsePdf } from "../src/lib/parse";
 import { api } from "../convex/_generated/api";
 import { scriptEnv } from "./env";
@@ -26,6 +28,8 @@ const mode = live ? "live" : "recorded";
 const key = scriptEnv.OPENROUTER_API_KEY;
 if (live && !key) throw new Error(`${local ? "--local" : "--live"} needs OPENROUTER_API_KEY in the environment.`);
 const client: LlmClient | undefined = live && key ? openRouterClient(key) : undefined;
+const modelFlags = parseModelFlags(process.argv.slice(2));
+if (modelFlags.length > 0 && !live) throw new Error("A model flag needs --live or --local. Recorded answers do not change with the model.");
 
 const pct = (n: number | null) => (n === null ? "n/a" : `${(n * 100).toFixed(0)}%`);
 const baselinePath = join(root, "fixtures", "baseline", "ci.json");
@@ -42,6 +46,16 @@ async function labelsFor(sample: string, fileLabels: Label[]): Promise<Label[]> 
     console.log(`LABELS ${sample}: Convex did not answer (${e instanceof Error ? e.message : String(e)}). Using the file labels.`);
     return fileLabels;
   }
+}
+
+async function modelSettings(): Promise<ModelSettings> {
+  const base = openRouterBaseUrl(scriptEnv) ?? CONFIG.openRouterBaseUrl;
+  const rows = [];
+  for (const { step, model } of modelFlags) {
+    const found = await lookupOpenRouterModel(base, model);
+    rows.push({ step, model: found.id, contextTokens: found.contextTokens });
+  }
+  return resolveModelSettings(rows);
 }
 
 async function localCases(): Promise<GoldenCase[]> {
@@ -93,7 +107,7 @@ function localGate(results: CaseResult[]): string[] {
   return out;
 }
 
-async function store(report: RunReport, gate: { passed: boolean; problems: string[] }, startedAt: number): Promise<void> {
+async function store(report: RunReport, gate: { passed: boolean; problems: string[] }, startedAt: number, settings: ModelSettings): Promise<void> {
   const url = scriptEnv.CONVEX_URL;
   const token = scriptEnv.EVAL_INGEST_TOKEN;
   if (!url || !token) return;
@@ -111,6 +125,7 @@ async function store(report: RunReport, gate: { passed: boolean; problems: strin
     mode,
     promptVersion: PROMPT_VERSIONS,
     schemaVersions: CONFIG.versions.schema,
+    models: settings.models,
     perField: report.perField,
     total: report.total,
     cases: report.cases,
@@ -125,11 +140,13 @@ async function store(report: RunReport, gate: { passed: boolean; problems: strin
 }
 
 const startedAt = Date.now();
+const settings = await modelSettings();
+console.log(`Models: classify ${settings.models.classify}, extract ${settings.models.extract}`);
 const cases = local ? await localCases() : loadGoldenCases(join(root, "fixtures", "eval"));
 const results: CaseResult[] = [];
 const splitProblems: string[] = [];
 for (const c of cases) {
-  const golden = await evalGolden(c, client);
+  const golden = await evalGolden(c, client, Date.now, settings);
   for (const r of golden.results) printResult(r);
   results.push(...golden.results);
   splitProblems.push(...golden.problems);
@@ -158,5 +175,5 @@ if (!local) {
 }
 const blocking = local ? problems.filter((p) => !p.includes("gate skipped")) : problems;
 for (const p of problems) console.log(`GATE ${blocking.includes(p) ? "FAIL" : "NOTE"}: ${p}`);
-await store(report, { passed: blocking.length === 0, problems }, startedAt);
+await store(report, { passed: blocking.length === 0, problems }, startedAt, settings);
 process.exit(blocking.length > 0 ? 1 : 0);
