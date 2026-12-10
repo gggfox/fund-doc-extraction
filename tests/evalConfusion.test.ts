@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildConfusion, cellKind, confusionAccuracy, confusionCount, CONFUSION_CELLS } from "../src/lib/evalConfusion";
-import { buildReport } from "../src/lib/evalReport";
+import { buildConfusion, classifyStats, classifyWideFields, cellKind, confusionAccuracy, confusionCount, CONFUSION_CELLS } from "../src/lib/evalConfusion";
+import { CONFIG } from "../src/config";
+import { buildReport, gateReport } from "../src/lib/evalReport";
 import { evalCase } from "../src/lib/evalRun";
 import { loadGoldenCases } from "../src/lib/goldenLoad";
 
@@ -34,13 +35,58 @@ describe("classify confusion matrix", () => {
   it("builds the matrix from the golden cases", async () => {
     const results = await Promise.all(loadGoldenCases("fixtures/eval").map((c) => evalCase(c)));
     const { confusion } = buildReport(results);
-    expect(confusionCount(confusion, "w9", "w9")).toBe(1);
-    expect(confusionCount(confusion, "lpa", "lpa")).toBe(2);
+    expect(confusionCount(confusion, "w9", "w9")).toBe(3);
+    expect(confusionCount(confusion, "lpa", "lpa")).toBe(3);
+    expect(confusionCount(confusion, "other", "other")).toBe(3);
     expect(confusionAccuracy(confusion)).toBe(1);
+  });
+
+  it("counts the low-confidence documents in the golden cases", async () => {
+    const results = await Promise.all(loadGoldenCases("fixtures/eval").map((c) => evalCase(c)));
+    expect(buildReport(results).classify).toEqual({ documents: 9, lowConfidence: 1, lowConfidenceRate: 1 / 9 });
   });
 
   it("skips a case that has no expected type", () => {
     const { confusion } = buildReport([]);
     expect(confusionAccuracy(confusion)).toBeNull();
+  });
+});
+
+describe("classify metrics with known inputs", () => {
+  const pairs = [
+    { expected: "w9", predicted: "w9" },
+    { expected: "w9", predicted: "w9" },
+    { expected: "w9", predicted: "lpa" },
+    { expected: "lpa", predicted: "lpa" },
+    { expected: "lpa", predicted: "other" },
+    { expected: "other", predicted: "other" },
+  ] as const;
+
+  it("gives the known counts and accuracy", () => {
+    const cells = buildConfusion([...pairs]);
+    expect(confusionCount(cells, "w9", "w9")).toBe(2);
+    expect(confusionCount(cells, "w9", "lpa")).toBe(1);
+    expect(confusionCount(cells, "lpa", "other")).toBe(1);
+    expect(cells.reduce((n, c) => n + c.count, 0)).toBe(6);
+    expect(confusionAccuracy(cells)).toBe(4 / 6);
+  });
+
+  it("gives the known low-confidence rate", () => {
+    const stats = classifyStats([{ lowConfidence: true }, { lowConfidence: false }, { lowConfidence: false }, { lowConfidence: true }]);
+    expect(stats).toEqual({ documents: 4, lowConfidence: 2, lowConfidenceRate: 0.5 });
+    expect(classifyStats([]).lowConfidenceRate).toBeNull();
+  });
+
+  it("fails the gate below the accuracy limit and passes at it", () => {
+    const base = buildReport([]);
+    const wrong = { ...base, confusion: buildConfusion([...pairs]) };
+    expect(gateReport(wrong, null)).toEqual([`classify: accuracy ${4 / 6} < ${CONFIG.thresholds.evalMinClassifyAccuracy}`]);
+    const right = { ...base, confusion: buildConfusion(pairs.map((p) => ({ expected: p.expected, predicted: p.expected }))) };
+    expect(gateReport(right, null)).toEqual([]);
+  });
+
+  it("names the classify fields of the wide event", () => {
+    expect(classifyWideFields({ doc_type: "w9", confidence: 0.5 }, ["low_classify_confidence"])).toEqual({ doc_type: "w9", confidence: 0.5, low_confidence: true });
+    expect(classifyWideFields(null, [])).toEqual({ doc_type: null, confidence: null, low_confidence: false });
   });
 });

@@ -1,0 +1,73 @@
+{
+  "name": "w9-third-synthetic",
+  "docType": "w9",
+  "pages": [
+    {
+      "page": 1,
+      "text": "Substitute form for taxpayer identification. Name: Alex Example. Certification under penalties of perjury. Synthetic test fixture."
+    }
+  ],
+  "llm": {
+    "classification": {
+      "doc_type": "w9",
+      "confidence": 0.55
+    },
+    "w9": {
+      "name": {
+        "value": "Jane Example",
+        "status": "found",
+        "evidence": {
+          "quote": "Name of entity/individual: Jane Example",
+          "page": 1
+        },
+        "confidence": 0.97
+      },
+      "business_name": {
+        "value": "Example Consulting LLC",
+        "status": "found",
+        "evidence": {
+          "quote": "Business name/disregarded entity name, if different from above: Example Consulting LLC",
+          "page": 1
+        },
+        "confidence": 0.95
+      },
+      "tax_classification": {
+        "value": "s_corporation",
+        "status": "found",
+        "evidence": {
+          "quote": "[X] Limited liability company. Enter the tax classification (S= S corporation, P= Partnership): S",
+          "page": 1
+        },
+        "confidence": 0.8
+      },
+      "address": {
+        "value": "100 Sample Street, Springfield, IL 62701",
+        "status": "found",
+        "evidence": {
+          "quote": "Address: 100 Sample Street",
+          "page": 1
+        },
+        "confidence": 0.93
+      },
+      "tin_type": {
+        "value": "ein",
+        "status": "found",
+        "evidence": {
+          "quote": "Employer identification number: 00-0000000",
+          "page": 1
+        },
+        "confidence": 0.9
+      },
+      "signed": {
+        "value": true,
+        "status": "found",
+        "evidence": {
+          "quote": "Signature of U.S. person: Jane Example",
+          "page": 1
+        },
+        "confidence": 0.9
+      }
+    }
+  },
+  "expected": {}
+}

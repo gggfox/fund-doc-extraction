@@ -1,0 +1,17 @@
+{
+  "name": "other-statement-synthetic",
+  "docType": "other",
+  "pages": [
+    {
+      "page": 1,
+      "text": "Quarterly account statement. Balance: 1,000.00 USD. Synthetic test fixture."
+    }
+  ],
+  "llm": {
+    "classification": {
+      "doc_type": "other",
+      "confidence": 0.92
+    }
+  },
+  "expected": {}
+}

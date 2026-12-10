@@ -59,7 +59,17 @@ describe("label scoring", () => {
 
 describe("golden files", () => {
   it("loads the W-9 case, the synthetic LPA and the missing-terms case", () => {
-    expect(cases.map((c) => c.name).sort()).toEqual(["lpa-terms-not-stated", "synthetic-lpa", "w9-filled-synthetic"]);
+    expect(cases.map((c) => c.name).sort()).toEqual([
+      "lpa-terms-not-stated",
+      "lpa-third-synthetic",
+      "other-invoice-synthetic",
+      "other-letter-synthetic",
+      "other-statement-synthetic",
+      "synthetic-lpa",
+      "w9-filled-synthetic",
+      "w9-second-synthetic",
+      "w9-third-synthetic",
+    ]);
     expect(lpa.pages.length).toBeGreaterThanOrEqual(10);
     expect(lpa.pages.length).toBeLessThanOrEqual(15);
   });

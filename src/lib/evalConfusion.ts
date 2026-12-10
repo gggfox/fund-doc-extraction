@@ -31,3 +31,21 @@ export function cellKind(c: ConfusionCell): CellKind {
 export function confusionCount(cells: ConfusionCell[], expected: DocType, predicted: DocType): number {
   return cells.find((c) => c.expected === expected && c.predicted === predicted)?.count ?? 0;
 }
+
+export type ClassifyStats = { documents: number; lowConfidence: number; lowConfidenceRate: number | null };
+
+export function classifyStats(items: { lowConfidence: boolean }[]): ClassifyStats {
+  const lowConfidence = items.filter((i) => i.lowConfidence).length;
+  return { documents: items.length, lowConfidence, lowConfidenceRate: items.length === 0 ? null : lowConfidence / items.length };
+}
+
+export function classifyWideFields(
+  classification: { doc_type: string; confidence: number } | null,
+  issueCodes: string[],
+): { doc_type: string | null; confidence: number | null; low_confidence: boolean } {
+  return {
+    doc_type: classification?.doc_type ?? null,
+    confidence: classification?.confidence ?? null,
+    low_confidence: issueCodes.includes("low_classify_confidence"),
+  };
+}
