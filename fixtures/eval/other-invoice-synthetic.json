@@ -1,0 +1,17 @@
+{
+  "name": "other-invoice-synthetic",
+  "docType": "other",
+  "pages": [
+    {
+      "page": 1,
+      "text": "Invoice 1001. Bill to: Example Co. Amount due: 100.00 USD. Synthetic test fixture."
+    }
+  ],
+  "llm": {
+    "classification": {
+      "doc_type": "other",
+      "confidence": 0.97
+    }
+  },
+  "expected": {}
+}

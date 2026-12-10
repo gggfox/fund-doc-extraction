@@ -1,0 +1,44 @@
+{
+  "name": "lpa-third-synthetic",
+  "docType": "lpa",
+  "pages": [
+    {
+      "page": 1,
+      "text": "BRIDGE POINT CAPITAL III, L.P. Limited Partnership Agreement. Synthetic test fixture. Fictional."
+    }
+  ],
+  "llm": {
+    "classification": {
+      "doc_type": "lpa",
+      "confidence": 0.93
+    },
+    "lpa": {
+      "management_fee_schedule": [],
+      "carry_pct": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      },
+      "hurdle_pct": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      },
+      "side_letter_fee_pct": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      },
+      "mfn_clause_present": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      }
+    }
+  },
+  "expected": {}
+}

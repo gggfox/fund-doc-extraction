@@ -13,6 +13,7 @@ import { buildEvent, instrument, type Enricher, type WideEvent } from "../src/li
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
+import { classifyWideFields } from "../src/lib/evalConfusion";
 import { queueDepthFields } from "../src/lib/queue";
 import { activeSummary } from "./queue";
 import { canDocEvent } from "../src/lib/docStatus";
@@ -243,6 +244,7 @@ export const store = internalMutation({
           cached_tokens: usage.cachedTokens,
           cost_usd: usage.costUsd,
         },
+        classify: classifyWideFields(result.classification, issues.map((i) => i.code)),
         validation_retries: validationRetries,
         validation: { issue_count: issues.length, issue_codes: [...new Set(issues.map((i) => i.code))] },
       },

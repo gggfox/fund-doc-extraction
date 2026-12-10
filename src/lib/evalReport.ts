@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CONFIG } from "../config";
-import { buildConfusion, type ConfusionCell } from "./evalConfusion";
+import { buildConfusion, classifyStats, confusionAccuracy, type ClassifyStats, type ConfusionCell } from "./evalConfusion";
 import type { CaseResult } from "./evalRun";
 import { addScores, EMPTY_SCORE, scoreMetrics, sumScores, type LabelScore, type ScoreMetrics } from "./evalScore";
 
@@ -28,6 +28,7 @@ export type RunReport = {
   avgLatencyMs: number;
   maxLatencyMs: number;
   confusion: ConfusionCell[];
+  classify: ClassifyStats;
 };
 
 const row = (path: string, s: LabelScore): FieldRow => ({ path, ...s, ...scoreMetrics(s) });
@@ -69,6 +70,7 @@ export function buildReport(results: CaseResult[]): RunReport {
     avgLatencyMs: latencies.length === 0 ? 0 : latencies.reduce((a, b) => a + b, 0) / latencies.length,
     maxLatencyMs: Math.max(0, ...latencies),
     confusion: buildConfusion(results.flatMap((r) => (r.expectedType ? [{ expected: r.expectedType, predicted: r.predictedType }] : []))),
+    classify: classifyStats(results.map((r) => ({ lowConfidence: r.lowClassifyConfidence }))),
   };
 }
 
@@ -101,6 +103,9 @@ function caseProblems(report: RunReport): string[] {
     if (c.precision !== null && c.precision < evalMinPrecision) out.push(`${c.name}: precision ${c.precision} < ${evalMinPrecision}`);
     if (c.recall !== null && c.recall < evalMinRecall) out.push(`${c.name}: recall ${c.recall} < ${evalMinRecall}`);
   }
+  const accuracy = confusionAccuracy(report.confusion);
+  const { evalMinClassifyAccuracy } = CONFIG.thresholds;
+  if (accuracy !== null && accuracy < evalMinClassifyAccuracy) out.push(`classify: accuracy ${accuracy} < ${evalMinClassifyAccuracy}`);
   return out;
 }
 

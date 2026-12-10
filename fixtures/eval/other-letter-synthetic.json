@@ -1,0 +1,17 @@
+{
+  "name": "other-letter-synthetic",
+  "docType": "other",
+  "pages": [
+    {
+      "page": 1,
+      "text": "Dear investor, this letter confirms the date of the annual meeting. Synthetic test fixture."
+    }
+  ],
+  "llm": {
+    "classification": {
+      "doc_type": "other",
+      "confidence": 0.9
+    }
+  },
+  "expected": {}
+}

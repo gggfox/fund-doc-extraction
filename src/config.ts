@@ -87,6 +87,7 @@ export const CONFIG = {
     minQuoteSimilarity: 0.9,
     evalMinPrecision: 1,
     evalMinRecall: 0.8,
+    evalMinClassifyAccuracy: 0.9,
   },
   rules: {
     maxFeePct: 5,

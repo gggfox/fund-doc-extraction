@@ -20,6 +20,7 @@ export type CaseResult = {
   name: string;
   expectedType?: DocType;
   predictedType: DocType;
+  lowClassifyConfidence: boolean;
   status: string;
   statusOk: boolean;
   issues: number;
@@ -56,6 +57,7 @@ export async function evalCase(
     name: c.name,
     ...(c.docType ? { expectedType: c.docType } : {}),
     predictedType: result.docType,
+    lowClassifyConfidence: result.issues.some((i) => i.code === "low_classify_confidence"),
     status: result.status,
     statusOk: c.expectedStatus === undefined || c.expectedStatus === result.status,
     issues: result.issues.length,

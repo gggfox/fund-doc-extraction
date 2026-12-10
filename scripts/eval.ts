@@ -76,6 +76,11 @@ function printConfusion(cells: ConfusionCell[]): void {
   for (const e of DOC_TYPES) console.log(`  ${e.padEnd(9)}${DOC_TYPES.map((p) => String(confusionCount(cells, e, p)).padStart(7)).join("")}`);
 }
 
+function printClassifyStats(report: RunReport): void {
+  const { documents, lowConfidence, lowConfidenceRate } = report.classify;
+  console.log(`Classify low confidence: ${lowConfidence} of ${documents} documents (${pct(lowConfidenceRate)}), limit ${CONFIG.thresholds.minClassifyConfidence}`);
+}
+
 function localGate(results: CaseResult[]): string[] {
   const out: string[] = [];
   for (const r of results) {
@@ -127,6 +132,7 @@ for (const c of cases) {
 }
 const report = buildReport(results);
 printConfusion(report.confusion);
+printClassifyStats(report);
 console.log(`\nTotal: precision ${pct(report.total.precision)}, recall ${pct(report.total.recall)}, accuracy ${pct(report.total.accuracy)}, cost ${formatEvalCost(report.costUsd, report.costUnknownCases, "unknown")}${report.costUsd === null ? "" : " USD"}, latency avg ${Math.round(report.avgLatencyMs)} ms`);
 
 if (flags.has("--update-baseline")) {
