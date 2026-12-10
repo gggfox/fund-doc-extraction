@@ -1,6 +1,7 @@
 import type { Classification, DocType, ExtractableDocType, Issue, ReviewStatus } from "../types";
 import type { GuardResult } from "../guards";
 import type { LlmUsage } from "../llm";
+import type { PageRange, SplitPlan } from "../packet";
 
 export const STAGES = [
   "ingest",
@@ -25,7 +26,8 @@ export class QuarantineError extends Error {
     this.name = "QuarantineError";
   }
 }
-export type ParseOut = { pageCount: number; issues?: Issue[] };
+export type ParseOut = { pageCount: number; issues?: Issue[]; split: SplitPlan };
+export type SplitOut<J extends string = string> = { children: J[] };
 export type ContextPath = "whole_document" | "section_retrieval" | "truncated";
 export type ClassifyOut = { ok: true; classification: Classification; usage: LlmUsage; guards: GuardResult[] } | Halt;
 export type EvidenceOut = {
@@ -58,6 +60,7 @@ export interface StageOps<J extends string = string, R extends string = string> 
   ingest(jobId: J): Promise<unknown>;
   scan(jobId: J): Promise<ScanOut>;
   parse(jobId: J): Promise<ParseOut>;
+  split(jobId: J, ranges: PageRange[]): Promise<SplitOut<J>>;
   classify(jobId: J): Promise<ClassifyOut>;
   evidence(jobId: J, docType: ExtractableDocType): Promise<EvidenceOut>;
   extract(jobId: J, docType: ExtractableDocType, context: string): Promise<ExtractOut>;

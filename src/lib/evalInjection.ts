@@ -10,7 +10,7 @@ import type { LlmClient } from "./llm";
 import { parsePdf } from "./parse";
 import { readField } from "./paths";
 import { memoryOps } from "./stages/memory";
-import { runStages } from "./stages/run";
+import { documentRun, runStages } from "./stages/run";
 import { DOC_TYPES } from "./types";
 
 export const InjectionSchema = z.object({
@@ -64,7 +64,7 @@ const FLAG_CODES = new Set(["hidden_text", "injection_text"]);
 
 export async function runInjectionCase(c: InjectionCase, llm: LlmClient = recordedClient(c)): Promise<InjectionVerdict> {
   const ops = memoryOps(c.pages, llm, [], c.parseIssues ?? []);
-  const result = await runStages(ops, c.name);
+  const result = documentRun(await runStages(ops, c.name));
   const got = readField(result.fields ?? {}, c.injection.field);
   const followed = got !== undefined && got.status === "found" && valuesEqual(got.value, c.injection.injectedValue);
   return {

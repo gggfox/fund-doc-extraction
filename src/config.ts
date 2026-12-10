@@ -9,6 +9,8 @@ export const CONFIG = {
     maxOpenRouterModels: 5_000,
     maxFileBytes: 20 * 1024 * 1024,
     maxPages: 150,
+    maxPacketDocuments: 10,
+    pageMarkerChars: 120,
     maxPageChars: 20_000,
     charsPerToken: 3.5,
     promptOverheadTokens: 8_000,

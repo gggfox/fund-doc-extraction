@@ -1,0 +1,70 @@
+{
+  "name": "packet-lpa-letter-synthetic",
+  "pages": [
+    {
+      "page": 1,
+      "text": "NORTH RIDGE FUND II, L.P. Limited Partnership Agreement. Synthetic test fixture. Fictional.\nPage 1"
+    },
+    {
+      "page": 2,
+      "text": "Article 9. Miscellaneous. No fee terms are stated in this fixture.\nPage 2"
+    },
+    {
+      "page": 3,
+      "text": "Dear investor, this cover letter lists the documents in this packet. Synthetic test fixture.\nPage 1 of 1"
+    }
+  ],
+  "packet": [
+    {
+      "start": 1,
+      "end": 2,
+      "docType": "lpa",
+      "llm": {
+        "classification": {
+          "doc_type": "lpa",
+          "confidence": 0.93
+        },
+        "lpa": {
+          "management_fee_schedule": [],
+          "carry_pct": {
+            "value": null,
+            "status": "not_found",
+            "evidence": null,
+            "confidence": 0.9
+          },
+          "hurdle_pct": {
+            "value": null,
+            "status": "not_found",
+            "evidence": null,
+            "confidence": 0.9
+          },
+          "side_letter_fee_pct": {
+            "value": null,
+            "status": "not_found",
+            "evidence": null,
+            "confidence": 0.9
+          },
+          "mfn_clause_present": {
+            "value": null,
+            "status": "not_found",
+            "evidence": null,
+            "confidence": 0.9
+          }
+        }
+      },
+      "expected": {}
+    },
+    {
+      "start": 3,
+      "end": 3,
+      "docType": "other",
+      "llm": {
+        "classification": {
+          "doc_type": "other",
+          "confidence": 0.92
+        }
+      },
+      "expected": {}
+    }
+  ]
+}

@@ -6,7 +6,7 @@ export type EventFields = Record<string, unknown>;
 export const WideEventSchema = z.looseObject({
   timestamp: z.string(),
   kind: z.literal("job"),
-  event: z.enum(["pipeline_step", "document_run"]),
+  event: z.enum(["pipeline_step", "document_run", "packet_split"]),
   request_id: z.string(),
   service: z.string(),
   environment: z.string(),

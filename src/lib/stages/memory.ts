@@ -1,5 +1,6 @@
 import { addUsage, ZERO_USAGE, type LlmClient, type LlmUsage } from "../llm";
 import { reviewStatus } from "../review";
+import { pagesIn, planSplit, type PageRange } from "../packet";
 import type { Issue, Page } from "../types";
 import { buildEvidence } from "./evidence";
 import { classifyStage, evaluateStage, extractStage, verifyStage, type CorrectedCase } from "./logic";
@@ -9,6 +10,7 @@ export type MemoryState = {
   usage: LlmUsage;
   runs: StoreIn[];
   calls: string[];
+  children: { id: string; range: PageRange; pages: Page[] }[];
 };
 
 export function memoryOps(
@@ -17,7 +19,7 @@ export function memoryOps(
   cases: CorrectedCase[] = [],
   parseIssues: Issue[] = [],
 ): StageOps & { state: MemoryState } {
-  const state: MemoryState = { usage: ZERO_USAGE, runs: [], calls: [] };
+  const state: MemoryState = { usage: ZERO_USAGE, runs: [], calls: [], children: [] };
   const mark = (name: string) => state.calls.push(name);
   return {
     state,
@@ -30,7 +32,15 @@ export function memoryOps(
     },
     async parse() {
       mark("parse");
-      return { pageCount: pages.length, issues: parseIssues };
+      return { pageCount: pages.length, issues: parseIssues, split: planSplit(pages) };
+    },
+    async split(id, ranges) {
+      mark("split");
+      for (const range of ranges) {
+        if (state.children.some((c) => c.range.start === range.start && c.range.end === range.end)) continue;
+        state.children.push({ id: `${id}#pages-${range.start}-${range.end}`, range, pages: pagesIn(pages, range) });
+      }
+      return { children: state.children.map((c) => c.id) };
     },
     async classify() {
       mark("classify");

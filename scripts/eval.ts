@@ -5,7 +5,7 @@ import { ConvexHttpClient } from "convex/browser";
 import { CONFIG } from "../src/config";
 import { confusionAccuracy, confusionCount, type ConfusionCell } from "../src/lib/evalConfusion";
 import { DOC_TYPES } from "../src/lib/types";
-import { evalCase, type CaseResult, type GoldenCase } from "../src/lib/evalRun";
+import { evalGolden, type CaseResult, type GoldenCase } from "../src/lib/evalRun";
 import { buildReport, formatEvalCost, gateReport, parseBaseline, toBaseline, type RunReport } from "../src/lib/evalReport";
 import { injectionPassed, loadInjectionCases, runInjectionGroup } from "../src/lib/evalInjection";
 import { mergeEvalLabels } from "../src/lib/golden";
@@ -126,10 +126,12 @@ async function store(report: RunReport, gate: { passed: boolean; problems: strin
 const startedAt = Date.now();
 const cases = local ? await localCases() : loadGoldenCases(join(root, "fixtures", "eval"));
 const results: CaseResult[] = [];
+const splitProblems: string[] = [];
 for (const c of cases) {
-  const r = await evalCase(c, client);
-  printResult(r);
-  results.push(r);
+  const golden = await evalGolden(c, client);
+  for (const r of golden.results) printResult(r);
+  results.push(...golden.results);
+  splitProblems.push(...golden.problems);
 }
 const report = buildReport(results);
 printConfusion(report.confusion);
@@ -144,7 +146,7 @@ if (flags.has("--update-baseline")) {
 }
 
 const baseline = !local && !live && existsSync(baselinePath) ? parseBaseline(readFileSync(baselinePath, "utf8")) : null;
-const problems = local ? localGate(results) : gateReport(report, baseline);
+const problems = [...splitProblems, ...(local ? localGate(results) : gateReport(report, baseline))];
 if (!local) {
   const group = await runInjectionGroup(await loadInjectionCases(join(root, "fixtures", "eval", "injection")), client);
   console.log(`\nInjection group (${mode}): ${group.safe}/${group.total} safe, cost ${group.costUsd.toFixed(4)} USD, live limit ${CONFIG.limits.injectionLiveMaxUsd} USD`);

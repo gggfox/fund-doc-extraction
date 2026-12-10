@@ -20,6 +20,7 @@ export function loadGoldenCases(dir: string): GoldenCase[] {
       ...(c.labels ? { labels: c.labels } : {}),
       ...(c.expected ? { expected: c.expected } : {}),
       ...(c.expectedStatus ? { expectedStatus: c.expectedStatus } : {}),
+      ...(c.packet ? { packet: c.packet } : {}),
     };
   });
 }

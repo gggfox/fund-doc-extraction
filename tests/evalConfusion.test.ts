@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildConfusion, classifyStats, classifyWideFields, cellKind, confusionAccuracy, confusionCount, CONFUSION_CELLS } from "../src/lib/evalConfusion";
 import { CONFIG } from "../src/config";
 import { buildReport, gateReport } from "../src/lib/evalReport";
-import { evalCase } from "../src/lib/evalRun";
+import { evalGolden } from "../src/lib/evalRun";
 import { loadGoldenCases } from "../src/lib/goldenLoad";
 
 describe("classify confusion matrix", () => {
@@ -33,17 +33,17 @@ describe("classify confusion matrix", () => {
   });
 
   it("builds the matrix from the golden cases", async () => {
-    const results = await Promise.all(loadGoldenCases("fixtures/eval").map((c) => evalCase(c)));
+    const results = (await Promise.all(loadGoldenCases("fixtures/eval").map((c) => evalGolden(c)))).flatMap((g) => g.results);
     const { confusion } = buildReport(results);
-    expect(confusionCount(confusion, "w9", "w9")).toBe(3);
-    expect(confusionCount(confusion, "lpa", "lpa")).toBe(3);
-    expect(confusionCount(confusion, "other", "other")).toBe(3);
+    expect(confusionCount(confusion, "w9", "w9")).toBe(4);
+    expect(confusionCount(confusion, "lpa", "lpa")).toBe(5);
+    expect(confusionCount(confusion, "other", "other")).toBe(4);
     expect(confusionAccuracy(confusion)).toBe(1);
   });
 
   it("counts the low-confidence documents in the golden cases", async () => {
-    const results = await Promise.all(loadGoldenCases("fixtures/eval").map((c) => evalCase(c)));
-    expect(buildReport(results).classify).toEqual({ documents: 9, lowConfidence: 1, lowConfidenceRate: 1 / 9 });
+    const results = (await Promise.all(loadGoldenCases("fixtures/eval").map((c) => evalGolden(c)))).flatMap((g) => g.results);
+    expect(buildReport(results).classify).toEqual({ documents: 13, lowConfidence: 1, lowConfidenceRate: 1 / 13 });
   });
 
   it("skips a case that has no expected type", () => {

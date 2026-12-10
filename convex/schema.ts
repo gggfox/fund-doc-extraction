@@ -3,8 +3,12 @@ import { v } from "convex/values";
 import { DOC_STATUSES } from "../src/lib/docStatus";
 import { STAGES } from "../src/lib/stages/types";
 import { DOC_TYPES, EXTRACTABLE_DOC_TYPES } from "../src/lib/types";
+import { PACKET_STATUSES } from "../src/lib/packet";
 
 export const jobStatus = v.union(...DOC_STATUSES.map((s) => v.literal(s)));
+
+export const vPacketStatus = v.union(...PACKET_STATUSES.map((s) => v.literal(s)));
+export const vPageRange = v.object({ start: v.number(), end: v.number() });
 
 export const vStage = v.union(...STAGES.map((s) => v.literal(s)));
 export const vDocType = v.union(...DOC_TYPES.map((t) => v.literal(t)));
@@ -90,6 +94,8 @@ export default defineSchema({
     stage: v.optional(v.string()),
     workflowId: v.optional(v.string()),
     parentDocumentId: v.optional(v.id("jobs")),
+    pageRange: v.optional(vPageRange),
+    packetStatus: v.optional(vPacketStatus),
     usage: v.optional(vUsage),
     error: v.optional(v.string()),
     docType: v.optional(v.string()),
@@ -103,7 +109,8 @@ export default defineSchema({
   })
     .index("by_sha256", ["sha256"])
     .index("by_status", ["status"])
-    .index("by_workflow", ["workflowId"]),
+    .index("by_workflow", ["workflowId"])
+    .index("by_parent", ["parentDocumentId"]),
 
   modelConfig: defineTable({
     step: v.union(v.literal("classify"), v.literal("extract")),

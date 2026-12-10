@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
-import { evalCase, recordedClient, type GoldenCase } from "../src/lib/evalRun";
+import { evalCase, evalGolden, recordedClient, type GoldenCase } from "../src/lib/evalRun";
 import { buildReport, diffReports, gateReport, parseBaseline, toBaseline } from "../src/lib/evalReport";
 import { scoreLabel, scoreLabels, scoreMetrics, sumScores, valuesEqual } from "../src/lib/evalScore";
 import { ENV_KEYS, readEnv } from "../src/lib/env";
@@ -65,6 +65,8 @@ describe("golden files", () => {
       "other-invoice-synthetic",
       "other-letter-synthetic",
       "other-statement-synthetic",
+      "packet-lpa-letter-synthetic",
+      "packet-w9-lpa-synthetic",
       "synthetic-lpa",
       "w9-filled-synthetic",
       "w9-second-synthetic",
@@ -174,9 +176,11 @@ describe("report, gate and diff", () => {
   });
 
   it("passes the committed baseline", async () => {
-    const report = buildReport(await Promise.all(cases.map((c) => evalCase(c))));
+    const golden = await Promise.all(cases.map((c) => evalGolden(c)));
+    const report = buildReport(golden.flatMap((g) => g.results));
     const baseline = parseBaseline(readFileSync("fixtures/baseline/ci.json", "utf8"));
     expect(gateReport(report, baseline)).toEqual([]);
+    expect(golden.flatMap((g) => g.problems)).toEqual([]);
     expect(baseline.perField["carry_pct"]?.precision).toBe(1);
   });
 

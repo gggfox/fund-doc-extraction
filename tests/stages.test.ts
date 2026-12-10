@@ -8,7 +8,7 @@ import { getByPath, setByPath } from "../src/lib/paths";
 import { buildEvidence, expandWithReferences } from "../src/lib/stages/evidence";
 import { evaluateStage } from "../src/lib/stages/logic";
 import { memoryOps } from "../src/lib/stages/memory";
-import { runStages } from "../src/lib/stages/run";
+import { documentRun, runStages } from "../src/lib/stages/run";
 import { QuarantineError, STAGES } from "../src/lib/stages/types";
 import { LpaFeeTermsSchema } from "../src/lib/schemas/lpa";
 import { recordedLlm } from "../src/lib/recorded";
@@ -20,7 +20,7 @@ const golden = w9Golden();
 describe("runStages", () => {
   it("runs the stages in order for a W-9", async () => {
     const ops = memoryOps(golden.pages, recordedClient(golden));
-    const r = await runStages(ops, "j");
+    const r = documentRun(await runStages(ops, "j"));
     expect(r.status).toBe("complete");
     expect(ops.state.calls).toEqual(STAGES.slice());
     expect(ops.state.runs).toHaveLength(1);
@@ -37,7 +37,7 @@ describe("runStages", () => {
   it("skips evidence and extract for unsupported types", async () => {
     const llm = recordedLlm({ classification: () => ({ doc_type: "other", confidence: 0.9 }) });
     const ops = memoryOps(golden.pages, llm);
-    const r = await runStages(ops, "j");
+    const r = documentRun(await runStages(ops, "j"));
     expect(r.status).toBe("needs_review");
     expect(ops.state.calls).not.toContain("extract");
     expect(ops.state.calls).not.toContain("evidence");
@@ -46,7 +46,7 @@ describe("runStages", () => {
   it("stops with a budget issue when the token limit is reached", async () => {
     const ops = memoryOps(golden.pages, recordedClient(golden));
     ops.state.usage = { promptTokens: CONFIG.limits.maxTokensPerDoc, completionTokens: 0, cachedTokens: 0, costUsd: 0 };
-    const r = await runStages(ops, "j");
+    const r = documentRun(await runStages(ops, "j"));
     expect(r.status).toBe("needs_review");
     expect(r.issues.map((i) => i.code)).toContain("budget_exceeded");
     expect(ops.state.calls).not.toContain("extract");
@@ -56,7 +56,7 @@ describe("runStages", () => {
     const llm = recordedClient(golden);
     const ops = memoryOps(golden.pages, llm);
     ops.state.usage = { promptTokens: 0, completionTokens: 0, cachedTokens: 0, costUsd: CONFIG.limits.maxCostUsdPerDoc };
-    expect((await runStages(ops, "j")).issues[0]?.code).toBe("budget_exceeded");
+    expect(documentRun(await runStages(ops, "j")).issues[0]?.code).toBe("budget_exceeded");
   });
 });
 

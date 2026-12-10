@@ -13,7 +13,7 @@ import { runKey } from "../src/lib/runKey";
 import { buildEvidence, keywordRetriever } from "../src/lib/stages/evidence";
 import { classifyStage, extractStage } from "../src/lib/stages/logic";
 import { memoryOps } from "../src/lib/stages/memory";
-import { runStages } from "../src/lib/stages/run";
+import { documentRun, runStages } from "../src/lib/stages/run";
 import { badgesFor, finishRow, pipelineView, startRow } from "../src/lib/stepProgress";
 import { contextBudgetTokens, estimateTokens, fitsContext } from "../src/lib/tokens";
 import { ZERO_USAGE } from "../src/lib/llm";
@@ -148,7 +148,7 @@ describe("context fit", () => {
       classification: () => ({ doc_type: "lpa", confidence: 0.99 }),
       lpa: () => doc,
     });
-    const r = await runStages(memoryOps(pages, llm), "j");
+    const r = documentRun(await runStages(memoryOps(pages, llm), "j"));
     expect(r.issues.map((i) => i.code)).toContain("not_found_after_retrieval");
   });
 });
