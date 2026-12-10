@@ -9,6 +9,7 @@ import { evalCase, type CaseResult, type GoldenCase } from "../src/lib/evalRun";
 import { buildReport, formatEvalCost, gateReport, parseBaseline, toBaseline, type RunReport } from "../src/lib/evalReport";
 import { injectionPassed, loadInjectionCases, runInjectionGroup } from "../src/lib/evalInjection";
 import { mergeEvalLabels } from "../src/lib/golden";
+import { PROMPT_VERSIONS } from "../src/lib/versions";
 import { checkLabelQuotes, loadGoldenCases, loadLabelFiles } from "../src/lib/goldenLoad";
 import type { Label } from "../src/lib/labels";
 import { openRouterClient, type LlmClient } from "../src/lib/llm";
@@ -108,7 +109,7 @@ async function store(report: RunReport, gate: { passed: boolean; problems: strin
     gitSha,
     layer,
     mode,
-    promptVersion: CONFIG.versions.prompt,
+    promptVersion: PROMPT_VERSIONS,
     schemaVersions: CONFIG.versions.schema,
     perField: report.perField,
     total: report.total,

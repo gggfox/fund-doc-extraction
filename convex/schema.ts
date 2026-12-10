@@ -119,6 +119,8 @@ export default defineSchema({
     docType: v.string(),
     promptVersion: v.string(),
     schemaVersion: v.number(),
+    promptHash: v.optional(v.string()),
+    schemaHash: v.optional(v.string()),
     models: v.object({ classify: v.string(), extract: v.string() }),
     status: v.union(v.literal("complete"), v.literal("needs_review")),
     classification: v.any(),

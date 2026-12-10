@@ -9,6 +9,8 @@ export type RunInput = {
   status: string;
   promptVersion: string;
   schemaVersion: number;
+  promptHash?: string;
+  schemaHash?: string;
   models: { classify: string; extract: string };
   fields: unknown;
   costUsd: number | null;
@@ -21,6 +23,8 @@ export type RunSide = {
   status: string;
   promptVersion: string;
   schemaVersion: number;
+  promptHash: string | null;
+  schemaHash: string | null;
   classifyModel: string;
   extractModel: string;
   costUsd: number | null;
@@ -30,8 +34,23 @@ export type FieldSide = { value: string; status: string; confidence: number };
 export type FieldDiffKind = "changed" | "added" | "removed";
 export type FieldDiff = { path: string; kind: FieldDiffKind; a: FieldSide | null; b: FieldSide | null };
 
-export type VersionKey = "docType" | "promptVersion" | "schemaVersion" | "classifyModel" | "extractModel";
-export const VERSION_KEYS: readonly VersionKey[] = ["docType", "promptVersion", "schemaVersion", "classifyModel", "extractModel"];
+export type VersionKey =
+  | "docType"
+  | "promptVersion"
+  | "schemaVersion"
+  | "promptHash"
+  | "schemaHash"
+  | "classifyModel"
+  | "extractModel";
+export const VERSION_KEYS: readonly VersionKey[] = [
+  "docType",
+  "promptVersion",
+  "schemaVersion",
+  "promptHash",
+  "schemaHash",
+  "classifyModel",
+  "extractModel",
+];
 
 export type Comparison = {
   a: RunSide;
@@ -52,6 +71,8 @@ function sideOf(run: RunInput): RunSide {
     status: run.status,
     promptVersion: run.promptVersion,
     schemaVersion: run.schemaVersion,
+    promptHash: run.promptHash ?? null,
+    schemaHash: run.schemaHash ?? null,
     classifyModel: run.models.classify,
     extractModel: run.models.extract,
     costUsd: run.costUsd,

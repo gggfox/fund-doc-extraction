@@ -16,8 +16,12 @@ import { Tile } from "./kit/Tile";
 type Result = FunctionReturnType<typeof api.views.compare>;
 type Ok = Extract<Result, { ok: true }>;
 
+const HASH_CHARS = 12;
+
 function sideValue(side: RunSide, key: VersionKey): string {
-  return String(side[key]);
+  const value = side[key];
+  if (value === null) return COPY.compare.noHash;
+  return key === "promptHash" || key === "schemaHash" ? String(value).slice(0, HASH_CHARS) : String(value);
 }
 
 function VersionsTable({ a, b, differing }: { a: RunSide; b: RunSide; differing: VersionKey[] }) {

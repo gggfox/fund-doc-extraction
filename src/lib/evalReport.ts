@@ -3,6 +3,7 @@ import { CONFIG } from "../config";
 import { buildConfusion, classifyStats, confusionAccuracy, type ClassifyStats, type ConfusionCell } from "./evalConfusion";
 import type { CaseResult } from "./evalRun";
 import { addScores, EMPTY_SCORE, scoreMetrics, sumScores, type LabelScore, type ScoreMetrics } from "./evalScore";
+import { PROMPT_VERSIONS } from "./versions";
 
 export type FieldRow = LabelScore & ScoreMetrics & { path: string };
 
@@ -87,7 +88,7 @@ export function parseBaseline(text: string): Baseline {
 
 export function toBaseline(report: RunReport): Baseline {
   return {
-    promptVersion: CONFIG.versions.prompt,
+    promptVersion: PROMPT_VERSIONS,
     perField: Object.fromEntries(report.perField.map((f) => [f.path, { precision: f.precision }])),
     total: { precision: report.total.precision },
   };

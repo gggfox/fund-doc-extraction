@@ -6,6 +6,7 @@ import { evaluateStage } from "../src/lib/stages/logic";
 import { collectFields, fieldGuards } from "../src/lib/verify";
 import { guard, type GuardResult } from "../src/lib/guards";
 import { runKey } from "../src/lib/runKey";
+import { promptVersionOf, runHashes } from "../src/lib/versions";
 import { reviewStatus } from "../src/lib/review";
 import { parseIssues, type Issue } from "../src/lib/types";
 import { convexEnv } from "./env";
@@ -200,8 +201,9 @@ export const store = internalMutation({
       idempotencyKey,
       jobId,
       docType: result.docType,
-      promptVersion: CONFIG.versions.prompt,
+      promptVersion: promptVersionOf(result.docType),
       schemaVersion: schemaVersionOf(result.docType),
+      ...runHashes(result.docType),
       models,
       status: result.status,
       classification: result.classification,

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CONFIG } from "../config";
 import type { Env } from "./env";
+import { PROMPT_VERSIONS } from "./versions";
 
 export type EventFields = Record<string, unknown>;
 export const WideEventSchema = z.looseObject({
@@ -53,7 +54,7 @@ export function buildEvent(base: EventBase, fields: EventFields, error?: unknown
     service: SERVICE,
     environment: base.env.ENVIRONMENT,
     commit_hash: base.env.COMMIT_HASH,
-    prompt_version: CONFIG.versions.prompt,
+    prompt_version: PROMPT_VERSIONS,
     duration_ms: base.nowMs() - base.startMs,
     outcome: error === undefined ? "success" : "error",
   };
