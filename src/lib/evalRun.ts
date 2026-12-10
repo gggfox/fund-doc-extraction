@@ -4,7 +4,7 @@ import { memoryOps } from "./stages/memory";
 import { runStages } from "./stages/run";
 import { recordedLlm } from "./recorded";
 import { scoreLabels, scoreMetrics, sumScores, type LabelScore, type ScoreMetrics } from "./evalScore";
-import type { DocType, Page } from "./types";
+import type { DocType, Issue, Page } from "./types";
 
 export type GoldenCase = {
   name: string;
@@ -14,6 +14,7 @@ export type GoldenCase = {
   expected?: Record<string, unknown>;
   labels?: Label[];
   expectedStatus?: "complete" | "needs_review";
+  parseIssues?: Issue[];
 };
 
 export type CaseResult = {
@@ -46,7 +47,7 @@ export async function evalCase(
   now: () => number = Date.now,
 ): Promise<CaseResult> {
   const labels = labelsOf(c);
-  const ops = memoryOps(c.pages, llm);
+  const ops = memoryOps(c.pages, llm, [], c.parseIssues ?? []);
   const start = now();
   const result = await runStages(ops, c.name);
   const latencyMs = now() - start;

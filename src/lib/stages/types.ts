@@ -25,7 +25,7 @@ export class QuarantineError extends Error {
     this.name = "QuarantineError";
   }
 }
-export type ParseOut = { pageCount: number };
+export type ParseOut = { pageCount: number; issues?: Issue[] };
 export type ContextPath = "whole_document" | "section_retrieval" | "truncated";
 export type ClassifyOut = { ok: true; classification: Classification; usage: LlmUsage; guards: GuardResult[] } | Halt;
 export type EvidenceOut = {

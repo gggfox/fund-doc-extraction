@@ -10,12 +10,12 @@ export async function runStages<J extends string, R extends string>(ops: StageOp
   await ops.ingest(jobId);
   const scan = await ops.scan(jobId);
   if (!scan.ok) throw new QuarantineError(scan.reason);
-  await ops.parse(jobId);
+  const parsed = await ops.parse(jobId);
+  const issues: Issue[] = [...(parsed.issues ?? [])];
 
   const cls = await ops.classify(jobId);
-  if (!cls.ok) return finish(ops, jobId, { classification: null, docType: "other", fields: null, issues: [cls.issue], validationRetries: 0 });
+  if (!cls.ok) return finish(ops, jobId, { classification: null, docType: "other", fields: null, issues: [...issues, cls.issue], validationRetries: 0 });
   const classification = cls.classification;
-  const issues: Issue[] = [];
   if (classification.confidence < CONFIG.thresholds.minClassifyConfidence) {
     issues.push({ path: "doc_type", code: "low_classify_confidence", message: "Low classification confidence." });
   }

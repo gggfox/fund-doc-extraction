@@ -1,6 +1,6 @@
 import { addUsage, ZERO_USAGE, type LlmClient, type LlmUsage } from "../llm";
 import { reviewStatus } from "../review";
-import type { Page } from "../types";
+import type { Issue, Page } from "../types";
 import { buildEvidence } from "./evidence";
 import { classifyStage, evaluateStage, extractStage, verifyStage, type CorrectedCase } from "./logic";
 import type { StageOps, StoreIn } from "./types";
@@ -15,6 +15,7 @@ export function memoryOps(
   pages: Page[],
   llm: LlmClient,
   cases: CorrectedCase[] = [],
+  parseIssues: Issue[] = [],
 ): StageOps & { state: MemoryState } {
   const state: MemoryState = { usage: ZERO_USAGE, runs: [], calls: [] };
   const mark = (name: string) => state.calls.push(name);
@@ -29,7 +30,7 @@ export function memoryOps(
     },
     async parse() {
       mark("parse");
-      return { pageCount: pages.length };
+      return { pageCount: pages.length, issues: parseIssues };
     },
     async classify() {
       mark("classify");
