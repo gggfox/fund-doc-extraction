@@ -3,6 +3,7 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { CONFIG } from "../config";
+import { formatEvalCost, sumCost } from "../lib/evalReport";
 import { api } from "../../convex/_generated/api";
 import { Badge } from "./Badge";
 import { COPY } from "./copy";
@@ -16,6 +17,11 @@ type Run = FunctionReturnType<typeof api.views.runs>[number];
 
 export function formatCost(costUsd: number | null): string {
   return costUsd === null ? COPY.runs.unknown : `$${costUsd.toFixed(4)}`;
+}
+
+export function runsCostText(runs: { usage: { costUsd: number | null } }[]): string {
+  const { costUsd, costUnknownCases } = sumCost(runs.map((r) => r.usage.costUsd));
+  return formatEvalCost(costUsd, costUnknownCases, COPY.runs.unknown);
 }
 
 function RunsTable({ runs }: { runs: Run[] }) {
@@ -59,7 +65,6 @@ function RunsTable({ runs }: { runs: Run[] }) {
 }
 
 function Tiles({ runs }: { runs: Run[] }) {
-  const cost = runs.reduce((sum, r) => sum + (r.usage.costUsd ?? 0), 0);
   return (
     <div className="tiles four">
       <Tile hero label={COPY.runs.tiles.shown} value={runs.length}>
@@ -67,7 +72,7 @@ function Tiles({ runs }: { runs: Run[] }) {
       </Tile>
       <Tile label={COPY.runs.tiles.review} value={runs.filter((r) => r.status === "needs_review").length} />
       <Tile label={COPY.runs.tiles.issues} value={runs.reduce((n, r) => n + r.issueCount, 0)} />
-      <Tile label={COPY.runs.tiles.cost} value={formatCost(cost)} />
+      <Tile label={COPY.runs.tiles.cost} value={runsCostText(runs)} />
     </div>
   );
 }
