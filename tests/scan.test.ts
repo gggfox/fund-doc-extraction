@@ -118,4 +118,11 @@ describe("scan limits and settings", () => {
     expect(scanSettings(readEnv({ MALWARE_SCAN: "off" }))).toBe("off");
     expect(() => scanSettings(readEnv({ MALWARE_SCAN: "off", ENVIRONMENT: "production" }))).toThrow("production");
   });
+
+  it("accepts an http scanner URL only when ENVIRONMENT is e2e", () => {
+    const base = { MALWARE_SCANNER_API_KEY: "k".repeat(32), MALWARE_SCANNER_URL: "http://127.0.0.1:4010" };
+    expect(scanSettings(readEnv({ ...base, ENVIRONMENT: "e2e" }))).toEqual({ url: base.MALWARE_SCANNER_URL, apiKey: base.MALWARE_SCANNER_API_KEY });
+    expect(() => readEnv({ ...base, ENVIRONMENT: "production" })).toThrow("MALWARE_SCANNER_URL");
+    expect(() => readEnv(base)).toThrow("MALWARE_SCANNER_URL");
+  });
 });

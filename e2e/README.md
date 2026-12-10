@@ -12,7 +12,8 @@ Playwright tests. They run the real UI against a Convex backend and a stub of Op
 1. Do not write screen text in a spec. Read it from `COPY` in `src/ui/copy.ts`. ESLint enforces this.
 2. Use role and label selectors. Do not use CSS classes.
 3. Use only synthetic PDFs from `e2e/fixtures.ts`. Each run makes a new PDF, so the SHA-256 dedupe does not hide a run.
-4. The pipeline calls the stub through `OPENROUTER_BASE_URL`. The setting is refused when `ENVIRONMENT` is `production`.
+4. The scan runs against the stub route `/v1/scan`. It returns `infected` for a file that holds the EICAR test string. `e2e/eicar.ts` builds the string from parts, so no scanner flags the repo. `MALWARE_SCANNER_URL` may use `http` only when `ENVIRONMENT` is `e2e`.
+5. The pipeline calls the stub through `OPENROUTER_BASE_URL`. The setting is refused when `ENVIRONMENT` is `production`.
 
 ## Target
 

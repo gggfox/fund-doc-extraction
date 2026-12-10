@@ -1,5 +1,7 @@
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createHash } from "node:crypto";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { z } from "zod";
+import { EICAR } from "../eicar";
 import { golden } from "../fixtures";
 
 const Body = z.object({ response_format: z.object({ json_schema: z.object({ name: z.string() }) }) });
@@ -12,10 +14,24 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
+async function scan(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(Buffer.from(chunk));
+  const bytes = Buffer.concat(chunks);
+  const infected = bytes.includes(EICAR);
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  res.writeHead(200, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ result: infected ? "infected" : "clean", signature: infected ? "Eicar-Test-Signature" : null, sha256, detectedType: "application/pdf" }));
+}
+
 export function startStub(port: number): Promise<Server> {
   const server = createServer((req, res) => {
     if (req.method === "GET" && req.url === "/health") {
       res.writeHead(200).end("ok");
+      return;
+    }
+    if (req.method === "POST" && req.url === "/v1/scan") {
+      void scan(req, res);
       return;
     }
     void (async () => {

@@ -57,3 +57,22 @@ describe("OPENROUTER_BASE_URL", () => {
     expect(readEnv({ OPENROUTER_BASE_URL: "http://127.0.0.1:4010/api/v1", ENVIRONMENT: "e2e" }).OPENROUTER_BASE_URL).toBeDefined();
   });
 });
+
+describe("e2e scan stub", () => {
+  it("marks only the EICAR file as infected", async () => {
+    const { startStub } = await import("../e2e/stub/openrouter");
+    const { EICAR } = await import("../e2e/eicar");
+    const { eicarPdf } = await import("../e2e/fixtures");
+    const server = await startStub(0);
+    const address = server.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+    const post = async (body: Buffer) => {
+      const res = await fetch(`http://127.0.0.1:${port}/v1/scan`, { method: "POST", body: new Blob([new Uint8Array(body)]) });
+      return res.json();
+    };
+    expect(await post(eicarPdf())).toMatchObject({ result: "infected" });
+    expect(await post(cleanW9())).toMatchObject({ result: "clean" });
+    expect(EICAR).toContain("EICAR-STANDARD-ANTIVIRUS-TEST-FILE");
+    server.close();
+  });
+});
