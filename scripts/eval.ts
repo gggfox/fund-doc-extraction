@@ -6,7 +6,7 @@ import { CONFIG } from "../src/config";
 import { confusionAccuracy, confusionCount, type ConfusionCell } from "../src/lib/evalConfusion";
 import { DOC_TYPES } from "../src/lib/types";
 import { evalCase, type CaseResult, type GoldenCase } from "../src/lib/evalRun";
-import { buildReport, gateReport, parseBaseline, toBaseline, type RunReport } from "../src/lib/evalReport";
+import { buildReport, formatEvalCost, gateReport, parseBaseline, toBaseline, type RunReport } from "../src/lib/evalReport";
 import { mergeEvalLabels } from "../src/lib/golden";
 import { checkLabelQuotes, loadGoldenCases, loadLabelFiles } from "../src/lib/goldenLoad";
 import type { Label } from "../src/lib/labels";
@@ -62,7 +62,7 @@ function printResult(r: CaseResult): void {
   console.log(
     `\n${r.name} (${mode}): precision ${pct(r.total.precision)}, recall ${pct(r.total.recall)}, status ${r.status}, issues ${r.issues} [${r.issueCodes.join(", ")}]`,
   );
-  console.log(`  cost ${(r.usage.costUsd ?? 0).toFixed(4)} USD, tokens ${r.usage.promptTokens}+${r.usage.completionTokens}, latency ${r.latencyMs} ms`);
+  console.log(`  cost ${formatEvalCost(r.usage.costUsd, 0, "unknown")}${r.usage.costUsd === null ? "" : " USD"}, tokens ${r.usage.promptTokens}+${r.usage.completionTokens}, latency ${r.latencyMs} ms`);
   for (const [field, s] of Object.entries(r.perField)) {
     const ok = s.expected === 0 ? s.predicted === 0 : s.correct === s.expected;
     console.log(`  ${ok ? "PASS" : "FAIL"} ${field} precision ${pct(s.precision)} recall ${pct(s.recall)}`);
@@ -108,6 +108,7 @@ async function store(report: RunReport, gate: { passed: boolean; problems: strin
     total: report.total,
     cases: report.cases,
     costUsd: report.costUsd,
+    costUnknownCases: report.costUnknownCases,
     avgLatencyMs: report.avgLatencyMs,
     maxLatencyMs: report.maxLatencyMs,
     confusion: report.confusion,
@@ -126,7 +127,7 @@ for (const c of cases) {
 }
 const report = buildReport(results);
 printConfusion(report.confusion);
-console.log(`\nTotal: precision ${pct(report.total.precision)}, recall ${pct(report.total.recall)}, accuracy ${pct(report.total.accuracy)}, cost ${report.costUsd.toFixed(4)} USD, latency avg ${Math.round(report.avgLatencyMs)} ms`);
+console.log(`\nTotal: precision ${pct(report.total.precision)}, recall ${pct(report.total.recall)}, accuracy ${pct(report.total.accuracy)}, cost ${formatEvalCost(report.costUsd, report.costUnknownCases, "unknown")}${report.costUsd === null ? "" : " USD"}, latency avg ${Math.round(report.avgLatencyMs)} ms`);
 
 if (flags.has("--update-baseline")) {
   if (local || live) throw new Error("The baseline comes from the recorded CI run only.");

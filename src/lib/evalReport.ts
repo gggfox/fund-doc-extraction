@@ -13,7 +13,7 @@ export type CaseRow = {
   issues: number;
   precision: number | null;
   recall: number | null;
-  costUsd: number;
+  costUsd: number | null;
   promptTokens: number;
   completionTokens: number;
   latencyMs: number;
@@ -23,13 +23,25 @@ export type RunReport = {
   perField: FieldRow[];
   total: LabelScore & ScoreMetrics;
   cases: CaseRow[];
-  costUsd: number;
+  costUsd: number | null;
+  costUnknownCases: number;
   avgLatencyMs: number;
   maxLatencyMs: number;
   confusion: ConfusionCell[];
 };
 
 const row = (path: string, s: LabelScore): FieldRow => ({ path, ...s, ...scoreMetrics(s) });
+
+export function sumCost(costs: (number | null)[]): { costUsd: number | null; costUnknownCases: number } {
+  const known = costs.filter((c): c is number => c !== null);
+  return { costUsd: known.length === 0 ? null : known.reduce((a, b) => a + b, 0), costUnknownCases: costs.length - known.length };
+}
+
+export function formatEvalCost(costUsd: number | null, unknownCases: number, unknownText: string): string {
+  if (costUsd === null) return unknownText;
+  const text = "$" + costUsd.toFixed(4);
+  return unknownCases > 0 ? text + "+ (" + unknownCases + " " + unknownText + ")" : text;
+}
 
 export function buildReport(results: CaseResult[]): RunReport {
   const byPath = new Map<string, LabelScore>();
@@ -48,12 +60,12 @@ export function buildReport(results: CaseResult[]): RunReport {
       issues: r.issues,
       precision: r.total.precision,
       recall: r.total.recall,
-      costUsd: r.usage.costUsd ?? 0,
+      costUsd: r.usage.costUsd,
       promptTokens: r.usage.promptTokens,
       completionTokens: r.usage.completionTokens,
       latencyMs: r.latencyMs,
     })),
-    costUsd: results.reduce((a, r) => a + (r.usage.costUsd ?? 0), 0),
+    ...sumCost(results.map((r) => r.usage.costUsd)),
     avgLatencyMs: latencies.length === 0 ? 0 : latencies.reduce((a, b) => a + b, 0) / latencies.length,
     maxLatencyMs: Math.max(0, ...latencies),
     confusion: buildConfusion(results.flatMap((r) => (r.expectedType ? [{ expected: r.expectedType, predicted: r.predictedType }] : []))),

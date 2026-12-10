@@ -37,6 +37,7 @@ function run(id: string, startedAt: number, precision: number | null): OverviewR
     perField: [field("b", 4, 4), field("a", 4, 3)],
     total,
     costUsd: 0.01,
+    costUnknownCases: 0,
     avgLatencyMs: 120,
     maxLatencyMs: 300,
     gate: { passed: true, problems: [] },

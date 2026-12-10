@@ -1,6 +1,7 @@
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { EvalOverview } from "../../lib/evalOverview";
+import { formatEvalCost } from "../../lib/evalReport";
 import { formatPercent } from "../../lib/percent";
 import { COPY } from "../copy";
 import { formatDuration, formatTime } from "../format";
@@ -38,7 +39,7 @@ function Tiles({ run }: { run: EvalOverview }) {
       </Tile>
       <Tile label={E.tiles.recall} value={formatPercent(run.recall, NONE)} />
       <Tile label={E.tiles.classify} value={formatPercent(run.confusion?.accuracy ?? null, NONE)} />
-      <Tile label={E.tiles.cost} value={`$${run.costUsd.toFixed(4)}`} />
+      <Tile label={E.tiles.cost} value={formatEvalCost(run.costUsd, run.costUnknownCases, COPY.runs.unknown)} />
       <Tile label={E.tiles.latency} value={formatDuration(run.avgLatencyMs)} />
     </div>
   );
