@@ -1,4 +1,5 @@
 import type { TrendPoint } from "../../lib/evalOverview";
+import { formatEvalCost } from "../../lib/evalReport";
 import { formatPercent } from "../../lib/percent";
 import { COPY } from "../copy";
 import { formatTime } from "../format";
@@ -36,7 +37,7 @@ export function TrendPanel({ trend }: { trend: TrendPoint[] }) {
                   </span>
                 </td>
                 <td>{formatPercent(p.recall, NONE)}</td>
-                <td>${p.costUsd.toFixed(4)}</td>
+                <td>{formatEvalCost(p.costUsd, p.costUnknownCases, COPY.runs.unknown)}</td>
               </tr>
             ))}
           </tbody>

@@ -12,7 +12,8 @@ export type OverviewRun<Id extends string = string> = {
   schemaVersions: Record<string, number>;
   perField: FieldRow[];
   total: LabelScore & ScoreMetrics;
-  costUsd: number;
+  costUsd: number | null;
+  costUnknownCases?: number | undefined;
   avgLatencyMs: number;
   maxLatencyMs: number;
   gate: { passed: boolean; problems: string[] };
@@ -21,7 +22,7 @@ export type OverviewRun<Id extends string = string> = {
 
 export type FieldView = FieldRow & { wrong: number };
 
-export type TrendPoint = { runId: string; startedAt: number; gitSha: string; precision: number | null; recall: number | null; costUsd: number };
+export type TrendPoint = { runId: string; startedAt: number; gitSha: string; precision: number | null; recall: number | null; costUsd: number | null; costUnknownCases: number };
 
 export type EvalOverview = {
   runId: string;
@@ -36,7 +37,8 @@ export type EvalOverview = {
   recall: number | null;
   accuracy: number | null;
   previousPrecision: number | null;
-  costUsd: number;
+  costUsd: number | null;
+  costUnknownCases: number;
   avgLatencyMs: number;
   maxLatencyMs: number;
   labels: number;
@@ -60,6 +62,7 @@ const point = (r: OverviewRun): TrendPoint => ({
   precision: r.total.precision,
   recall: r.total.recall,
   costUsd: r.costUsd,
+  costUnknownCases: r.costUnknownCases ?? 0,
 });
 
 export function buildOverview(latest: OverviewRun, sameKindNewestFirst: OverviewRun[], maxTrend: number): EvalOverview {
@@ -79,6 +82,7 @@ export function buildOverview(latest: OverviewRun, sameKindNewestFirst: Overview
     accuracy: latest.total.accuracy,
     previousPrecision: previous?.total.precision ?? null,
     costUsd: latest.costUsd,
+    costUnknownCases: latest.costUnknownCases ?? 0,
     avgLatencyMs: latest.avgLatencyMs,
     maxLatencyMs: latest.maxLatencyMs,
     labels: latest.total.labels,
