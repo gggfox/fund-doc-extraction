@@ -8,7 +8,7 @@ const EnvSchema = z.object({
   DOCLING_TOKEN: z.string().min(16).optional(),
   CONVEX_URL: z.url().optional(),
   EVAL_INGEST_TOKEN: z.string().min(16).optional(),
-  MALWARE_SCANNER_URL: z.url({ protocol: /^https$/ }).optional(),
+  MALWARE_SCANNER_URL: z.url({ protocol: /^https?$/ }).optional(),
   MALWARE_SCANNER_API_KEY: z.string().min(16).optional(),
   MALWARE_SCAN: z.enum(["on", "off"]).default("on"),
   POSTHOG_API_KEY: z.string().min(1).optional(),
@@ -31,6 +31,9 @@ export function readEnv(source: Record<string, string | undefined>): Env {
   }
   if (parsed.data.OPENROUTER_BASE_URL && parsed.data.ENVIRONMENT === "production") {
     throw new Error("Invalid environment variables: OPENROUTER_BASE_URL. It must not be set when ENVIRONMENT is production.");
+  }
+  if (parsed.data.MALWARE_SCANNER_URL?.startsWith("http:") && parsed.data.ENVIRONMENT !== "e2e") {
+    throw new Error("Invalid environment variables: MALWARE_SCANNER_URL. It must use https unless ENVIRONMENT is e2e.");
   }
   return parsed.data;
 }
