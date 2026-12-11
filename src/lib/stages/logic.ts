@@ -13,7 +13,9 @@ import { DEFAULT_MODEL_SETTINGS, type ModelSettings } from "../modelConfig";
 import { fitsContext } from "../tokens";
 import type { DocType, Issue, Page } from "../types";
 import { collectFields, EVIDENCE_CODES, verify } from "../verify";
-import type { ClassifyOut, EvaluateOut, ExtractOut, Halt, VerifyOut } from "./types";
+import { compareDocs } from "../crossCheck";
+import { CONFIG, crossCheckFieldsOf } from "../../config";
+import type { ClassifyOut, EvaluateOut, ExtractOut, Halt, VerifyIn, VerifyOut } from "./types";
 
 const tooLarge = (model: string, text: string, windows: ReadonlyMap<string, number>): { issue: Issue; guard: GuardResult } | null => {
   const fit = fitsContext(model, text, windows);
@@ -92,6 +94,46 @@ export function verifyStage(docType: Exclude<DocType, "other">, doc: unknown, pa
       guard("evidence_check", evidenceFailed === 0, `${checked} fields checked, ${evidenceFailed} failed`),
       guard("business_rules", ruleIssues === 0, `${ruleIssues} rule issues`),
     ],
+  };
+}
+
+const crossCheckIssue = (code: string, message: string): Issue => ({ path: "cross_check", code, message });
+
+export async function crossCheckStage(input: VerifyIn, llm: LlmClient, run: StageRun): Promise<VerifyOut> {
+  const paths = crossCheckFieldsOf(input.docType);
+  if (paths.length === 0) return { issues: [], guards: [] };
+  const { contextTokens } = run.settings ?? DEFAULT_MODEL_SETTINGS;
+  const model = CONFIG.crossCheck.model;
+  const stop = budgetIssue(run.used) ?? tooLarge(model, EXTRACT_SYSTEM + input.context, contextTokens)?.issue;
+  if (stop) {
+    const issue = crossCheckIssue("cross_check_skipped", `The second model did not run. ${stop.message}`);
+    return { issues: [issue], guards: [guard("cross_check", false, issue.message)] };
+  }
+  try {
+    const r = await extract(input.context, llm, { ...DOC_TYPE_DEFS[input.docType], model }, input.docType);
+    const issues = compareDocs(input.doc, normalizeDoc(isRecord(r.doc) ? r.doc : {}).doc, paths);
+    const detail = `${paths.length} fields compared, ${issues.length} differ`;
+    return {
+      issues,
+      guards: [guard("cross_check", issues.length === 0, detail)],
+      usage: r.usage,
+      crossCheck: { model, checked: paths.length, disagreements: issues.length },
+    };
+  } catch (e) {
+    if (!(e instanceof ExtractionError)) throw e;
+    const issue = crossCheckIssue("cross_check_failed", `The second model gave no valid answer. ${e.message}`);
+    return { issues: [issue], guards: [guard("cross_check", false, issue.message)], usage: e.usage };
+  }
+}
+
+export async function verifyWithCrossCheck(input: VerifyIn, pages: Page[], llm: LlmClient, run: StageRun): Promise<VerifyOut> {
+  const base = verifyStage(input.docType, input.doc, pages);
+  const check = await crossCheckStage(input, llm, run);
+  return {
+    issues: [...base.issues, ...check.issues],
+    guards: [...base.guards, ...check.guards],
+    ...(check.usage ? { usage: check.usage } : {}),
+    ...(check.crossCheck ? { crossCheck: check.crossCheck } : {}),
   };
 }
 

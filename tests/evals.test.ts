@@ -169,8 +169,8 @@ describe("report, gate and diff", () => {
     const r = await evalCase(lpa, undefined, () => (t += 5));
     const report = buildReport([r, await evalCase(byName("w9-filled-synthetic"))]);
     expect(report.cases).toHaveLength(2);
-    expect(report.cases[0]).toMatchObject({ latencyMs: 5, promptTokens: 200 });
-    expect(report.costUsd).toBeCloseTo(0.004);
+    expect(report.cases[0]).toMatchObject({ latencyMs: 5, promptTokens: 300 });
+    expect(report.costUsd).toBeCloseTo(0.006);
     expect(report.perField.find((f) => f.path === "carry_pct")?.precision).toBe(1);
     expect(buildReport([]).avgLatencyMs).toBe(0);
   });

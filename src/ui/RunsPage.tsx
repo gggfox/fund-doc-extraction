@@ -5,6 +5,7 @@ import { useState } from "react";
 import { CONFIG } from "../config";
 import { formatEvalCost, sumCost } from "../lib/evalReport";
 import { api } from "../../convex/_generated/api";
+import { ApprovalPanel } from "./ApprovalPanel";
 import { Badge } from "./Badge";
 import { COPY } from "./copy";
 import { formatTime } from "./format";
@@ -100,6 +101,7 @@ export function RunsPage() {
     <>
       <h1>{COPY.headings.runs}</h1>
       <p className="lede">{COPY.runs.lede}</p>
+      <ApprovalPanel />
       <RunsBody runs={runs} />
     </>
   );

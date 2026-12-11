@@ -43,7 +43,9 @@ export type EvidenceOut = {
 export type ExtractOut =
   | { ok: true; doc: Record<string, unknown>; usage: LlmUsage; validationRetries: number; guards: GuardResult[] }
   | Halt;
-export type VerifyOut = { issues: Issue[]; guards: GuardResult[] };
+export type CrossCheckInfo = { model: string; checked: number; disagreements: number };
+export type VerifyOut = { issues: Issue[]; guards: GuardResult[]; usage?: LlmUsage; crossCheck?: CrossCheckInfo };
+export type VerifyIn = { docType: ExtractableDocType; doc: Record<string, unknown>; context: string };
 export type ReviewOut = { status: ReviewStatus };
 export type StoreIn = {
   docType: DocType;
@@ -64,7 +66,7 @@ export interface StageOps<J extends string = string, R extends string = string> 
   classify(jobId: J): Promise<ClassifyOut>;
   evidence(jobId: J, docType: ExtractableDocType): Promise<EvidenceOut>;
   extract(jobId: J, docType: ExtractableDocType, context: string): Promise<ExtractOut>;
-  verify(jobId: J, docType: ExtractableDocType, doc: Record<string, unknown>): Promise<VerifyOut>;
+  verify(jobId: J, input: VerifyIn): Promise<VerifyOut>;
   review(jobId: J, issues: Issue[]): Promise<ReviewOut>;
   store(jobId: J, input: StoreIn): Promise<StoreOut<R>>;
   evaluate(jobId: J, runId: R): Promise<EvaluateOut>;

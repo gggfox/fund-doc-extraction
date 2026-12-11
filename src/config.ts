@@ -65,15 +65,27 @@ export const CONFIG = {
     maxGoldenNoteChars: 500,
     maxReviewerChars: 80,
     maxGoldenExportPages: 50,
+    maxMetricRuns: 500,
+    metricDays: 14,
+    metricCodeRows: 12,
   },
   pricesUsdPerMillionTokens: new Map<string, { input: number; output: number }>([
     ["openai/gpt-4o-mini", { input: 0.15, output: 0.6 }],
     ["openai/gpt-4o", { input: 2.5, output: 10 }],
+    ["google/gemini-2.5-flash", { input: 0.3, output: 2.5 }],
   ]),
   contextTokens: new Map<string, number>([
     ["openai/gpt-4o-mini", 128_000],
     ["openai/gpt-4o", 128_000],
+    ["google/gemini-2.5-flash", 1_000_000],
   ]),
+  crossCheck: {
+    model: "google/gemini-2.5-flash",
+    fields: {
+      w9: ["name", "tax_classification", "tin_type", "signed"],
+      lpa: ["carry_pct", "hurdle_pct", "side_letter_fee_pct", "mfn_clause_present"],
+    },
+  },
   versions: {
     schema: { w9: 1, lpa: 1 },
   },
@@ -113,6 +125,10 @@ export const CONFIG = {
 } as const;
 
 export type Config = typeof CONFIG;
+
+export function crossCheckFieldsOf(docType: string): readonly string[] {
+  return Object.entries(CONFIG.crossCheck.fields).find(([key]) => key === docType)?.[1] ?? [];
+}
 
 export function schemaVersionOf(docType: string): number {
   return Object.entries(CONFIG.versions.schema).find(([key]) => key === docType)?.[1] ?? 0;

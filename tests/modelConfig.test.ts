@@ -92,7 +92,7 @@ describe("model config", () => {
       { step: "extract", model: "vendor/other", contextTokens: 1_000_000 },
     ]);
     await evalCase(lpa, llm, Date.now, settings);
-    expect(new Set(llm.calls.map((c) => c.model))).toEqual(new Set(["typesafe/jev-router", "vendor/other"]));
+    expect(new Set(llm.calls.map((c) => c.model))).toEqual(new Set(["typesafe/jev-router", "vendor/other", CONFIG.crossCheck.model]));
   });
 });
 
