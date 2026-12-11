@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONFIG } from "../src/config";
 import { evalCase, type GoldenCase } from "../src/lib/evalRun";
 import { loadGoldenCases } from "../src/lib/goldenLoad";
-import { findOpenRouterModel, fromWire, lookupOpenRouterModel, parseModelFlags, resolveModelSettings, toWire } from "../src/lib/modelConfig";
+import { StoredModelSetSchema, findOpenRouterModel, fromWire, lookupOpenRouterModel, parseModelFlags, resolveModelSettings, toWire } from "../src/lib/modelConfig";
 import { classifyStage, extractStage } from "../src/lib/stages/logic";
 import { ZERO_USAGE } from "../src/lib/llm";
 import { recordedLlm } from "../src/lib/recorded";
@@ -22,6 +22,16 @@ describe("model config", () => {
     expect(s.contextTokens.get("openai/gpt-4o")).toBe(128_000);
   });
 
+  it("accepts an eval run model set with or without the verify model", () => {
+    expect(StoredModelSetSchema.parse({ classify: "a/b", extract: "c/d" })).toEqual({ classify: "a/b", extract: "c/d" });
+    expect(StoredModelSetSchema.parse({ classify: "a/b", extract: "c/d", verify: "e/f" }).verify).toBe("e/f");
+    expect(() => StoredModelSetSchema.parse({ classify: "a/b", extract: "c/d", verify: "bad" })).toThrow();
+  });
+
+  it("defaults the verify step to the cross-check model", () => {
+    expect(resolveModelSettings([]).models.verify).toBe(CONFIG.crossCheck.model);
+  });
+
   it("sends the settings between Convex functions as plain JSON", () => {
     const s = resolveModelSettings([{ step: "classify", model: "typesafe/jev-router", contextTokens: 1_000_000 }]);
     const wire = toWire(s);
@@ -31,17 +41,17 @@ describe("model config", () => {
 
   it("applies a row and keeps its context limit", () => {
     const s = resolveModelSettings([{ step: "classify", model: "typesafe/jev-router", contextTokens: 1_000_000 }]);
-    expect(s.models).toEqual({ classify: "typesafe/jev-router", extract: CONFIG.models.extract });
+    expect(s.models).toEqual({ classify: "typesafe/jev-router", extract: CONFIG.models.extract, verify: CONFIG.models.verify });
     expect(s.contextTokens.get("typesafe/jev-router")).toBe(1_000_000);
   });
 
   it("fails fast on an unknown step, an empty id, a bad id or a duplicate step", () => {
-    expect(() => resolveModelSettings([{ step: "verify", model: "a/b", contextTokens: 1 }])).toThrow();
+    expect(() => resolveModelSettings([{ step: "summarize", model: "a/b", contextTokens: 1 }])).toThrow();
     expect(() => resolveModelSettings([{ step: "classify", model: "", contextTokens: 1 }])).toThrow();
     expect(() => resolveModelSettings([{ step: "classify", model: "no-vendor", contextTokens: 1 }])).toThrow();
     const row = { step: "classify", model: "a/b", contextTokens: 1 };
     expect(() => resolveModelSettings([row, row])).toThrow(/two rows/);
-    expect(() => resolveModelSettings([row, row, row])).toThrow(/more rows/);
+    expect(() => resolveModelSettings([row, row, row, row])).toThrow(/more rows/);
   });
 
   it("finds a model in the OpenRouter list and rejects a bad one", () => {
@@ -90,9 +100,10 @@ describe("model config", () => {
     const settings = resolveModelSettings([
       { step: "classify", model: "typesafe/jev-router", contextTokens: 1_000_000 },
       { step: "extract", model: "vendor/other", contextTokens: 1_000_000 },
+      { step: "verify", model: "vendor/checker", contextTokens: 1_000_000 },
     ]);
     await evalCase(lpa, llm, Date.now, settings);
-    expect(new Set(llm.calls.map((c) => c.model))).toEqual(new Set(["typesafe/jev-router", "vendor/other", CONFIG.crossCheck.model]));
+    expect(new Set(llm.calls.map((c) => c.model))).toEqual(new Set(["typesafe/jev-router", "vendor/other", "vendor/checker"]));
   });
 });
 

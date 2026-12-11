@@ -24,10 +24,22 @@ async function scan(req: IncomingMessage, res: ServerResponse): Promise<void> {
   res.end(JSON.stringify({ result: infected ? "infected" : "clean", signature: infected ? "Eicar-Test-Signature" : null, sha256, detectedType: "application/pdf" }));
 }
 
+export const STUB_MODELS = [
+  { id: "openai/gpt-4o-mini", context_length: 128_000 },
+  { id: "openai/gpt-4o", context_length: 128_000 },
+  { id: "google/gemini-2.5-flash", context_length: 1_000_000 },
+  { id: "typesafe/jev-router", context_length: 1_000_000 },
+];
+
 export function startStub(port: number): Promise<Server> {
   const server = createServer((req, res) => {
     if (req.method === "GET" && req.url === "/health") {
       res.writeHead(200).end("ok");
+      return;
+    }
+    if (req.method === "GET" && req.url?.endsWith("/models")) {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ data: STUB_MODELS }));
       return;
     }
     if (req.method === "POST" && req.url === "/v1/scan") {

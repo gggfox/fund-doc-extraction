@@ -61,6 +61,9 @@ describe("guard coverage", () => {
     expect(kind("users.ts", "me")).toBe("signedIn");
     expect(kind("users.ts", "setRole")).toBe("admin");
     expect(kind("users.ts", "list")).toBe("admin");
+    expect(kind("modelConfig.ts", "change")).toBe("admin");
+    expect(kind("modelConfig.ts", "current")).toBe("member");
+    expect(kind("modelConfig.ts", "history")).toBe("member");
     expect(kind("evals.ts", "record")).toBe("service");
     expect(kind("golden.ts", "verifiedPage")).toBe("service");
     expect(kind("auth.ts", "signOut")).toBe("open");

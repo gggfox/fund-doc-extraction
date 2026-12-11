@@ -1,11 +1,12 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { customCtx, customCtxAndArgs, customMutation, customQuery } from "convex-helpers/server/customFunctions";
+import { customAction, customCtx, customCtxAndArgs, customMutation, customQuery } from "convex-helpers/server/customFunctions";
 import { wrapDatabaseReader, wrapDatabaseWriter, type Rules } from "convex-helpers/server/rowLevelSecurity";
+import { makeFunctionReference } from "convex/server";
 import { v } from "convex/values";
 import { DENIAL_MESSAGES, decideAccess, testSignInAllowed, type Need, type Role } from "../../src/lib/access";
 import { authorizeImport } from "../../src/lib/golden";
 import type { DataModel, Doc, Id } from "../_generated/dataModel";
-import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
+import { action, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { convexEnv } from "../env";
 
 export type GuardKind = "member" | "admin" | "signedIn" | "service" | "open";
@@ -72,6 +73,7 @@ export const TENANT_RULES: Required<Rules<Scope, DataModel>> = {
   users: { read: own, modify: own, insert: never },
   jobs: owned,
   modelConfig: owned,
+  modelConfigLog: owned,
   pages: owned,
   extractionRuns: owned,
   stepRuns: owned,
@@ -123,6 +125,17 @@ const mutationFor = (need: Need) =>
     }),
   );
 
+const currentUser = makeFunctionReference<"query", Record<string, never>, Doc<"users"> | null>("users:current");
+
+const actionFor = (need: Need) =>
+  customAction(action, {
+    args: {},
+    input: async (ctx) => {
+      const caller = authorize(await ctx.runQuery(currentUser, {}), need);
+      return { ctx: { caller, tenantId: callerTenant(caller) }, args: {} };
+    },
+  });
+
 const signedInFor = customQuery(query, customCtx(async (ctx) => ({ caller: authorize(await loadCaller(ctx), "signedIn"), db: null })));
 
 export const openQuery = tagged(query, "open");
@@ -131,6 +144,7 @@ export const memberQuery = tagged(queryFor("member"), "member");
 export const memberMutation = tagged(mutationFor("member"), "member");
 export const adminQuery = tagged(queryFor("admin"), "admin");
 export const adminMutation = tagged(mutationFor("admin"), "admin");
+export const adminAction = tagged(actionFor("admin"), "admin");
 
 export async function tenantIdForSlug(ctx: QueryCtx, slug: string): Promise<TenantId> {
   const tenant = await ctx.db

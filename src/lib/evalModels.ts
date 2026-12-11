@@ -1,12 +1,12 @@
 import { confusionAccuracy, type ConfusionCell } from "./evalConfusion";
-import { stepModelKey, type ModelSet } from "./modelConfig";
+import { stepModelKey, type StoredModelSet } from "./modelConfig";
 
 export type ModelRun<Id extends string = string> = {
   _id: Id;
   startedAt: number;
   layer: "ci" | "local";
   mode: "recorded" | "live";
-  models?: ModelSet | undefined;
+  models?: StoredModelSet | undefined;
   total: { precision: number | null; recall: number | null };
   costUsd: number | null;
   costUnknownCases?: number | undefined;
@@ -21,7 +21,7 @@ export type ModelCompareRow = {
   startedAt: number;
   layer: "ci" | "local";
   mode: "recorded" | "live";
-  models: ModelSet | null;
+  models: StoredModelSet | null;
   runs: number;
   precision: number | null;
   recall: number | null;

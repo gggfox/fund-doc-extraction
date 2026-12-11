@@ -64,7 +64,7 @@ describe("config limits", () => {
   });
 
   it("keeps the context text below the workflow value size limit", () => {
-    for (const model of Object.values(CONFIG.models)) {
+    for (const model of [CONFIG.models.classify, CONFIG.models.extract]) {
       expect(contextBudgetTokens(model) * CONFIG.limits.charsPerToken).toBeLessThan(900_000);
     }
   });
@@ -278,7 +278,7 @@ describe("LPA business rules", () => {
 describe("idempotency", () => {
   it("builds one key for one file, doc type, prompt version and schema version", () => {
     const k = runKey("abc", "lpa", DEFAULT_MODEL_SETTINGS.models);
-    expect(k).toBe(`abc:lpa:${DOC_TYPE_DEFS.lpa.promptVersion}:${CONFIG.versions.schema.lpa}:openai/gpt-4o-mini+openai/gpt-4o`);
+    expect(k).toBe(`abc:lpa:${DOC_TYPE_DEFS.lpa.promptVersion}:${CONFIG.versions.schema.lpa}:openai/gpt-4o-mini+openai/gpt-4o+${CONFIG.models.verify}`);
     expect(runKey("abc", "w9", DEFAULT_MODEL_SETTINGS.models)).not.toBe(k);
     expect(runKey("abd", "lpa", DEFAULT_MODEL_SETTINGS.models)).not.toBe(k);
     expect(runKey("abc", "other", DEFAULT_MODEL_SETTINGS.models)).toContain(":0:");

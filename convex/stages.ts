@@ -245,8 +245,8 @@ async function usedModels(ctx: TenantMutationCtx, job: Doc<"jobs">): Promise<Mod
     .query("stepRuns")
     .withIndex("by_tenant_job_step", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", job._id).eq("workflowId", job.workflowId ?? NO_WORKFLOW))
     .take(CONFIG.limits.maxStepRows);
-  const used = (step: "classify" | "extract") => rows.find((r) => r.step === step && r.state === "succeeded")?.model;
-  return { classify: used("classify") ?? current.classify, extract: used("extract") ?? current.extract };
+  const used = (step: "classify" | "extract" | "verify") => rows.find((r) => r.step === step && r.state === "succeeded")?.model;
+  return { classify: used("classify") ?? current.classify, extract: used("extract") ?? current.extract, verify: used("verify") ?? current.verify };
 }
 
 async function runLatency(ctx: TenantMutationCtx, job: Doc<"jobs">): Promise<number | null> {

@@ -106,7 +106,9 @@ export const vEvalDiff = v.object({
   after: v.union(v.number(), v.string(), v.null()),
 });
 
-export const vModelSet = v.object({ classify: v.string(), extract: v.string() });
+export const vModelSet = v.object({ classify: v.string(), extract: v.string(), verify: v.optional(v.string()) });
+
+export const vModelStep = v.union(v.literal("classify"), v.literal("extract"), v.literal("verify"));
 
 export const vEvalLayer = v.union(v.literal("ci"), v.literal("local"));
 export const vEvalMode = v.union(v.literal("recorded"), v.literal("live"));
@@ -168,11 +170,21 @@ export default defineSchema({
 
   modelConfig: defineTable({
     tenantId,
-    step: v.union(v.literal("classify"), v.literal("extract")),
+    step: vModelStep,
     model: v.string(),
     contextTokens: v.number(),
     updatedAt: v.number(),
   }).index("by_tenant_step", ["tenantId", "step"]),
+
+  modelConfigLog: defineTable({
+    tenantId,
+    step: vModelStep,
+    oldModel: v.string(),
+    newModel: v.string(),
+    changedBy: v.union(v.id("users"), v.null()),
+    changedByName: v.string(),
+    changedAt: v.number(),
+  }).index("by_tenant_changed_at", ["tenantId", "changedAt"]),
 
   pages: defineTable({
     tenantId,

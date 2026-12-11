@@ -1,12 +1,17 @@
-import { useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
+import { useState } from "react";
 import { api } from "../../convex/_generated/api";
-import type { ModelStep } from "../lib/modelConfig";
+import { MODEL_STEPS, type ModelStep } from "../lib/modelConfig";
+import { draftFromRows, formatPrice, reviewDraft, type DraftReview, type ModelDraft } from "../lib/modelForm";
 import { COPY } from "./copy";
+import { formatTime } from "./format";
 import { Panel } from "./kit/Panel";
 
 const S = COPY.settings;
 
 export type StepModelRow = { step: ModelStep; model: string; contextTokens: number | null; isDefault: boolean };
+
+export type LogRow = { id: string; step: ModelStep; oldModel: string; newModel: string; changedByName: string; changedAt: number };
 
 export function ModelsTable({ rows }: { rows: StepModelRow[] }) {
   return (
@@ -40,10 +45,183 @@ export function ModelsTable({ rows }: { rows: StepModelRow[] }) {
   );
 }
 
+export function ChangeLog({ rows }: { rows: LogRow[] }) {
+  return (
+    <Panel title={S.logTitle}>
+      {rows.length === 0 ? (
+        <p>{S.logEmpty}</p>
+      ) : (
+        <div className="table-wrap" tabIndex={0} role="region" aria-label={S.logTitle}>
+          <table>
+            <caption className="visually-hidden">{S.logCaption}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{S.logWhen}</th>
+                <th scope="col">{S.logWho}</th>
+                <th scope="col">{S.step}</th>
+                <th scope="col">{S.from}</th>
+                <th scope="col">{S.to}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td>{formatTime(r.changedAt)}</td>
+                  <td>{r.changedByName}</td>
+                  <td>{S.steps[r.step]}</td>
+                  <td>
+                    <code>{r.oldModel}</code>
+                  </td>
+                  <td>
+                    <code>{r.newModel}</code>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+export function ReviewTable({ review }: { review: DraftReview }) {
+  return (
+    <div className="table-wrap" tabIndex={0} role="region" aria-label={S.confirmTitle}>
+      <table>
+        <caption className="visually-hidden">{S.confirmTitle}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{S.step}</th>
+            <th scope="col">{S.from}</th>
+            <th scope="col">{S.to}</th>
+            <th scope="col">{S.price}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {review.changes.map((c) => (
+            <tr key={c.step}>
+              <th scope="row">{S.steps[c.step]}</th>
+              <td>
+                <code>{c.from}</code>
+              </td>
+              <td>
+                <code>{c.to}</code>
+              </td>
+              <td>{formatPrice(c.price, S.priceUnknown)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ModelInputs({ draft, review, onChange }: { draft: ModelDraft; review: DraftReview; onChange: (step: ModelStep, text: string) => void }) {
+  return MODEL_STEPS.map((step) => {
+    const error = review.errors[step];
+    return (
+      <div key={step} className="stack">
+        <label htmlFor={`model-${step}`}>
+          {S.modelFor} {S.steps[step].toLowerCase()}
+        </label>
+        <input
+          id={`model-${step}`}
+          value={draft[step]}
+          spellCheck={false}
+          autoComplete="off"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `model-${step}-error` : undefined}
+          onChange={(e) => onChange(step, e.target.value)}
+        />
+        {error && (
+          <p id={`model-${step}-error`} className="issues">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  });
+}
+
+export function EditForm({ rows, onSave }: { rows: StepModelRow[]; onSave: (step: ModelStep, model: string) => Promise<unknown> }) {
+  const current = draftFromRows(rows);
+  const [draft, setDraft] = useState<ModelDraft>(current);
+  const [confirming, setConfirming] = useState(false);
+  const [state, setState] = useState<"idle" | "saving" | "failed" | "saved">("idle");
+  const [problem, setProblem] = useState("");
+  const review = reviewDraft(current, draft);
+  const hasErrors = Object.keys(review.errors).length > 0;
+
+  async function save() {
+    setState("saving");
+    try {
+      for (const c of review.changes) await onSave(c.step, c.to);
+      setState("saved");
+      setConfirming(false);
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : S.saveFailed);
+      setState("failed");
+    }
+  }
+
+  return (
+    <Panel title={S.editTitle}>
+      <p>{S.editLede}</p>
+      {confirming ? (
+        <div className="stack">
+          <h3>{S.confirmTitle}</h3>
+          <ReviewTable review={review} />
+          <div className="row">
+            <button type="button" disabled={state === "saving"} onClick={() => void save()}>
+              {state === "saving" ? S.saving : S.confirm}
+            </button>
+            <button type="button" className="secondary" disabled={state === "saving"} onClick={() => setConfirming(false)}>
+              {S.back}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setState("idle");
+            setConfirming(true);
+          }}
+        >
+          <ModelInputs draft={draft} review={review} onChange={(step, text) => setDraft({ ...draft, [step]: text })} />
+          <div className="row">
+            <button type="submit" disabled={review.changes.length === 0 || hasErrors}>
+              {S.review}
+            </button>
+            {review.changes.length === 0 && !hasErrors && <span>{S.noChange}</span>}
+          </div>
+        </form>
+      )}
+      {state === "saved" && <p role="status">{S.savedOk}</p>}
+      {state === "failed" && (
+        <p role="alert" className="issues">
+          {S.saveFailed} {problem}
+        </p>
+      )}
+    </Panel>
+  );
+}
+
 function Content() {
   const rows = useQuery(api.modelConfig.current);
-  if (rows === undefined) return <p role="status">{S.loading}</p>;
-  return <ModelsTable rows={rows} />;
+  const log = useQuery(api.modelConfig.history);
+  const me = useQuery(api.users.me);
+  const change = useAction(api.modelConfig.change);
+  if (rows === undefined || me === undefined) return <p role="status">{S.loading}</p>;
+  return (
+    <>
+      <ModelsTable rows={rows} />
+      {me.role === "admin" ? <EditForm rows={rows} onSave={(step, model) => change({ step, model })} /> : <p>{S.readOnly}</p>}
+      <ChangeLog rows={log ?? []} />
+    </>
+  );
 }
 
 export function SettingsPage() {
@@ -53,12 +231,6 @@ export function SettingsPage() {
       <p className="lede">{S.lede}</p>
       <div className="stack">
         <Content />
-        <Panel title={S.changeTitle}>
-          <p>{S.change}</p>
-          <pre className="command">
-            <code>{S.command}</code>
-          </pre>
-        </Panel>
       </div>
     </>
   );

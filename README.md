@@ -146,7 +146,7 @@ The UI is a TanStack Start app in SPA mode. It uses the Convex React client for 
 
 ![Document detail](docs/screenshots/document-detail.jpg)
 
-The defaults are in `src/config.ts` (`CONFIG.models`). The `modelConfig` table overrides a default without a release. Each tenant has its own models. To change a model, run `npx convex run tenants:list` to find the tenant id. Then run `npx convex run modelConfig:setModel '{"tenantId":"<tenant id>","step":"extract","model":"vendor/model"}'`. The command checks the id against the OpenRouter model list. The `/settings` page shows the current models.
+The defaults are in `src/config.ts` (`CONFIG.models`). The steps are classify, extract and verify. The `modelConfig` table overrides a default without a release. An admin changes a model on the `/settings` page. The page shows a confirm step, and each change writes one row to the `modelConfigLog` table. A member reads the page only. Each tenant has its own models. To change a model, run `npx convex run tenants:list` to find the tenant id. Then run `npx convex run modelConfig:setModel '{"tenantId":"<tenant id>","step":"extract","model":"vendor/model"}'`. The command checks the id against the OpenRouter model list.
 
 ## Sample documents
 

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CONFIG } from "../config";
 
-export const MODEL_STEPS = ["classify", "extract"] as const;
+export const MODEL_STEPS = ["classify", "extract", "verify"] as const;
 export type ModelStep = (typeof MODEL_STEPS)[number];
 
 export const ModelIdSchema = z
@@ -11,8 +11,11 @@ export const ModelIdSchema = z
   .max(CONFIG.limits.maxModelIdChars)
   .regex(/^[a-z0-9][\w.-]*\/[\w.:-]+$/i, "Model id must look like vendor/model.");
 
-export const ModelSetSchema = z.strictObject({ classify: ModelIdSchema, extract: ModelIdSchema });
+export const ModelSetSchema = z.strictObject({ classify: ModelIdSchema, extract: ModelIdSchema, verify: ModelIdSchema });
 export type ModelSet = z.infer<typeof ModelSetSchema>;
+
+export const StoredModelSetSchema = z.strictObject({ classify: ModelIdSchema, extract: ModelIdSchema, verify: ModelIdSchema.optional() });
+export type StoredModelSet = z.infer<typeof StoredModelSetSchema>;
 
 export type ModelSettings = { models: ModelSet; contextTokens: ReadonlyMap<string, number> };
 
@@ -70,7 +73,7 @@ export async function lookupOpenRouterModel(baseUrl: string, id: string): Promis
   return findOpenRouterModel(await res.json(), ModelIdSchema.parse(id));
 }
 
-const MODEL_FLAG = /^--(classify|extract)-model=(.*)$/;
+const MODEL_FLAG = /^--(classify|extract|verify)-model=(.*)$/;
 
 export function parseModelFlags(argv: readonly string[]): { step: ModelStep; model: string }[] {
   const out = new Map<ModelStep, string>();
@@ -84,6 +87,12 @@ export function parseModelFlags(argv: readonly string[]): { step: ModelStep; mod
   return [...out].map(([step, model]) => ({ step, model }));
 }
 
-export function stepModelKey(models: ModelSet): string {
-  return `${models.classify}+${models.extract}`;
+export function stepModelKey(models: StoredModelSet): string {
+  return models.verify === undefined ? `${models.classify}+${models.extract}` : `${models.classify}+${models.extract}+${models.verify}`;
+}
+
+export type ModelPrice = { input: number; output: number };
+
+export function modelPrice(model: string): ModelPrice | null {
+  return CONFIG.pricesUsdPerMillionTokens.get(model) ?? null;
 }
