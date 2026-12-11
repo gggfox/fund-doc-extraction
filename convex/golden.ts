@@ -2,7 +2,6 @@ import { v } from "convex/values";
 import { CONFIG } from "../src/config";
 import {
   assertRemovable,
-  authorizeImport,
   candidatesFromFields,
   cleanReviewer,
   planAdd,
@@ -12,19 +11,16 @@ import {
   verifyChange,
 } from "../src/lib/golden";
 import { DOC_TYPES } from "../src/lib/types";
-import type { QueryCtx } from "./_generated/server";
-import { mutation, query } from "./_generated/server";
-import { convexEnv } from "./env";
+import { memberMutation, memberQuery, serviceMutation, serviceQuery, type Caller } from "./lib/guard";
 import { vDocType, vGoldenStatus } from "./schema";
 
 const { limits } = CONFIG;
 
-async function reviewerName(ctx: { auth: QueryCtx["auth"] }, declared: string): Promise<string> {
-  const identity = await ctx.auth.getUserIdentity();
-  return cleanReviewer(identity?.name ?? identity?.email ?? declared);
+function reviewerName({ user }: Caller, declared: string): string {
+  return cleanReviewer(user.name ?? user.login ?? declared);
 }
 
-export const list = query({
+export const list = memberQuery({
   args: { sample: v.optional(v.string()), verified: v.optional(v.boolean()) },
   handler: async (ctx, { sample, verified }) => {
     const take = limits.listGoldenLabels;
@@ -46,7 +42,7 @@ export const list = query({
   },
 });
 
-export const verifiedForSample = query({
+export const verifiedForSample = serviceQuery({
   args: { sample: v.string() },
   handler: async (ctx, { sample }) => {
     const rows = await ctx.db
@@ -57,7 +53,7 @@ export const verifiedForSample = query({
   },
 });
 
-export const verifiedPage = query({
+export const verifiedPage = serviceQuery({
   args: { cursor: v.union(v.string(), v.null()) },
   handler: async (ctx, { cursor }) =>
     ctx.db
@@ -66,10 +62,10 @@ export const verifiedPage = query({
       .paginate({ numItems: limits.listGoldenLabels, cursor }),
 });
 
-export const addFromReview = mutation({
+export const addFromReview = memberMutation({
   args: { jobId: v.id("jobs"), paths: v.array(v.string()), reviewer: v.string() },
   handler: async (ctx, { jobId, paths, reviewer }) => {
-    const by = await reviewerName(ctx, reviewer);
+    const by = reviewerName(ctx.caller, reviewer);
     if (paths.length === 0) throw new Error("Check at least one field.");
     if (paths.length > limits.listGoldenLabels) throw new Error(`Check at most ${limits.listGoldenLabels} fields.`);
     const job = await ctx.db.get(jobId);
@@ -96,12 +92,12 @@ export const addFromReview = mutation({
   },
 });
 
-export const setVerified = mutation({
+export const setVerified = memberMutation({
   args: { labelId: v.id("goldenLabels"), verified: v.boolean(), reviewer: v.string() },
   handler: async (ctx, { labelId, verified, reviewer }) => {
     const row = await ctx.db.get(labelId);
     if (!row) throw new Error("Label not found.");
-    const by = await reviewerName(ctx, reviewer);
+    const by = reviewerName(ctx.caller, reviewer);
     const change = verifyChange(row, verified, by, Date.now());
     if (change === null) return { changed: false };
     await ctx.db.replace(labelId, {
@@ -122,10 +118,10 @@ export const setVerified = mutation({
   },
 });
 
-export const remove = mutation({
+export const remove = memberMutation({
   args: { labelId: v.id("goldenLabels"), reviewer: v.string() },
   handler: async (ctx, { labelId, reviewer }) => {
-    await reviewerName(ctx, reviewer);
+    reviewerName(ctx.caller, reviewer);
     const row = await ctx.db.get(labelId);
     if (!row) throw new Error("Label not found.");
     assertRemovable(row);
@@ -143,13 +139,11 @@ const vImportLabel = v.object({
   note: v.optional(v.string()),
 });
 
-export const importDrafts = mutation({
+export const importDrafts = serviceMutation({
   args: {
-    token: v.string(),
     files: v.array(v.object({ sample: v.string(), docType: vDocType, note: v.optional(v.string()), labels: v.array(vImportLabel) })),
   },
-  handler: async (ctx, { token, files }) => {
-    authorizeImport(token, convexEnv().EVAL_INGEST_TOKEN);
+  handler: async (ctx, { files }) => {
     if (files.length > limits.maxGoldenExportPages) throw new Error("Too many label files in one import.");
     const keys = new Set<string>();
     for (const f of files) {

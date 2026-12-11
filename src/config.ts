@@ -60,6 +60,7 @@ export const CONFIG = {
     eventTimeoutMs: 3_000,
     eventErrorChars: 500,
     listJobs: 50,
+    listUsers: 200,
     listRuns: 50,
     queueCountPerStatus: 50,
     queueListed: 20,

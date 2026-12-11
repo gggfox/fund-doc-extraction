@@ -100,9 +100,34 @@ Not modeled: a per-field review state. Field status stays in `fieldEvidence`.
 1. Run `npm install`.
 2. Run `npm run dev:backend`. The first run asks you to log in to Convex and creates a dev deployment. It writes `.env.local`.
 3. Set the key: `npx convex env set OPENROUTER_API_KEY`. Paste the key at the prompt.
-4. In a second terminal, run `npm run dev`. Open the URL that Vite prints.
-5. Upload a PDF. Try `fixtures/fw9.pdf`.
-6. To build the static app, run `npm run build`. The output is in `dist/client`.
+4. Set up sign-in. See [Sign-in and roles](#sign-in-and-roles).
+5. In a second terminal, run `npm run dev`. Open the URL that Vite prints.
+6. Upload a PDF. Try `fixtures/fw9.pdf`.
+7. To build the static app, run `npm run build`. The output is in `dist/client`.
+
+## Sign-in and roles
+
+Users sign in with GitHub through Convex Auth. [ADR 0001](docs/adr/0001-authentication-with-convex-auth.md) records the choice.
+
+| Role | Can do |
+| --- | --- |
+| no role | Sign in. See "Waiting for access". Read no data. |
+| `member` | Use the app: upload, review, evals, settings (read). |
+| `admin` | Everything a member can do. Give roles to other users. |
+
+Every public Convex function uses a builder from `convex/lib/guard.ts`. `tests/guard.test.ts` fails when a public function does not. ESLint blocks a direct import of `query`, `mutation` or `action` from `_generated/server` in `convex/`.
+
+Set up a deployment:
+
+1. Create a GitHub OAuth app. Set the callback URL to `<CONVEX_SITE_URL>/oauth/github/callback`. The site URL ends in `.convex.site`.
+2. Run `npx convex env set AUTH_GITHUB_CLIENT_ID` and paste the client ID.
+3. Run `npx convex env set AUTH_GITHUB_CLIENT_SECRET` and paste the client secret.
+4. Run `npx convex env set SITE_URL <app origin>`, for example `http://localhost:5173`. Sign-in returns only to this origin.
+5. Sign in once in the app. Then give yourself the admin role: `npx convex run users:grantRole '{"login":"<github login>","role":"admin"}'`.
+
+A deploy fails when the two `AUTH_GITHUB_*` variables are not set. For Convex preview deployments, set them in the project default environment variables for previews.
+
+The e2e tests sign in as a test user. That sign-in works only when `ENVIRONMENT` is `e2e` and the deployment URL is a loopback host.
 
 ## UI
 
@@ -293,7 +318,7 @@ The LPA schema in `src/lib/schemas/lpa.ts` is a stub: management fee schedule (r
 3. Finish the LPA extractor and the section retrieval stub in `evidence.ts` with the reference graph and chunking for long documents.
 4. Store an audit trail for human review actions. The UI can already approve and correct.
 5. Grow the golden set. Record real model output and track accuracy for each model.
-7. Add authentication and per-user access to jobs.
+7. Add a tenant id to every row and filter each function by the caller tenant (#97).
 
 ## Docling parse service
 

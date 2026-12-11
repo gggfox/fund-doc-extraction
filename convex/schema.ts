@@ -4,6 +4,7 @@ import { DOC_STATUSES } from "../src/lib/docStatus";
 import { STAGES } from "../src/lib/stages/types";
 import { DOC_TYPES, EXTRACTABLE_DOC_TYPES } from "../src/lib/types";
 import { PACKET_STATUSES } from "../src/lib/packet";
+import { ROLES } from "../src/lib/access";
 
 export const jobStatus = v.union(...DOC_STATUSES.map((s) => v.literal(s)));
 
@@ -112,9 +113,21 @@ export const vEvalMode = v.union(v.literal("recorded"), v.literal("live"));
 
 export const vGoldenStatus = v.union(v.literal("found"), v.literal("not_found"), v.literal("ambiguous"));
 
+export const vRole = v.union(...ROLES.map((r) => v.literal(r)));
+
 export const vStepState = v.union(v.literal("running"), v.literal("succeeded"), v.literal("failed"));
 
 export default defineSchema({
+  users: defineTable({
+    name: v.optional(v.string()),
+    login: v.optional(v.string()),
+    githubId: v.optional(v.string()),
+    role: v.optional(vRole),
+    testUser: v.optional(v.boolean()),
+  })
+    .index("by_github_id", ["githubId"])
+    .index("by_login", ["login"]),
+
   jobs: defineTable({
     storageId: v.id("_storage"),
     filename: v.string(),

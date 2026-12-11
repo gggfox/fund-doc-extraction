@@ -1,5 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./auth";
+import { TEST_USER_NAME } from "../src/lib/access";
 import { COPY } from "../src/ui/copy";
 import { reviewW9 } from "./fixtures";
 
@@ -45,7 +47,7 @@ test("a reviewer adds a field to the golden set and verifies it", async ({ page 
   const labels = page.getByRole("list", { name: COPY.golden.labels });
   await expect(labels.getByText(COPY.golden.draft, { exact: true })).toBeVisible();
   await labels.getByRole("button", { name: COPY.golden.verify }).click();
-  await expect(labels.getByText(new RegExp(`${COPY.golden.verifiedBy} ${REVIEWER}`))).toBeVisible();
+  await expect(labels.getByText(new RegExp(`${COPY.golden.verifiedBy} ${TEST_USER_NAME}`))).toBeVisible();
   await expect(labels.getByRole("button", { name: COPY.golden.unverify })).toBeVisible();
 });
 

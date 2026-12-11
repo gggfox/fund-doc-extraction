@@ -13,7 +13,9 @@ Playwright tests. They run the real UI against a Convex backend and a stub of Op
 2. Use role and label selectors. Do not use CSS classes.
 3. Use only synthetic PDFs from `e2e/fixtures.ts`. Each run makes a new PDF, so the SHA-256 dedupe does not hide a run.
 4. The scan runs against the stub route `/v1/scan`. It returns `infected` for a file that holds the EICAR test string. `e2e/eicar.ts` builds the string from parts, so no scanner flags the repo. `MALWARE_SCANNER_URL` may use `http` only when `ENVIRONMENT` is `e2e`.
-5. The pipeline calls the stub through `OPENROUTER_BASE_URL`. The setting is refused when `ENVIRONMENT` is `production`.
+5. Import `test` and `expect` from `e2e/auth.ts`. Its fixture signs in a new test user before each test. Only `signIn.spec.ts` imports from `@playwright/test`, because it tests the signed-out state.
+6. The test sign-in works only when `ENVIRONMENT` is `e2e` and the Convex URL is a loopback host. `tests/guard.test.ts` proves that it fails on other deployments.
+7. The pipeline calls the stub through `OPENROUTER_BASE_URL`. The setting is refused when `ENVIRONMENT` is `production`.
 
 ## Target
 

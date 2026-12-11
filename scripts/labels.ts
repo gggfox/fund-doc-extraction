@@ -15,9 +15,14 @@ const url = scriptEnv.CONVEX_URL;
 if (!url) throw new Error("Set CONVEX_URL to your Convex URL.");
 const client = new ConvexHttpClient(url);
 
-async function importDrafts(): Promise<void> {
+function serviceToken(): string {
   const token = scriptEnv.EVAL_INGEST_TOKEN;
   if (!token) throw new Error("Set EVAL_INGEST_TOKEN to the same value as in the Convex environment.");
+  return token;
+}
+
+async function importDrafts(): Promise<void> {
+  const token = serviceToken();
   const files = loadLabelFiles(dir).map((f) => ({
     sample: f.sample,
     docType: f.docType,
@@ -29,10 +34,11 @@ async function importDrafts(): Promise<void> {
 }
 
 async function fetchVerified(): Promise<GoldenRow[]> {
+  const token = serviceToken();
   const rows: GoldenRow[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < CONFIG.limits.maxGoldenExportPages; page++) {
-    const res: PaginationResult<Doc<"goldenLabels">> = await client.query(api.golden.verifiedPage, { cursor });
+    const res: PaginationResult<Doc<"goldenLabels">> = await client.query(api.golden.verifiedPage, { token, cursor });
     rows.push(...res.page);
     if (res.isDone) return rows;
     cursor = res.continueCursor;

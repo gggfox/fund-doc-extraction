@@ -4,9 +4,9 @@ import { checkPair, compareRuns } from "../src/lib/compareRuns";
 import { packetRows } from "../src/lib/packet";
 import { parseIssues } from "../src/lib/types";
 import type { Doc } from "./_generated/dataModel";
-import { query } from "./_generated/server";
+import { memberQuery } from "./lib/guard";
 
-export const pages = query({
+export const pages = memberQuery({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) =>
     ctx.db
@@ -31,7 +31,7 @@ function runRow(run: Doc<"extractionRuns">, filename: string) {
   };
 }
 
-export const runs = query({
+export const runs = memberQuery({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("extractionRuns").order("desc").take(CONFIG.limits.listRuns);
@@ -39,7 +39,7 @@ export const runs = query({
   },
 });
 
-export const runsForJob = query({
+export const runsForJob = memberQuery({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) => {
     const job = await ctx.db.get(jobId);
@@ -52,7 +52,7 @@ export const runsForJob = query({
   },
 });
 
-export const packetChildren = query({
+export const packetChildren = memberQuery({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) => {
     const rows = await ctx.db
@@ -64,7 +64,7 @@ export const packetChildren = query({
   },
 });
 
-export const compare = query({
+export const compare = memberQuery({
   args: { a: v.string(), b: v.string() },
   handler: async (ctx, args) => {
     const load = async (raw: string) => {
@@ -85,7 +85,7 @@ export const compare = query({
   },
 });
 
-export const evidenceBoxes = query({
+export const evidenceBoxes = memberQuery({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) => {
     const job = await ctx.db.get(jobId);

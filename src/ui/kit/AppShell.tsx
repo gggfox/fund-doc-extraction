@@ -15,7 +15,7 @@ const LINKS = [
   { to: "/settings", label: COPY.nav.settings, exact: false },
 ] as const;
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, tools }: { children: ReactNode; tools?: ReactNode }) {
   useEffect(initPrefs, []);
   const mode = useMode();
   const paused = usePaused();
@@ -47,6 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Icon name={paused ? "play" : "pause"} />
             <span className="tl">{COPY.shell.pauseMotion}</span>
           </button>
+          {tools}
         </div>
       </div>
     </>

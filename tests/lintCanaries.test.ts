@@ -24,6 +24,21 @@ describe("lint canaries", { timeout: 30_000 }, () => {
     expect(found).toContain("no-restricted-imports");
   });
 
+  it("rejects a raw public Convex builder outside the guard", async () => {
+    const found = await rules('import { query } from "./_generated/server";\nexport const x = query;\n', "convex/jobs.ts");
+    expect(found).toContain("no-restricted-imports");
+  });
+
+  it("allows internal Convex builders", async () => {
+    const found = await rules('import { internalQuery } from "./_generated/server";\nexport const x = internalQuery;\n', "convex/jobs.ts");
+    expect(found).not.toContain("no-restricted-imports");
+  });
+
+  it("rejects a spec that skips the e2e sign-in fixture", async () => {
+    const found = await rules('import { test } from "@playwright/test";\nexport const x = test;\n', "e2e/smoke.spec.ts");
+    expect(found).toContain("no-restricted-imports");
+  });
+
   it("rejects a floating promise", async () => {
     const found = await rules("export async function f() {}\nexport function g() {\n  f();\n}\n", "src/lib/review.ts");
     expect(found).toContain("@typescript-eslint/no-floating-promises");

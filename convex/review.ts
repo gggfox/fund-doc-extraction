@@ -3,10 +3,10 @@ import { CONFIG } from "../src/config";
 import { getByPath, setByPath } from "../src/lib/paths";
 import { isRecord } from "../src/lib/isRecord";
 import { parseIssues } from "../src/lib/types";
-import { mutation } from "./_generated/server";
+import { memberMutation } from "./lib/guard";
 import { sendDocEvent } from "./docStatus";
 
-export const correct = mutation({
+export const correct = memberMutation({
   args: { jobId: v.id("jobs"), path: v.string(), value: v.any() },
   handler: async (ctx, { jobId, path, value }) => {
     const job = await ctx.db.get(jobId);
@@ -35,14 +35,14 @@ export const correct = mutation({
   },
 });
 
-export const approve = mutation({
+export const approve = memberMutation({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) => {
     await sendDocEvent(ctx, jobId, { type: "APPROVE" });
   },
 });
 
-export const reject = mutation({
+export const reject = memberMutation({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) => {
     await sendDocEvent(ctx, jobId, { type: "REJECT" });

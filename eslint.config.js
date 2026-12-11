@@ -50,6 +50,17 @@ export default tseslint.config(
     ]),
   },
   {
+    files: ["convex/**/*.ts"],
+    ignores: ["convex/lib/guard.ts"],
+    rules: noCrossLayer([
+      {
+        group: ["**/_generated/server"],
+        importNames: ["query", "mutation", "action"],
+        message: "Build public functions with the guard builders in convex/lib/guard.ts.",
+      },
+    ]),
+  },
+  {
     files: ["src/**/*.{ts,tsx}", "convex/**/*.ts", "scripts/**", "e2e/**", "playwright.config.ts"],
     ignores: ["convex/env.ts", "scripts/env.ts", "e2e/env.ts"],
     rules: {
@@ -73,6 +84,16 @@ export default tseslint.config(
           selector: "CallExpression[callee.property.name=/^(toHaveText|toContainText|toHaveAccessibleName)$/] > :matches(Literal, TemplateLiteral[expressions.length=0]).arguments:first-child",
           message: "Do not write screen text in a spec. Read it from COPY in src/ui/copy.ts.",
         },
+      ],
+    },
+  },
+  {
+    files: ["e2e/**/*.spec.ts"],
+    ignores: ["e2e/signIn.spec.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: [{ name: "@playwright/test", importNames: ["test"], message: "Import test from e2e/auth.ts. Its fixture signs in the test user." }] },
       ],
     },
   },

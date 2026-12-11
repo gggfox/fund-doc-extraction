@@ -1,6 +1,8 @@
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
-import { ConvexProvider } from "convex/react";
+import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import type { ReactNode } from "react";
+import { api } from "../../convex/_generated/api";
+import { AuthGate, SignOutButton } from "../ui/AuthGate";
 import { getConvexClient } from "../ui/convexClient";
 import { AppShell } from "../ui/kit/AppShell";
 import appCss from "../ui/styles/app.css?url";
@@ -23,17 +25,25 @@ function RootComponent() {
   return (
     <RootDocument>
       <ConvexGate>
-        <AppShell>
-          <Outlet />
+        <AppShell tools={<SignOutButton />}>
+          <AuthGate>
+            <Outlet />
+          </AuthGate>
         </AppShell>
       </ConvexGate>
     </RootDocument>
   );
 }
 
+const AUTH_API = { refreshSession: api.auth.refreshSession, signOut: api.auth.signOut, isAuthenticated: api.auth.isAuthenticated };
+
 function ConvexGate({ children }: { children: ReactNode }) {
   if (typeof window === "undefined") return <>{children}</>;
-  return <ConvexProvider client={getConvexClient()}>{children}</ConvexProvider>;
+  return (
+    <ConvexAuthProvider client={getConvexClient()} api={AUTH_API}>
+      {children}
+    </ConvexAuthProvider>
+  );
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
