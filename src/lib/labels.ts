@@ -12,6 +12,20 @@ export const LabelSchema = z.object({
 });
 export type Label = z.infer<typeof LabelSchema>;
 
+export const PacketChildSchema = z
+  .object({
+    start: z.number().int().min(1),
+    end: z.number().int().min(1),
+    docType: z.enum(DOC_TYPES),
+    expectedStatus: z.enum(["complete", "needs_review"]).optional(),
+    llm: z.record(z.string(), z.unknown()),
+    labels: z.array(LabelSchema).optional(),
+    expected: z.record(z.string(), z.unknown()).optional(),
+  })
+  .refine((c) => c.start <= c.end, { message: "A packet document needs start <= end." })
+  .refine((c) => c.labels !== undefined || c.expected !== undefined, { message: "A packet document needs labels or expected." });
+export type PacketChildFile = z.infer<typeof PacketChildSchema>;
+
 export const GoldenCaseSchema = z
   .object({
     name: z.string().min(1),
@@ -19,12 +33,15 @@ export const GoldenCaseSchema = z
     pages: z.array(z.object({ page: z.number().int().min(1), text: z.string() })).optional(),
     pagesFrom: z.string().optional(),
     expectedStatus: z.enum(["complete", "needs_review"]).optional(),
-    llm: z.record(z.string(), z.unknown()),
+    llm: z.record(z.string(), z.unknown()).default({}),
     labels: z.array(LabelSchema).optional(),
     expected: z.record(z.string(), z.unknown()).optional(),
+    packet: z.array(PacketChildSchema).min(2).optional(),
   })
   .refine((c) => c.pages !== undefined || c.pagesFrom !== undefined, { message: "A case needs pages or pagesFrom." })
-  .refine((c) => c.labels !== undefined || c.expected !== undefined, { message: "A case needs labels or expected." });
+  .refine((c) => c.packet !== undefined || c.labels !== undefined || c.expected !== undefined, {
+    message: "A case needs labels, expected or packet.",
+  });
 export type GoldenCaseFile = z.infer<typeof GoldenCaseSchema>;
 
 export const LabelFileSchema = z.object({

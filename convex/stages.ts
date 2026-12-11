@@ -18,7 +18,10 @@ import { classifyWideFields } from "../src/lib/evalConfusion";
 import { queueDepthFields } from "../src/lib/queue";
 import { activeSummary } from "./queue";
 import { canDocEvent } from "../src/lib/docStatus";
-import { sendDocEvent } from "./docStatus";
+import { packetChildren, sendDocEvent, syncPacket } from "./docStatus";
+import { childFilename, childKey, missingRanges } from "../src/lib/packet";
+import { vPageRange } from "./schema";
+import { startProcessing } from "./workflow";
 import { NO_WORKFLOW, beginStep, endStep, failRunningSteps } from "./progress";
 import { readModelSettings } from "./modelConfig";
 import type { ModelSet } from "../src/lib/modelConfig";
@@ -89,6 +92,43 @@ export const advance = internalMutation({
   args: { jobId: v.id("jobs"), event: v.union(v.literal("PARSED"), v.literal("CLASSIFIED"), v.literal("EXTRACTED")) },
   handler: async (ctx, { jobId, event }) => {
     await sendDocEvent(ctx, jobId, { type: event });
+  },
+});
+
+export const splitPacket = internalMutation({
+  args: { jobId: v.id("jobs"), ranges: v.array(vPageRange) },
+  handler: async (ctx, { jobId, ranges }): Promise<{ children: Id<"jobs">[] }> => {
+    const job = await ctx.db.get(jobId);
+    if (!job) throw new Error("Job not found.");
+    if (job.parentDocumentId) throw new Error("A child document cannot be split again.");
+    if (ranges.length > CONFIG.limits.maxPacketDocuments) throw new Error("Too many documents in the packet.");
+    const existing = await packetChildren(ctx, jobId);
+    const created: Id<"jobs">[] = [];
+    for (const range of missingRanges(existing.map((c) => c.pageRange), ranges)) {
+      const childId = await ctx.db.insert("jobs", {
+        storageId: job.storageId,
+        filename: childFilename(job.filename, range),
+        sha256: childKey(job.sha256, range),
+        status: "uploaded",
+        parentDocumentId: jobId,
+        pageRange: range,
+      });
+      await startProcessing(ctx, childId);
+      created.push(childId);
+    }
+    if (canDocEvent(job.status, { type: "SPLIT" })) await sendDocEvent(ctx, jobId, { type: "SPLIT" });
+    await ctx.db.patch(jobId, { stage: "split" });
+    await syncPacket(ctx, jobId);
+    const children = [...existing.map((c) => c._id), ...created];
+    const event = buildEvent(
+      { event: "packet_split", requestId: `${jobId}:split`, env: convexEnv(), startMs: job._creationTime, nowMs: Date.now },
+      {
+        job: { id: jobId },
+        packet: { documents: ranges.length, created: created.length, reused: existing.length, page_count: job.pageCount ?? 0 },
+      },
+    );
+    await ctx.scheduler.runAfter(0, internal.events.emit, { event });
+    return { children };
   },
 });
 

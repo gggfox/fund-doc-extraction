@@ -6,6 +6,7 @@ import { openRouterClient, ZERO_USAGE } from "../src/lib/llm";
 import { parseWithDocling } from "../src/lib/docling";
 import { findHiddenText, parseStageIssues } from "../src/lib/hiddenText";
 import { parsePdf } from "../src/lib/parse";
+import { pagesIn, planSplit } from "../src/lib/packet";
 import { buildEvidence } from "../src/lib/stages/evidence";
 import { classifyStage, extractStage, verifyStage } from "../src/lib/stages/logic";
 import type { ClassifyOut, EvidenceOut, ExtractOut, ParseOut, ScanOut, VerifyOut } from "../src/lib/stages/types";
@@ -84,14 +85,14 @@ function llmClient() {
 export const scan = internalAction({
   args: { jobId: v.id("jobs") },
   handler: (ctx, { jobId }): Promise<ScanOut> => step(ctx, "scan", jobId, async (enrich) => {
+    const job = await ctx.runQuery(internal.stages.getJob, { jobId });
+    if (!job) throw new Error("Job not found.");
     const settings = scanSettings(convexEnv());
-    if (settings === "off") {
-      enrich({ scan: { verdict: "skipped" } });
+    if (settings === "off" || job.parentDocumentId) {
+      enrich({ scan: { verdict: job.parentDocumentId ? "parent_scanned" : "skipped" } });
       await ctx.runMutation(internal.stages.recordScan, { jobId, event: "SCAN_CLEAN" });
       return { ok: true };
     }
-    const job = await ctx.runQuery(internal.stages.getJob, { jobId });
-    if (!job) throw new Error("Job not found.");
     const blob = await ctx.storage.get(job.storageId);
     if (!blob) throw new Error("Stored file is missing.");
     await ctx.runMutation(internal.stages.resumeScan, { jobId });
@@ -119,6 +120,13 @@ export const parse = internalAction({
   handler: (ctx, { jobId }): Promise<ParseOut> => step(ctx, "parse", jobId, async (enrich) => {
     const job = await ctx.runQuery(internal.stages.getJob, { jobId });
     if (!job) throw new Error("Job not found.");
+    if (job.parentDocumentId && job.pageRange) {
+      const parentPages = await ctx.runQuery(internal.stages.getPages, { jobId: job.parentDocumentId });
+      const pages = pagesIn(parentPages, job.pageRange);
+      await ctx.runMutation(internal.stages.savePages, { jobId, pages });
+      enrich({ doc: { page_count: pages.length }, parser: "parent_pages", packet: { parent_id: job.parentDocumentId, start: job.pageRange.start, end: job.pageRange.end } });
+      return { pageCount: pages.length, split: { kind: "single" } };
+    }
     const blob = await ctx.storage.get(job.storageId);
     if (!blob) throw new Error("Stored file is missing.");
     const docling = doclingConfig(convexEnv());
@@ -127,8 +135,13 @@ export const parse = internalAction({
     const pages = docling ? await parseWithDocling(data, docling) : await parsePdf(data);
     await ctx.runMutation(internal.stages.savePages, { jobId, pages });
     const issues = parseStageIssues(hidden, pages);
-    enrich({ doc: { page_count: pages.length, hidden_text_items: hidden.length, parse_issue_count: issues.length }, parser: docling ? "docling" : "text_layer" });
-    return { pageCount: pages.length, issues };
+    const split = planSplit(pages);
+    enrich({
+      doc: { page_count: pages.length, hidden_text_items: hidden.length, parse_issue_count: issues.length },
+      parser: docling ? "docling" : "text_layer",
+      split: { kind: split.kind, documents: split.kind === "packet" ? split.ranges.length : null },
+    });
+    return { pageCount: pages.length, issues, split };
   }),
 });
 

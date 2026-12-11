@@ -24,6 +24,7 @@ function convexOps(step: WorkflowCtx): StageOps<Id<"jobs">, Id<"extractionRuns">
       await step.runMutation(internal.stages.advance, { jobId: id(jobId), event: "PARSED" });
       return out;
     },
+    split: (jobId, ranges) => step.runMutation(internal.stages.splitPacket, { jobId: id(jobId), ranges }),
     classify: (jobId) => step.runAction(internal.stageActions.classify, { jobId: id(jobId) }, { retry: R.classify }),
     evidence: async (jobId, docType) => {
       await step.runMutation(internal.stages.advance, { jobId: id(jobId), event: "CLASSIFIED" });

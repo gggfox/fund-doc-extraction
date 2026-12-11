@@ -1,0 +1,137 @@
+{
+  "name": "packet-w9-lpa-synthetic",
+  "pages": [
+    {
+      "page": 1,
+      "text": "Form W-9 (Rev. March 2024) Request for Taxpayer Identification Number and Certification.\n1 Name of entity/individual: Jane Example\n2 Business name/disregarded entity name, if different from above: Example Consulting LLC\n3a Check the appropriate box: [X] Limited liability company. Enter the tax classification (S= S corporation, P= Partnership): S\n5 Address: 100 Sample Street\n6 City, state, and ZIP code: Springfield, IL 62701\nPart I Taxpayer Identification Number (TIN) Employer identification number: 00-0000000\nPart II Certification Signature of U.S. person: Jane Example Date: 01/15/2026"
+    },
+    {
+      "page": 2,
+      "text": "General Instructions. Section references are to the Internal Revenue Code. Synthetic test fixture.\nForm W-9 (Rev. 3-2024) Page 2"
+    },
+    {
+      "page": 3,
+      "text": "HARBOR LANE PARTNERS I, L.P. Limited Partnership Agreement. Synthetic test fixture. Fictional.\nPage 1 of 2"
+    },
+    {
+      "page": 4,
+      "text": "Article 2. The Partnership has no stated fee terms in this fixture.\nPage 2 of 2"
+    }
+  ],
+  "packet": [
+    {
+      "start": 1,
+      "end": 2,
+      "docType": "w9",
+      "llm": {
+        "classification": {
+          "doc_type": "w9",
+          "confidence": 0.98
+        },
+        "w9": {
+          "name": {
+            "value": "Jane Example",
+            "status": "found",
+            "evidence": {
+              "quote": "Name of entity/individual: Jane Example",
+              "page": 1
+            },
+            "confidence": 0.97
+          },
+          "business_name": {
+            "value": "Example Consulting LLC",
+            "status": "found",
+            "evidence": {
+              "quote": "Business name/disregarded entity name, if different from above: Example Consulting LLC",
+              "page": 1
+            },
+            "confidence": 0.95
+          },
+          "tax_classification": {
+            "value": "s_corporation",
+            "status": "found",
+            "evidence": {
+              "quote": "[X] Limited liability company. Enter the tax classification (S= S corporation, P= Partnership): S",
+              "page": 1
+            },
+            "confidence": 0.8
+          },
+          "address": {
+            "value": "100 Sample Street, Springfield, IL 62701",
+            "status": "found",
+            "evidence": {
+              "quote": "Address: 100 Sample Street",
+              "page": 1
+            },
+            "confidence": 0.93
+          },
+          "tin_type": {
+            "value": "ein",
+            "status": "found",
+            "evidence": {
+              "quote": "Employer identification number: 00-0000000",
+              "page": 1
+            },
+            "confidence": 0.9
+          },
+          "signed": {
+            "value": true,
+            "status": "found",
+            "evidence": {
+              "quote": "Signature of U.S. person: Jane Example",
+              "page": 1
+            },
+            "confidence": 0.9
+          }
+        }
+      },
+      "expected": {
+        "name": "Jane Example",
+        "business_name": "Example Consulting LLC",
+        "tax_classification": "s_corporation",
+        "address": "100 Sample Street, Springfield, IL 62701",
+        "tin_type": "ein",
+        "signed": true
+      }
+    },
+    {
+      "start": 3,
+      "end": 4,
+      "docType": "lpa",
+      "llm": {
+        "classification": {
+          "doc_type": "lpa",
+          "confidence": 0.93
+        },
+        "lpa": {
+          "management_fee_schedule": [],
+          "carry_pct": {
+            "value": null,
+            "status": "not_found",
+            "evidence": null,
+            "confidence": 0.9
+          },
+          "hurdle_pct": {
+            "value": null,
+            "status": "not_found",
+            "evidence": null,
+            "confidence": 0.9
+          },
+          "side_letter_fee_pct": {
+            "value": null,
+            "status": "not_found",
+            "evidence": null,
+            "confidence": 0.9
+          },
+          "mfn_clause_present": {
+            "value": null,
+            "status": "not_found",
+            "evidence": null,
+            "confidence": 0.9
+          }
+        }
+      },
+      "expected": {}
+    }
+  ]
+}

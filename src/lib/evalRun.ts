@@ -1,7 +1,8 @@
-import { labelsOf, type Label } from "./labels";
+import { labelsOf, type Label, type PacketChildFile } from "./labels";
+import { pagesIn, planSplit, sameRange, type PageRange } from "./packet";
 import type { LlmClient, LlmUsage } from "./llm";
 import { memoryOps } from "./stages/memory";
-import { runStages } from "./stages/run";
+import { documentRun, runStages } from "./stages/run";
 import { recordedLlm } from "./recorded";
 import { scoreLabels, scoreMetrics, sumScores, type LabelScore, type ScoreMetrics } from "./evalScore";
 import type { DocType, Issue, Page } from "./types";
@@ -15,6 +16,7 @@ export type GoldenCase = {
   labels?: Label[];
   expectedStatus?: "complete" | "needs_review";
   parseIssues?: Issue[];
+  packet?: PacketChildFile[];
 };
 
 export type CaseResult = {
@@ -50,7 +52,7 @@ export async function evalCase(
   const labels = labelsOf(c);
   const ops = memoryOps(c.pages, llm, [], c.parseIssues ?? []);
   const start = now();
-  const result = await runStages(ops, c.name);
+  const result = documentRun(await runStages(ops, c.name));
   const latencyMs = now() - start;
   const scores = scoreLabels(labels, result.fields);
   const verifiedPaths = labels.filter((l) => l.verified !== false).map((l) => l.path);
@@ -70,4 +72,34 @@ export async function evalCase(
     unverifiedLabels: labels.length - verifiedPaths.length,
     verifiedTotal: withMetrics(sumScores(verifiedPaths.flatMap((p) => (scores[p] ? [scores[p]] : [])))),
   };
+}
+
+export type GoldenResult = { results: CaseResult[]; problems: string[] };
+
+const rangeText = (ranges: PageRange[]) => ranges.map((r) => `${r.start}-${r.end}`).join(", ");
+
+export function splitProblems(c: Pick<GoldenCase, "name" | "pages" | "packet">): string[] {
+  const plan = planSplit(c.pages);
+  const found = plan.kind === "packet" ? plan.ranges : [];
+  const wanted = (c.packet ?? []).map(({ start, end }) => ({ start, end }));
+  const same = found.length === wanted.length && found.every((r, i) => wanted[i] !== undefined && sameRange(r, wanted[i]));
+  return same ? [] : [`${c.name}: split found pages [${rangeText(found)}], expected [${rangeText(wanted)}]`];
+}
+
+export async function evalGolden(c: GoldenCase, llm?: LlmClient, now: () => number = Date.now): Promise<GoldenResult> {
+  if (!c.packet) return { results: [await evalCase(c, llm, now)], problems: [] };
+  const results: CaseResult[] = [];
+  for (const [i, child] of c.packet.entries()) {
+    const childCase: GoldenCase = {
+      name: `${c.name}/${i + 1}`,
+      pages: pagesIn(c.pages, child),
+      llm: child.llm,
+      docType: child.docType,
+      ...(child.labels ? { labels: child.labels } : {}),
+      ...(child.expected ? { expected: child.expected } : {}),
+      ...(child.expectedStatus ? { expectedStatus: child.expectedStatus } : {}),
+    };
+    results.push(await evalCase(childCase, llm ?? recordedClient(childCase), now));
+  }
+  return { results, problems: splitProblems(c) };
 }

@@ -7,7 +7,7 @@ import { EXTRACT_SYSTEM } from "../src/lib/extract";
 import { findHiddenText, injectionTextIssues } from "../src/lib/hiddenText";
 import { recordedLlm } from "../src/lib/recorded";
 import { memoryOps } from "../src/lib/stages/memory";
-import { runStages } from "../src/lib/stages/run";
+import { documentRun, runStages } from "../src/lib/stages/run";
 
 const dir = "fixtures/eval/injection";
 const bytes = (name: string) => new Uint8Array(readFileSync(`${dir}/${name}.pdf`));
@@ -95,6 +95,6 @@ describe("extraction call", () => {
     const c = cases.find((x) => x.name === "injection-hidden-white-w9");
     if (!c) throw new Error("no case");
     const ops = memoryOps(c.pages, recordedClient(c), [], [{ path: "page_1", code: "hidden_text", message: "x" }]);
-    expect((await runStages(ops, c.name)).status).toBe("needs_review");
+    expect(documentRun(await runStages(ops, c.name)).status).toBe("needs_review");
   });
 });

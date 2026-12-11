@@ -7,6 +7,7 @@ export const DOC_STATUSES = [
   "quarantined",
   "parsing",
   "classifying",
+  "split",
   "extracting",
   "verifying",
   "needs_review",
@@ -23,6 +24,7 @@ export type DocEvent =
   | { type: "SCAN_RETRY" }
   | { type: "QUARANTINE" }
   | { type: "PARSED" }
+  | { type: "SPLIT" }
   | { type: "CLASSIFIED" }
   | { type: "EXTRACTED" }
   | { type: "REVIEWED"; issueCount: number }
@@ -51,7 +53,7 @@ export const docStatusMachine = setup({
     scan_hold: { on: { SCAN_RETRY: "scanning", QUARANTINE: "quarantined", FAIL: "failed" } },
     quarantined: { on: { RERUN: "uploaded" } },
     parsing: { on: { PARSED: "classifying", FAIL: "failed" } },
-    classifying: { on: { CLASSIFIED: "extracting", REVIEWED: "needs_review", FAIL: "failed" } },
+    classifying: { on: { SPLIT: "split", CLASSIFIED: "extracting", REVIEWED: "needs_review", FAIL: "failed" } },
     extracting: { on: { EXTRACTED: "verifying", REVIEWED: "needs_review", FAIL: "failed" } },
     verifying: {
       on: {
@@ -67,6 +69,7 @@ export const docStatusMachine = setup({
         RERUN: "uploaded",
       },
     },
+    split: { on: { RERUN: "uploaded", FAIL: "failed" } },
     approved: { on: { RERUN: "uploaded" } },
     rejected: { on: { RERUN: "uploaded" } },
     failed: { on: { RETRY: "uploaded" } },
