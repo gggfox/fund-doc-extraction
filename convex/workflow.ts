@@ -6,7 +6,8 @@ import { runStages } from "../src/lib/stages/run";
 import { QuarantineError, type StageOps } from "../src/lib/stages/types";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
+import type { TenantMutationCtx } from "./lib/guard";
 
 export const workflow = new WorkflowManager(components.workflow, {
   workpoolOptions: { maxParallelism: CONFIG.limits.workflowParallelism },
@@ -14,52 +15,51 @@ export const workflow = new WorkflowManager(components.workflow, {
 
 const R = CONFIG.retries;
 
-function convexOps(step: WorkflowCtx): StageOps<Id<"jobs">, Id<"extractionRuns">> {
-  const id = (jobId: Id<"jobs">) => jobId;
+function convexOps(step: WorkflowCtx, tenantId: Id<"tenants">): StageOps<Id<"jobs">, Id<"extractionRuns">> {
+  const at = (jobId: Id<"jobs">) => ({ tenantId, jobId });
   return {
-    ingest: (jobId) => step.runMutation(internal.stages.ingest, { jobId: id(jobId) }),
-    scan: (jobId) => step.runAction(internal.stageActions.scan, { jobId: id(jobId) }, { retry: R.scan }),
+    ingest: (jobId) => step.runMutation(internal.stages.ingest, at(jobId)),
+    scan: (jobId) => step.runAction(internal.stageActions.scan, at(jobId), { retry: R.scan }),
     parse: async (jobId) => {
-      const out = await step.runAction(internal.stageActions.parse, { jobId: id(jobId) }, { retry: R.parse });
-      await step.runMutation(internal.stages.advance, { jobId: id(jobId), event: "PARSED" });
+      const out = await step.runAction(internal.stageActions.parse, at(jobId), { retry: R.parse });
+      await step.runMutation(internal.stages.advance, { ...at(jobId), event: "PARSED" });
       return out;
     },
-    split: (jobId, ranges) => step.runMutation(internal.stages.splitPacket, { jobId: id(jobId), ranges }),
-    classify: (jobId) => step.runAction(internal.stageActions.classify, { jobId: id(jobId) }, { retry: R.classify }),
+    split: (jobId, ranges) => step.runMutation(internal.stages.splitPacket, { ...at(jobId), ranges }),
+    classify: (jobId) => step.runAction(internal.stageActions.classify, at(jobId), { retry: R.classify }),
     evidence: async (jobId, docType) => {
-      await step.runMutation(internal.stages.advance, { jobId: id(jobId), event: "CLASSIFIED" });
-      return step.runAction(internal.stageActions.evidence, { jobId: id(jobId), docType }, { retry: R.evidence });
+      await step.runMutation(internal.stages.advance, { ...at(jobId), event: "CLASSIFIED" });
+      return step.runAction(internal.stageActions.evidence, { ...at(jobId), docType }, { retry: R.evidence });
     },
     extract: async (jobId, docType, context, variant) => {
       const out = await step.runAction(
         internal.stageActions.extract,
-        { jobId: id(jobId), docType, context, ...(variant ? { formVariant: variant } : {}) },
+        { ...at(jobId), docType, context, ...(variant ? { formVariant: variant } : {}) },
         { retry: R.extract },
       );
-      if (out.ok) await step.runMutation(internal.stages.advance, { jobId: id(jobId), event: "EXTRACTED" });
+      if (out.ok) await step.runMutation(internal.stages.advance, { ...at(jobId), event: "EXTRACTED" });
       return out;
     },
     verify: (jobId, { docType, doc, context, variant }) =>
       step.runAction(
         internal.stageActions.verify,
-        { jobId: id(jobId), docType, doc, context, ...(variant ? { formVariant: variant } : {}) },
+        { ...at(jobId), docType, doc, context, ...(variant ? { formVariant: variant } : {}) },
         { retry: R.verify },
       ),
-    review: (jobId, issues) => step.runMutation(internal.stages.review, { jobId: id(jobId), issues }),
+    review: (jobId, issues) => step.runMutation(internal.stages.review, { ...at(jobId), issues }),
     store: async (jobId, input) => {
-      const { runId } = await step.runMutation(internal.stages.store, { jobId: id(jobId), ...input });
+      const { runId } = await step.runMutation(internal.stages.store, { ...at(jobId), ...input });
       return { runId };
     },
-    evaluate: (jobId, runId) =>
-      step.runMutation(internal.stages.evaluate, { jobId: id(jobId), runId }),
+    evaluate: (jobId, runId) => step.runMutation(internal.stages.evaluate, { ...at(jobId), runId }),
   };
 }
 
 export const processDocument = workflow.define({
-  args: { jobId: v.id("jobs") },
-  handler: async (step, { jobId }): Promise<void> => {
+  args: { jobId: v.id("jobs"), tenantId: v.id("tenants") },
+  handler: async (step, { jobId, tenantId }): Promise<void> => {
     try {
-      await runStages(convexOps(step), jobId);
+      await runStages(convexOps(step, tenantId), jobId);
     } catch (e) {
       if (!(e instanceof QuarantineError)) throw e;
     }
@@ -71,15 +71,17 @@ export const onDone = internalMutation({
   handler: async (ctx, { result, context }): Promise<void> => {
     if (result.kind === "success") return;
     const error = result.kind === "failed" ? result.error : "Workflow was canceled.";
-    await ctx.runMutation(internal.stages.markFailed, { jobId: context.jobId, error });
+    const tenantId = (await ctx.db.get(context.jobId))?.tenantId;
+    if (tenantId === undefined) return;
+    await ctx.runMutation(internal.stages.markFailed, { jobId: context.jobId, tenantId, error });
   },
 });
 
-export async function startProcessing(ctx: MutationCtx, jobId: Id<"jobs">): Promise<void> {
+export async function startProcessing(ctx: TenantMutationCtx, jobId: Id<"jobs">): Promise<void> {
   const workflowId = await workflow.start(
     ctx,
     internal.workflow.processDocument,
-    { jobId },
+    { jobId, tenantId: ctx.tenantId },
     { onComplete: internal.workflow.onDone, context: { jobId } },
   );
   await ctx.db.patch(jobId, { workflowId });

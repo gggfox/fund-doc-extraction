@@ -71,7 +71,7 @@ function SignOut() {
 function RoleGate({ children }: { children: ReactNode }) {
   const me = useQuery(api.users.me);
   if (me === undefined) return <p role="status">{A.checking}</p>;
-  if (me.role !== null) return <>{children}</>;
+  if (me.role !== null && me.hasTenant) return <>{children}</>;
   return (
     <div className="auth-page">
       <h1>{A.noAccessTitle}</h1>

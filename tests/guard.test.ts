@@ -180,6 +180,7 @@ describe("guard rules", () => {
   it("checks the service token for script functions", async () => {
     const t = setup();
     await expect(t.query(api.golden.verifiedPage, { token: "wrong-token-value", cursor: null })).rejects.toThrow(/Invalid/);
+    await t.mutation(api.golden.importDrafts, { token: TOKEN, files: [] });
     expect((await t.query(api.golden.verifiedPage, { token: TOKEN, cursor: null })).page).toEqual([]);
   });
 

@@ -11,7 +11,7 @@ export const pages = memberQuery({
   handler: async (ctx, { jobId }) =>
     ctx.db
       .query("pages")
-      .withIndex("by_job", (q) => q.eq("jobId", jobId))
+      .withIndex("by_tenant_job", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", jobId))
       .take(CONFIG.limits.maxPages),
 });
 
@@ -34,7 +34,11 @@ function runRow(run: Doc<"extractionRuns">, filename: string) {
 export const runs = memberQuery({
   args: {},
   handler: async (ctx) => {
-    const rows = await ctx.db.query("extractionRuns").order("desc").take(CONFIG.limits.listRuns);
+    const rows = await ctx.db
+      .query("extractionRuns")
+      .withIndex("by_tenant", (q) => q.eq("tenantId", ctx.tenantId))
+      .order("desc")
+      .take(CONFIG.limits.listRuns);
     return Promise.all(rows.map(async (run) => runRow(run, (await ctx.db.get(run.jobId))?.filename ?? "(deleted)")));
   },
 });
@@ -45,7 +49,7 @@ export const runsForJob = memberQuery({
     const job = await ctx.db.get(jobId);
     const rows = await ctx.db
       .query("extractionRuns")
-      .withIndex("by_job", (q) => q.eq("jobId", jobId))
+      .withIndex("by_tenant_job", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", jobId))
       .order("desc")
       .take(CONFIG.limits.listRuns);
     return rows.map((run) => runRow(run, job?.filename ?? "(deleted)"));
@@ -57,7 +61,7 @@ export const packetChildren = memberQuery({
   handler: async (ctx, { jobId }) => {
     const rows = await ctx.db
       .query("jobs")
-      .withIndex("by_parent", (q) => q.eq("parentDocumentId", jobId))
+      .withIndex("by_tenant_parent", (q) => q.eq("tenantId", ctx.tenantId).eq("parentDocumentId", jobId))
       .take(CONFIG.limits.maxPacketDocuments + 1);
     const children = rows.map((c) => ({ id: c._id, filename: c.filename, status: c.status, ...(c.pageRange ? { pageRange: c.pageRange } : {}) }));
     return packetRows(children, CONFIG.limits.maxPacketDocuments);
@@ -93,7 +97,7 @@ export const evidenceBoxes = memberQuery({
     if (!runId) return [];
     const rows = await ctx.db
       .query("fieldEvidence")
-      .withIndex("by_run", (q) => q.eq("runId", runId))
+      .withIndex("by_tenant_run", (q) => q.eq("tenantId", ctx.tenantId).eq("runId", runId))
       .take(CONFIG.limits.maxEvidenceRows);
     return rows.flatMap((r) => (r.bbox ? [{ path: r.path, bbox: r.bbox }] : []));
   },

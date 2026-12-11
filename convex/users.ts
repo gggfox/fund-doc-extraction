@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { CONFIG } from "../src/config";
 import { TEST_USER_NAME } from "../src/lib/access";
 import { internalMutation } from "./_generated/server";
-import { adminMutation, adminQuery, openQuery, signedInQuery, testSignInOpen } from "./lib/guard";
+import { adminMutation, adminQuery, ensureDefaultTenant, openQuery, signedInQuery, tenantIdForSlug, testSignInOpen } from "./lib/guard";
 import { vRole } from "./schema";
 
 export const createGithubUser = internalMutation({
@@ -24,7 +24,7 @@ export const createTestUser = internalMutation({
   returns: v.id("users"),
   handler: async (ctx) => {
     if (!testSignInOpen()) throw new Error("Test sign-up works only on a local e2e deployment.");
-    return ctx.db.insert("users", { name: TEST_USER_NAME, role: "admin", testUser: true });
+    return ctx.db.insert("users", { tenantId: await ensureDefaultTenant(ctx), name: TEST_USER_NAME, role: "admin", testUser: true });
   },
 });
 
@@ -45,13 +45,19 @@ export const testSignIn = openQuery({
 
 export const me = signedInQuery({
   args: {},
-  handler: async (ctx) => ({ id: ctx.caller.user._id, name: ctx.caller.user.name ?? null, role: ctx.caller.role }),
+  handler: async (ctx) => {
+    const { user, role } = ctx.caller;
+    return { id: user._id, name: user.name ?? null, role, hasTenant: user.tenantId !== undefined };
+  },
 });
 
 export const list = adminQuery({
   args: {},
   handler: async (ctx) => {
-    const rows = await ctx.db.query("users").take(CONFIG.limits.listUsers);
+    const rows = await ctx.db
+      .query("users")
+      .withIndex("by_tenant", (q) => q.eq("tenantId", ctx.tenantId))
+      .take(CONFIG.limits.listUsers);
     return rows.map((u) => ({ id: u._id, name: u.name ?? null, login: u.login ?? null, role: u.role ?? null }));
   },
 });
@@ -67,14 +73,15 @@ export const setRole = adminMutation({
 });
 
 export const grantRole = internalMutation({
-  args: { login: v.string(), role: v.union(vRole, v.null()) },
-  handler: async (ctx, { login, role }) => {
+  args: { login: v.string(), role: v.union(vRole, v.null()), tenant: v.string() },
+  handler: async (ctx, { login, role, tenant }) => {
     const user = await ctx.db
       .query("users")
       .withIndex("by_login", (q) => q.eq("login", login))
       .unique();
     if (!user) throw new Error(`No user with the GitHub login ${login}. The user must sign in once first.`);
-    await ctx.db.patch(user._id, { role: role ?? undefined });
-    return { userId: user._id, role };
+    const tenantId = await tenantIdForSlug(ctx, tenant);
+    await ctx.db.patch(user._id, { role: role ?? undefined, tenantId });
+    return { userId: user._id, role, tenantId };
   },
 });

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { decideAccess, testSignInAllowed, type CallerRow, type Need } from "../src/lib/access";
 
-const member: CallerRow = { role: "member" };
-const admin: CallerRow = { role: "admin" };
+const member: CallerRow = { role: "member", tenantId: "t1" };
+const admin: CallerRow = { role: "admin", tenantId: "t1" };
 const pending: CallerRow = {};
-const testAdmin: CallerRow = { role: "admin", testUser: true };
+const noTenant: CallerRow = { role: "member" };
+const testAdmin: CallerRow = { role: "admin", testUser: true, tenantId: "t1" };
 
 describe("decideAccess", () => {
   const cases: [string, CallerRow | null, Need, boolean, string][] = [
@@ -21,6 +22,9 @@ describe("decideAccess", () => {
     ["test user, closed", testAdmin, "member", false, "test_sign_in_closed"],
     ["test user, closed, signedIn", testAdmin, "signedIn", false, "test_sign_in_closed"],
     ["real admin, closed", admin, "admin", false, "ok:admin"],
+    ["no tenant, signedIn", noTenant, "signedIn", true, "ok:member"],
+    ["no tenant, member", noTenant, "member", true, "no_tenant"],
+    ["no tenant, admin", { role: "admin" }, "admin", true, "no_tenant"],
   ];
   it.each(cases)("%s", (...[, caller, need, open, expected]) => {
     const access = decideAccess(caller, need, open);

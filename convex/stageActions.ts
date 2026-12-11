@@ -33,14 +33,16 @@ const vFormVariant = v.union(...ALL_VARIANTS.map((t) => v.literal(t)));
 
 type Rec = { guards: GuardResult[]; model?: string; promptVersion?: string; contextPath?: string; usage?: LlmUsage };
 
+type JobScope = { tenantId: Id<"tenants">; jobId: Id<"jobs"> };
+
 async function step<T>(
   ctx: ActionCtx,
   name: Stage,
-  jobId: Id<"jobs">,
+  { tenantId, jobId }: JobScope,
   run: (enrich: Enricher, rec: Rec) => Promise<T>,
 ): Promise<T> {
   const env = convexEnv();
-  const stepRunId = await ctx.runMutation(internal.progress.startStep, { jobId, step: name });
+  const stepRunId = await ctx.runMutation(internal.progress.startStep, { tenantId, jobId, step: name });
   const rec: Rec = { guards: [] };
   try {
     const out = await instrument(
@@ -54,6 +56,7 @@ async function step<T>(
       },
     );
     await ctx.runMutation(internal.progress.finishStep, {
+      tenantId,
       stepRunId,
       outcome: "succeeded",
       guards: rec.guards,
@@ -65,7 +68,7 @@ async function step<T>(
     return out;
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
-    await ctx.runMutation(internal.progress.finishStep, { stepRunId, outcome: "failed", error }).catch(() => undefined);
+    await ctx.runMutation(internal.progress.finishStep, { tenantId, stepRunId, outcome: "failed", error }).catch(() => undefined);
     throw e;
   }
 }
@@ -94,19 +97,19 @@ function llmClient() {
 }
 
 export const scan = internalAction({
-  args: { jobId: v.id("jobs") },
-  handler: (ctx, { jobId }): Promise<ScanOut> => step(ctx, "scan", jobId, async (enrich) => {
-    const job = await ctx.runQuery(internal.stages.getJob, { jobId });
+  args: { tenantId: v.id("tenants"), jobId: v.id("jobs") },
+  handler: (ctx, { tenantId, jobId }): Promise<ScanOut> => step(ctx, "scan", { tenantId, jobId }, async (enrich) => {
+    const job = await ctx.runQuery(internal.stages.getJob, { tenantId, jobId });
     if (!job) throw new Error("Job not found.");
     const settings = scanSettings(convexEnv());
     if (settings === "off" || job.parentDocumentId) {
       enrich({ scan: { verdict: job.parentDocumentId ? "parent_scanned" : "skipped" } });
-      await ctx.runMutation(internal.stages.recordScan, { jobId, event: "SCAN_CLEAN" });
+      await ctx.runMutation(internal.stages.recordScan, { tenantId, jobId, event: "SCAN_CLEAN" });
       return { ok: true };
     }
     const blob = await ctx.storage.get(job.storageId);
     if (!blob) throw new Error("Stored file is missing.");
-    await ctx.runMutation(internal.stages.resumeScan, { jobId });
+    await ctx.runMutation(internal.stages.resumeScan, { tenantId, jobId });
     const outcome = await scanFile(blob, { baseUrl: settings.url, apiKey: settings.apiKey });
     const decision = decideScan(outcome);
     enrich({
@@ -117,6 +120,7 @@ export const scan = internalAction({
       },
     });
     await ctx.runMutation(internal.stages.recordScan, {
+      tenantId,
       jobId,
       event: decision.event,
       ...(decision.message ? { message: decision.message } : {}),
@@ -127,14 +131,14 @@ export const scan = internalAction({
 });
 
 export const parse = internalAction({
-  args: { jobId: v.id("jobs") },
-  handler: (ctx, { jobId }): Promise<ParseOut> => step(ctx, "parse", jobId, async (enrich) => {
-    const job = await ctx.runQuery(internal.stages.getJob, { jobId });
+  args: { tenantId: v.id("tenants"), jobId: v.id("jobs") },
+  handler: (ctx, { tenantId, jobId }): Promise<ParseOut> => step(ctx, "parse", { tenantId, jobId }, async (enrich) => {
+    const job = await ctx.runQuery(internal.stages.getJob, { tenantId, jobId });
     if (!job) throw new Error("Job not found.");
     if (job.parentDocumentId && job.pageRange) {
-      const parentPages = await ctx.runQuery(internal.stages.getLayoutPages, { jobId: job.parentDocumentId });
+      const parentPages = await ctx.runQuery(internal.stages.getLayoutPages, { tenantId, jobId: job.parentDocumentId });
       const pages = pagesIn(parentPages, job.pageRange);
-      await ctx.runMutation(internal.stages.savePages, { jobId, pages });
+      await ctx.runMutation(internal.stages.savePages, { tenantId, jobId, pages });
       enrich({ doc: { page_count: pages.length }, parser: "parent_pages", packet: { parent_id: job.parentDocumentId, start: job.pageRange.start, end: job.pageRange.end } });
       return { pageCount: pages.length, split: { kind: "single" } };
     }
@@ -145,7 +149,7 @@ export const parse = internalAction({
     const hidden = await findHiddenText(data.slice());
     const doc = docling ? cleanLayout(await parseWithDocling(data, docling)) : { pages: await parsePdf(data), tables: [], blocks: [] };
     const { pages, tables } = doc;
-    await ctx.runMutation(internal.stages.savePages, { jobId, pages: storedPages(doc) });
+    await ctx.runMutation(internal.stages.savePages, { tenantId, jobId, pages: storedPages(doc) });
     const issues = [...parseStageIssues(hidden, pages), ...nullCellIssues(tables)];
     const split = planSplit(pages);
     enrich({
@@ -158,11 +162,11 @@ export const parse = internalAction({
 });
 
 export const classify = internalAction({
-  args: { jobId: v.id("jobs") },
-  handler: (ctx, { jobId }): Promise<ClassifyOut> => step(ctx, "classify", jobId, async (enrich, rec) => {
-    const job = await ctx.runQuery(internal.stages.getJob, { jobId });
-    const pages = await ctx.runQuery(internal.stages.getPages, { jobId });
-    const settings = fromWire(await ctx.runQuery(internal.modelConfig.get, {}));
+  args: { tenantId: v.id("tenants"), jobId: v.id("jobs") },
+  handler: (ctx, { tenantId, jobId }): Promise<ClassifyOut> => step(ctx, "classify", { tenantId, jobId }, async (enrich, rec) => {
+    const job = await ctx.runQuery(internal.stages.getJob, { tenantId, jobId });
+    const pages = await ctx.runQuery(internal.stages.getPages, { tenantId, jobId });
+    const settings = fromWire(await ctx.runQuery(internal.modelConfig.get, { tenantId }));
     const out = await classifyStage(pages, llmClient(), { used: job?.usage ?? ZERO_USAGE, settings });
     enrich({ budget_halt: !out.ok });
     rec.guards.push(...(out.guards ?? []));
@@ -177,12 +181,12 @@ export const classify = internalAction({
 });
 
 export const evidence = internalAction({
-  args: { jobId: v.id("jobs"), docType: vExtractableDocType },
-  handler: (ctx, { jobId, docType }): Promise<EvidenceOut> => step(ctx, "evidence", jobId, async (enrich, rec) => {
-    const pages = await ctx.runQuery(internal.stages.getPages, { jobId });
-    const settings = fromWire(await ctx.runQuery(internal.modelConfig.get, {}));
+  args: { tenantId: v.id("tenants"), jobId: v.id("jobs"), docType: vExtractableDocType },
+  handler: (ctx, { tenantId, jobId, docType }): Promise<EvidenceOut> => step(ctx, "evidence", { tenantId, jobId }, async (enrich, rec) => {
+    const pages = await ctx.runQuery(internal.stages.getPages, { tenantId, jobId });
+    const settings = fromWire(await ctx.runQuery(internal.modelConfig.get, { tenantId }));
     const e = await buildEvidence(pages, docType, undefined, settings);
-    await ctx.runMutation(internal.stages.setStage, { jobId, stage: "evidence" });
+    await ctx.runMutation(internal.stages.setStage, { tenantId, jobId, stage: "evidence" });
     rec.guards.push(...e.guards);
     rec.contextPath = e.strategy;
     enrich({
@@ -211,10 +215,10 @@ export const evidence = internalAction({
 });
 
 export const extract = internalAction({
-  args: { jobId: v.id("jobs"), docType: vExtractableDocType, context: v.string(), formVariant: v.optional(vFormVariant) },
-  handler: (ctx, { jobId, docType, context, formVariant }): Promise<ExtractOut> => step(ctx, "extract", jobId, async (enrich, rec) => {
-    const job = await ctx.runQuery(internal.stages.getJob, { jobId });
-    const settings = fromWire(await ctx.runQuery(internal.modelConfig.get, {}));
+  args: { tenantId: v.id("tenants"), jobId: v.id("jobs"), docType: vExtractableDocType, context: v.string(), formVariant: v.optional(vFormVariant) },
+  handler: (ctx, { tenantId, jobId, docType, context, formVariant }): Promise<ExtractOut> => step(ctx, "extract", { tenantId, jobId }, async (enrich, rec) => {
+    const job = await ctx.runQuery(internal.stages.getJob, { tenantId, jobId });
+    const settings = fromWire(await ctx.runQuery(internal.modelConfig.get, { tenantId }));
     const out = await extractStage(context, docType, llmClient(), { used: job?.usage ?? ZERO_USAGE, settings, ...(formVariant ? { variant: formVariant } : {}) });
     const schemaVersion = schemaVersionOf(docType);
     enrich({ doc: { type: docType }, budget_halt: !out.ok, schema_version: schemaVersion, context: { est_tokens: estimateTokens(context) } });
@@ -233,12 +237,12 @@ export const extract = internalAction({
 });
 
 export const verify = internalAction({
-  args: { jobId: v.id("jobs"), docType: vExtractableDocType, doc: v.any(), context: v.string(), formVariant: v.optional(vFormVariant) },
-  handler: (ctx, { jobId, docType, doc, context, formVariant }): Promise<VerifyOut> => step(ctx, "verify", jobId, async (enrich, rec) => {
-    const job = await ctx.runQuery(internal.stages.getJob, { jobId });
-    const pages = await ctx.runQuery(internal.stages.getPages, { jobId });
-    const settings = fromWire(await ctx.runQuery(internal.modelConfig.get, {}));
-    await ctx.runMutation(internal.stages.setStage, { jobId, stage: "verify" });
+  args: { tenantId: v.id("tenants"), jobId: v.id("jobs"), docType: vExtractableDocType, doc: v.any(), context: v.string(), formVariant: v.optional(vFormVariant) },
+  handler: (ctx, { tenantId, jobId, docType, doc, context, formVariant }): Promise<VerifyOut> => step(ctx, "verify", { tenantId, jobId }, async (enrich, rec) => {
+    const job = await ctx.runQuery(internal.stages.getJob, { tenantId, jobId });
+    const pages = await ctx.runQuery(internal.stages.getPages, { tenantId, jobId });
+    const settings = fromWire(await ctx.runQuery(internal.modelConfig.get, { tenantId }));
+    await ctx.runMutation(internal.stages.setStage, { tenantId, jobId, stage: "verify" });
     const out = await verifyWithCrossCheck({ docType, doc: parseDoc(doc), context, ...(formVariant ? { variant: formVariant } : {}) }, pages, llmClient(), { used: job?.usage ?? ZERO_USAGE, settings });
     rec.guards.push(...out.guards);
     enrich({

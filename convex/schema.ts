@@ -117,18 +117,29 @@ export const vRole = v.union(...ROLES.map((r) => v.literal(r)));
 
 export const vStepState = v.union(v.literal("running"), v.literal("succeeded"), v.literal("failed"));
 
+const tenantId = v.optional(v.id("tenants"));
+
 export default defineSchema({
+  tenants: defineTable({
+    slug: v.string(),
+    name: v.string(),
+    createdAt: v.number(),
+  }).index("by_slug", ["slug"]),
+
   users: defineTable({
+    tenantId,
     name: v.optional(v.string()),
     login: v.optional(v.string()),
     githubId: v.optional(v.string()),
     role: v.optional(vRole),
     testUser: v.optional(v.boolean()),
   })
+    .index("by_tenant", ["tenantId"])
     .index("by_github_id", ["githubId"])
     .index("by_login", ["login"]),
 
   jobs: defineTable({
+    tenantId,
     storageId: v.id("_storage"),
     filename: v.string(),
     sha256: v.string(),
@@ -149,19 +160,22 @@ export default defineSchema({
     evalScore: v.optional(v.any()),
     dedupeHits: v.optional(v.number()),
   })
-    .index("by_sha256", ["sha256"])
-    .index("by_status", ["status"])
-    .index("by_workflow", ["workflowId"])
-    .index("by_parent", ["parentDocumentId"]),
+    .index("by_tenant", ["tenantId"])
+    .index("by_tenant_sha256", ["tenantId", "sha256"])
+    .index("by_tenant_status", ["tenantId", "status"])
+    .index("by_tenant_parent", ["tenantId", "parentDocumentId"])
+    .index("by_storage", ["storageId"]),
 
   modelConfig: defineTable({
+    tenantId,
     step: v.union(v.literal("classify"), v.literal("extract")),
     model: v.string(),
     contextTokens: v.number(),
     updatedAt: v.number(),
-  }).index("by_step", ["step"]),
+  }).index("by_tenant_step", ["tenantId", "step"]),
 
   pages: defineTable({
+    tenantId,
     jobId: v.id("jobs"),
     page: v.number(),
     text: v.string(),
@@ -169,9 +183,10 @@ export default defineSchema({
     height: v.optional(v.number()),
     blocks: v.optional(v.array(vBlock)),
     tables: v.optional(v.array(vTable)),
-  }).index("by_job", ["jobId"]),
+  }).index("by_tenant_job", ["tenantId", "jobId"]),
 
   extractionRuns: defineTable({
+    tenantId,
     jobId: v.id("jobs"),
     docType: v.string(),
     promptVersion: v.string(),
@@ -188,10 +203,12 @@ export default defineSchema({
     latencyMs: v.optional(v.number()),
     idempotencyKey: v.optional(v.string()),
   })
-    .index("by_job", ["jobId"])
-    .index("by_idempotency_key", ["idempotencyKey"]),
+    .index("by_tenant", ["tenantId"])
+    .index("by_tenant_job", ["tenantId", "jobId"])
+    .index("by_tenant_idempotency_key", ["tenantId", "idempotencyKey"]),
 
   stepRuns: defineTable({
+    tenantId,
     jobId: v.id("jobs"),
     workflowId: v.string(),
     step: vStage,
@@ -207,9 +224,10 @@ export default defineSchema({
     contextPath: v.optional(v.string()),
     usage: v.optional(vUsage),
     error: v.optional(v.string()),
-  }).index("by_job_step", ["jobId", "workflowId", "step"]),
+  }).index("by_tenant_job_step", ["tenantId", "jobId", "workflowId", "step"]),
 
   fieldEvidence: defineTable({
+    tenantId,
     runId: v.id("extractionRuns"),
     jobId: v.id("jobs"),
     path: v.string(),
@@ -220,9 +238,10 @@ export default defineSchema({
     bbox: v.optional(vEvidenceBox),
     confidence: v.number(),
     guards: v.optional(v.array(vGuard)),
-  }).index("by_run", ["runId"]),
+  }).index("by_tenant_run", ["tenantId", "runId"]),
 
   evalRuns: defineTable({
+    tenantId,
     startedAt: v.number(),
     gitSha: v.string(),
     layer: vEvalLayer,
@@ -241,18 +260,22 @@ export default defineSchema({
     gate: v.object({ passed: v.boolean(), problems: v.array(v.string()) }),
     diffs: v.array(vEvalDiff),
     previousRunId: v.optional(v.id("evalRuns")),
-  }).index("by_layer_mode", ["layer", "mode"]),
+  })
+    .index("by_tenant", ["tenantId"])
+    .index("by_tenant_layer_mode", ["tenantId", "layer", "mode"]),
 
   evalCases: defineTable({
+    tenantId,
     sha256: v.string(),
     jobId: v.id("jobs"),
     docType: v.string(),
     path: v.string(),
     expected: v.any(),
     original: v.any(),
-  }).index("by_sha256", ["sha256"]),
+  }).index("by_tenant_sha256", ["tenantId", "sha256"]),
 
   goldenLabels: defineTable({
+    tenantId,
     sample: v.string(),
     jobId: v.optional(v.id("jobs")),
     docType: vDocType,
@@ -268,6 +291,7 @@ export default defineSchema({
     createdBy: v.string(),
     createdAt: v.number(),
   })
-    .index("by_sample_path", ["sample", "path"])
-    .index("by_verified", ["verified"]),
+    .index("by_tenant", ["tenantId"])
+    .index("by_tenant_sample_path", ["tenantId", "sample", "path"])
+    .index("by_tenant_verified", ["tenantId", "verified"]),
 });

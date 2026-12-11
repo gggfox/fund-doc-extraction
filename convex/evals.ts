@@ -34,13 +34,14 @@ export const record = serviceMutation({
     if ((run.confusion?.length ?? 0) > CONFUSION_CELLS) throw new Error("Too many confusion cells in the eval run.");
     const previous = await ctx.db
       .query("evalRuns")
-      .withIndex("by_layer_mode", (q) => q.eq("layer", run.layer).eq("mode", run.mode))
+      .withIndex("by_tenant_layer_mode", (q) => q.eq("tenantId", ctx.tenantId).eq("layer", run.layer).eq("mode", run.mode))
       .order("desc")
       .first();
     const diffs = diffReports(previous, run);
     const gate = { passed: run.gate.passed, problems: run.gate.problems.slice(0, CONFIG.limits.maxEvalProblems) };
     const runId = await ctx.db.insert("evalRuns", {
       ...run,
+      tenantId: ctx.tenantId,
       gate,
       diffs,
       ...(previous ? { previousRunId: previous._id } : {}),
@@ -52,7 +53,11 @@ export const record = serviceMutation({
 export const list = memberQuery({
   args: {},
   handler: async (ctx) => {
-    const rows = await ctx.db.query("evalRuns").order("desc").take(CONFIG.limits.listEvalRuns);
+    const rows = await ctx.db
+      .query("evalRuns")
+      .withIndex("by_tenant", (q) => q.eq("tenantId", ctx.tenantId))
+      .order("desc")
+      .take(CONFIG.limits.listEvalRuns);
     return rows.map((r) => ({
       _id: r._id,
       startedAt: r.startedAt,
@@ -77,11 +82,15 @@ export const list = memberQuery({
 export const overview = memberQuery({
   args: {},
   handler: async (ctx) => {
-    const latest = await ctx.db.query("evalRuns").order("desc").first();
+    const latest = await ctx.db
+      .query("evalRuns")
+      .withIndex("by_tenant", (q) => q.eq("tenantId", ctx.tenantId))
+      .order("desc")
+      .first();
     if (!latest) return null;
     const sameKind = await ctx.db
       .query("evalRuns")
-      .withIndex("by_layer_mode", (q) => q.eq("layer", latest.layer).eq("mode", latest.mode))
+      .withIndex("by_tenant_layer_mode", (q) => q.eq("tenantId", ctx.tenantId).eq("layer", latest.layer).eq("mode", latest.mode))
       .order("desc")
       .take(CONFIG.limits.evalTrend + 1);
     return buildOverview(latest, sameKind, CONFIG.limits.evalTrend);
@@ -91,7 +100,11 @@ export const overview = memberQuery({
 export const byModel = memberQuery({
   args: {},
   handler: async (ctx) => {
-    const rows = await ctx.db.query("evalRuns").order("desc").take(CONFIG.limits.listEvalRuns);
+    const rows = await ctx.db
+      .query("evalRuns")
+      .withIndex("by_tenant", (q) => q.eq("tenantId", ctx.tenantId))
+      .order("desc")
+      .take(CONFIG.limits.listEvalRuns);
     return compareModels(rows, CONFIG.limits.evalModelRows);
   },
 });
@@ -106,7 +119,7 @@ export const latest = memberQuery({
   handler: async (ctx, { layer, mode }) =>
     ctx.db
       .query("evalRuns")
-      .withIndex("by_layer_mode", (q) => q.eq("layer", layer).eq("mode", mode))
+      .withIndex("by_tenant_layer_mode", (q) => q.eq("tenantId", ctx.tenantId).eq("layer", layer).eq("mode", mode))
       .order("desc")
       .first(),
 });
@@ -116,7 +129,7 @@ export const fieldHistory = memberQuery({
   handler: async (ctx, { path, layer, mode }) => {
     const rows = await ctx.db
       .query("evalRuns")
-      .withIndex("by_layer_mode", (q) => q.eq("layer", layer).eq("mode", mode))
+      .withIndex("by_tenant_layer_mode", (q) => q.eq("tenantId", ctx.tenantId).eq("layer", layer).eq("mode", mode))
       .order("desc")
       .take(CONFIG.limits.listEvalRuns);
     return rows

@@ -123,7 +123,10 @@ Set up a deployment:
 2. Run `npx convex env set AUTH_GITHUB_CLIENT_ID` and paste the client ID.
 3. Run `npx convex env set AUTH_GITHUB_CLIENT_SECRET` and paste the client secret.
 4. Run `npx convex env set SITE_URL <app origin>`, for example `http://localhost:5173`. Sign-in returns only to this origin.
-5. Sign in once in the app. Then give yourself the admin role: `npx convex run users:grantRole '{"login":"<github login>","role":"admin"}'`.
+5. Run `npx convex run migrations:backfillTenants`. It creates the `default` tenant.
+6. Sign in once in the app. Then give yourself the admin role in that tenant: `npx convex run users:grantRole '{"login":"<github login>","role":"admin","tenant":"default"}'`.
+
+Each user, document and result belongs to one tenant (one fund). See `docs/adr/0002-tenant-isolation.md`. A new GitHub user has no tenant and no role. Only `users:grantRole` puts a GitHub user in a tenant. The e2e test user joins the `default` tenant. An admin can change roles only inside their own tenant. To add a fund, run `npx convex run tenants:create '{"slug":"<slug>","name":"<name>"}'`.
 
 A deploy fails when the two `AUTH_GITHUB_*` variables are not set. For Convex preview deployments, set them in the project default environment variables for previews.
 
@@ -143,7 +146,7 @@ The UI is a TanStack Start app in SPA mode. It uses the Convex React client for 
 
 ![Document detail](docs/screenshots/document-detail.jpg)
 
-The defaults are in `src/config.ts` (`CONFIG.models`). The `modelConfig` table overrides a default without a release. To change a model, run `npx convex run modelConfig:setModel '{"step":"extract","model":"vendor/model"}'`. The command checks the id against the OpenRouter model list. The `/settings` page shows the current models.
+The defaults are in `src/config.ts` (`CONFIG.models`). The `modelConfig` table overrides a default without a release. Each tenant has its own models. To change a model, run `npx convex run tenants:list` to find the tenant id. Then run `npx convex run modelConfig:setModel '{"tenantId":"<tenant id>","step":"extract","model":"vendor/model"}'`. The command checks the id against the OpenRouter model list. The `/settings` page shows the current models.
 
 ## Sample documents
 
@@ -318,7 +321,7 @@ The LPA schema in `src/lib/schemas/lpa.ts` is a stub: management fee schedule (r
 3. Finish the LPA extractor and the section retrieval stub in `evidence.ts` with the reference graph and chunking for long documents.
 4. Store an audit trail for human review actions. The UI can already approve and correct.
 5. Grow the golden set. Record real model output and track accuracy for each model.
-7. Add a tenant id to every row and filter each function by the caller tenant (#97).
+6. Make `tenantId` required in the schema after the backfill runs on each deployment (step 2 of ADR 0002).
 
 ## Docling parse service
 
