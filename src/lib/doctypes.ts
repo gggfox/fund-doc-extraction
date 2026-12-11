@@ -4,6 +4,8 @@ import { W9Schema, W9_INSTRUCTIONS, W9_PROMPT_VERSION } from "./schemas/w9";
 import { LPA_INSTRUCTIONS, LPA_KEYWORDS, LPA_PROMPT_VERSION, LpaFeeTermsSchema } from "./schemas/lpa";
 import { W9_KEYWORDS } from "./schemas/w9";
 import { lpaRules } from "./lpaRules";
+import type { FormVariant } from "./lpaVariant";
+import { variantHint } from "./lpaVariantProfiles";
 
 export type DocTypeDef = {
   schema: z.ZodType;
@@ -11,8 +13,12 @@ export type DocTypeDef = {
   promptVersion: string;
   keywords: string[];
   enabled: boolean;
-  rules: (doc: unknown) => Issue[];
+  rules: (doc: unknown, variant?: FormVariant) => Issue[];
 };
+
+export function variantInstructions(docType: DocType, instructions: string, variant: FormVariant | undefined): string {
+  return docType === "lpa" ? `${instructions}${variantHint(variant)}` : instructions;
+}
 
 const w9Rules = (doc: unknown): Issue[] => {
   const d = W9Schema.parse(doc);

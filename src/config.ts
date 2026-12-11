@@ -45,6 +45,8 @@ export const CONFIG = {
     maxBlocksPerPage: 100,
     maxBlockChars: 3_000,
     maxFooterChars: 300,
+    maxVariantSections: 8,
+    maxVariantHintChars: 1_500,
     maxFootersPerPage: 5,
     maxCellsPerPage: 1_500,
     maxCellChars: 200,

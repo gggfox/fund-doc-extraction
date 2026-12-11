@@ -12,7 +12,8 @@ export const VERSION_LOCK: Record<string, Record<string, string>> = {
   },
   "lpa.prompt": {
     "2026-12-09.1": "fd865ca488015c78f12f5ee650784ecea6159b2b4395d4503ea23f01f32cfccc",
-    "2026-12-10.1": "5e5c79b0cc6484f49d291b62e7d3efcda8c4f0ea99957fb529b60423d8d68836"
+    "2026-12-10.1": "5e5c79b0cc6484f49d291b62e7d3efcda8c4f0ea99957fb529b60423d8d68836",
+    "2026-12-11.1": "b0950443cf5120a5a550bb6ca82edc9e51fd3a2edddfdeaf771f9ed1d41f2e78"
   },
   "lpa.schema": {
     "1": "22f011040c42fb9e2e82368737d34be18220e49652978d98b684950d3063c593"

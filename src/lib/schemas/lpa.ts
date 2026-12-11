@@ -18,7 +18,7 @@ export const LpaFeeTermsSchema = z.object({
 });
 export type LpaFeeTerms = z.infer<typeof LpaFeeTermsSchema>;
 
-export const LPA_PROMPT_VERSION = "2026-12-10.1";
+export const LPA_PROMPT_VERSION = "2026-12-11.1";
 
 export const LPA_INSTRUCTIONS = `Extract fee terms from a limited partnership agreement (LPA).
 - management_fee_schedule: one item for each fee period, in time order.

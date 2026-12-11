@@ -1,5 +1,6 @@
 import { budgetIssue } from "../budget";
-import { DOC_TYPE_DEFS } from "../doctypes";
+import { DOC_TYPE_DEFS, variantInstructions } from "../doctypes";
+import type { FormVariant } from "../lpaVariant";
 import { scoreFields, total, metrics } from "../evalMetrics";
 import { isRecord } from "../isRecord";
 import { readField } from "../paths";
@@ -34,7 +35,7 @@ const haltValidation = (e: unknown, name: string): Halt => {
   };
 };
 
-export type StageRun = { used: LlmUsage; settings?: ModelSettings };
+export type StageRun = { used: LlmUsage; settings?: ModelSettings; variant?: FormVariant };
 
 export async function classifyStage(pages: Page[], llm: LlmClient, run: StageRun): Promise<ClassifyOut> {
   const { models, contextTokens } = run.settings ?? DEFAULT_MODEL_SETTINGS;
@@ -55,6 +56,11 @@ export async function classifyStage(pages: Page[], llm: LlmClient, run: StageRun
   }
 }
 
+function extractDef(docType: Exclude<DocType, "other">, model: string, variant: FormVariant | undefined) {
+  const def = DOC_TYPE_DEFS[docType];
+  return { ...def, instructions: variantInstructions(docType, def.instructions, variant), model };
+}
+
 export async function extractStage(
   context: string,
   docType: Exclude<DocType, "other">,
@@ -67,7 +73,7 @@ export async function extractStage(
   const big = tooLarge(models.extract, EXTRACT_SYSTEM + context, contextTokens);
   if (big) return { ok: false, issue: big.issue, guards: [big.guard] };
   try {
-    const r = await extract(context, llm, { ...DOC_TYPE_DEFS[docType], model: models.extract }, docType);
+    const r = await extract(context, llm, extractDef(docType, models.extract, run.variant), docType);
     if (!isRecord(r.doc)) throw new Error("Extracted document is not an object.");
     const normalized = normalizeDoc(r.doc);
     return {
@@ -82,9 +88,9 @@ export async function extractStage(
   }
 }
 
-export function verifyStage(docType: Exclude<DocType, "other">, doc: unknown, pages: Page[]): VerifyOut {
+export function verifyStage(docType: Exclude<DocType, "other">, doc: unknown, pages: Page[], variant?: FormVariant): VerifyOut {
   const def = DOC_TYPE_DEFS[docType];
-  const issues = verify(doc, pages, def.rules);
+  const issues = verify(doc, pages, (d) => def.rules(d, variant));
   const checked = collectFields(doc).length;
   const evidenceFailed = issues.filter((i) => EVIDENCE_CODES.has(i.code)).length;
   const ruleIssues = issues.filter((i) => i.code.startsWith("rule_")).length;
@@ -110,7 +116,7 @@ export async function crossCheckStage(input: VerifyIn, llm: LlmClient, run: Stag
     return { issues: [issue], guards: [guard("cross_check", false, issue.message)] };
   }
   try {
-    const r = await extract(input.context, llm, { ...DOC_TYPE_DEFS[input.docType], model }, input.docType);
+    const r = await extract(input.context, llm, extractDef(input.docType, model, input.variant), input.docType);
     const issues = compareDocs(input.doc, normalizeDoc(isRecord(r.doc) ? r.doc : {}).doc, paths);
     const detail = `${paths.length} fields compared, ${issues.length} differ`;
     return {
@@ -127,7 +133,7 @@ export async function crossCheckStage(input: VerifyIn, llm: LlmClient, run: Stag
 }
 
 export async function verifyWithCrossCheck(input: VerifyIn, pages: Page[], llm: LlmClient, run: StageRun): Promise<VerifyOut> {
-  const base = verifyStage(input.docType, input.doc, pages);
+  const base = verifyStage(input.docType, input.doc, pages, input.variant);
   const check = await crossCheckStage(input, llm, run);
   return {
     issues: [...base.issues, ...check.issues],

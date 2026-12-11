@@ -1,5 +1,7 @@
 import { CONFIG } from "../config";
 import { LpaFeeTermsSchema, type LpaFeeTerms } from "./schemas/lpa";
+import { VARIANT_PROFILES } from "./lpaVariantProfiles";
+import type { FormVariant } from "./lpaVariant";
 import type { Issue } from "./types";
 
 const label = (s: string | null): string | null =>
@@ -56,12 +58,45 @@ function sideLetterIssues(d: LpaFeeTerms): Issue[] {
   return issues;
 }
 
-export function lpaRules(doc: unknown): Issue[] {
+function variantIssues(d: LpaFeeTerms, variant: FormVariant | undefined): Issue[] {
+  const profile = Object.entries(VARIANT_PROFILES).find(([k]) => k === variant)?.[1];
+  if (!profile) return [];
+  const issues: Issue[] = [];
+  const steps = d.management_fee_schedule.slice(0, CONFIG.limits.maxEvalFields);
+  steps.forEach((s, i) => {
+    const basis = s.basis.value;
+    if (basis !== null && !profile.allowedBases.some((b) => b === basis)) {
+      issues.push({
+        path: `management_fee_schedule[${i}].basis`,
+        code: "rule_variant_basis",
+        message: `Form ${variant} does not use the fee basis "${basis}".`,
+      });
+    }
+  });
+  if (steps.length > profile.maxFeeSteps) {
+    issues.push({
+      path: "management_fee_schedule",
+      code: "rule_variant_fee_steps",
+      message: `Form ${variant} has at most ${profile.maxFeeSteps} fee periods. The extraction has ${steps.length}.`,
+    });
+  }
+  if (profile.mfnExpected && d.mfn_clause_present.value === false) {
+    issues.push({
+      path: "mfn_clause_present",
+      code: "rule_variant_mfn_missing",
+      message: `Form ${variant} always has a most favored nation clause. The extraction says it has none.`,
+    });
+  }
+  return issues;
+}
+
+export function lpaRules(doc: unknown, variant?: FormVariant): Issue[] {
   const d = LpaFeeTermsSchema.parse(doc);
   return [
     ...scheduleIssues(d.management_fee_schedule),
     ...outOfRange("carry_pct", d.carry_pct.value, CONFIG.rules.maxCarryPct),
     ...outOfRange("hurdle_pct", d.hurdle_pct.value, CONFIG.rules.maxHurdlePct),
     ...sideLetterIssues(d),
+    ...variantIssues(d, variant),
   ];
 }

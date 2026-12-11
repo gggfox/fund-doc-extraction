@@ -65,12 +65,12 @@ async function runDocument<J extends string, R extends string>(
   if (formVariant === "unknown") issues.push(UNKNOWN_VARIANT_ISSUE);
   const evidence = await ops.evidence(jobId, docType);
   issues.push(...evidence.issues);
-  const ext = await ops.extract(jobId, docType, evidence.text);
+  const ext = await ops.extract(jobId, docType, evidence.text, formVariant);
   if (!ext.ok) {
     issues.push(ext.issue);
     return finish(ops, jobId, { classification, docType, fields: null, issues, validationRetries: 0, formVariant });
   }
-  const verified = await ops.verify(jobId, { docType, doc: ext.doc, context: evidence.text });
+  const verified = await ops.verify(jobId, { docType, doc: ext.doc, context: evidence.text, ...(formVariant ? { variant: formVariant } : {}) });
   issues.push(...verified.issues);
   if (evidence.strategy === "section_retrieval") issues.push(...notFoundAfterRetrieval(ext.doc));
   return finish(ops, jobId, { classification, docType, fields: ext.doc, issues, validationRetries: ext.validationRetries, formVariant });

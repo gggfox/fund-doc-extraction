@@ -30,17 +30,21 @@ function convexOps(step: WorkflowCtx): StageOps<Id<"jobs">, Id<"extractionRuns">
       await step.runMutation(internal.stages.advance, { jobId: id(jobId), event: "CLASSIFIED" });
       return step.runAction(internal.stageActions.evidence, { jobId: id(jobId), docType }, { retry: R.evidence });
     },
-    extract: async (jobId, docType, context) => {
+    extract: async (jobId, docType, context, variant) => {
       const out = await step.runAction(
         internal.stageActions.extract,
-        { jobId: id(jobId), docType, context },
+        { jobId: id(jobId), docType, context, ...(variant ? { formVariant: variant } : {}) },
         { retry: R.extract },
       );
       if (out.ok) await step.runMutation(internal.stages.advance, { jobId: id(jobId), event: "EXTRACTED" });
       return out;
     },
-    verify: (jobId, { docType, doc, context }) =>
-      step.runAction(internal.stageActions.verify, { jobId: id(jobId), docType, doc, context }, { retry: R.verify }),
+    verify: (jobId, { docType, doc, context, variant }) =>
+      step.runAction(
+        internal.stageActions.verify,
+        { jobId: id(jobId), docType, doc, context, ...(variant ? { formVariant: variant } : {}) },
+        { retry: R.verify },
+      ),
     review: (jobId, issues) => step.runMutation(internal.stages.review, { jobId: id(jobId), issues }),
     store: async (jobId, input) => {
       const { runId } = await step.runMutation(internal.stages.store, { jobId: id(jobId), ...input });
