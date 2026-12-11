@@ -10,7 +10,7 @@ const good = { page_count: 2, pages: [{ page: 1, text: "## 1 Intro\n\nHello", it
 describe("parseWithDocling", () => {
   it("maps the response to pages and sends the bearer token", async () => {
     const fetchFn = vi.fn().mockResolvedValue(json(good));
-    const pages = await parseWithDocling(bytes, cfg, fetchFn);
+    const { pages } = await parseWithDocling(bytes, cfg, fetchFn);
     expect(pages).toEqual([{ page: 1, text: "## 1 Intro\n\nHello" }, { page: 2, text: "| a |" }]);
     const [url, init] = fetchFn.mock.calls[0] ?? [];
     expect(url).toBe("https://docling.example.test/parse");
@@ -23,7 +23,7 @@ describe("parseWithDocling", () => {
     const fetchFn = vi.fn().mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json(good));
     const run = parseWithDocling(bytes, cfg, fetchFn);
     await vi.runAllTimersAsync();
-    expect(await run).toHaveLength(2);
+    expect((await run).pages).toHaveLength(2);
     expect(fetchFn).toHaveBeenCalledTimes(2);
     vi.useRealTimers();
   });

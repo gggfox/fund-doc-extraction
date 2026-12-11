@@ -36,6 +36,8 @@ export const CONFIG = {
     llmTimeoutMs: 60_000,
     llmHttpRetries: 2,
     llmRetryBaseMs: 1_000,
+    maxTables: 100,
+    maxTableCells: 5_000,
     doclingTimeoutMs: 570_000,
     doclingHttpRetries: 1,
     doclingRetryBaseMs: 2_000,
@@ -74,6 +76,14 @@ export const CONFIG = {
   ]),
   versions: {
     schema: { w9: 1, lpa: 1 },
+  },
+  layout: {
+    minPagesForRepeats: 3,
+    repeatShare: 0.6,
+    edgeLines: 2,
+    maxRepeatLineChars: 120,
+    edgeBandShare: 0.1,
+    requiredColumnWords: ["rate", "fee", "amount", "percent", "%"],
   },
   scan: {
     defaultUrl: "https://scan.gggfox.com",

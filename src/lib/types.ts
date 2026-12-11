@@ -39,6 +39,28 @@ export type ExtractedField = {
 
 export type Page = { page: number; text: string };
 
+export type Cell = {
+  row: number;
+  col: number;
+  rowSpan: number;
+  colSpan: number;
+  text: string;
+  header: boolean;
+};
+
+export type Table = {
+  page: number;
+  endPage: number;
+  rows: number;
+  cols: number;
+  cells: Cell[];
+  markdown: string;
+  atTop: boolean;
+  atBottom: boolean;
+};
+
+export type ParsedDoc = { pages: Page[]; tables: Table[] };
+
 export const ClassificationSchema = z.object({
   doc_type: z.enum(DOC_TYPES),
   confidence: z.number().min(0).max(1),
