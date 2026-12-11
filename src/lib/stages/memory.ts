@@ -4,7 +4,7 @@ import { reviewStatus } from "../review";
 import { pagesIn, planSplit, type PageRange } from "../packet";
 import type { Issue, Page } from "../types";
 import { buildEvidence } from "./evidence";
-import { classifyStage, evaluateStage, extractStage, verifyStage, type CorrectedCase } from "./logic";
+import { classifyStage, evaluateStage, extractStage, verifyWithCrossCheck, type CorrectedCase } from "./logic";
 import type { StageOps, StoreIn } from "./types";
 
 export type MemoryState = {
@@ -60,9 +60,11 @@ export function memoryOps(
       if (r.ok) state.usage = addUsage(state.usage, r.usage);
       return r;
     },
-    async verify(_id, docType, doc) {
+    async verify(_id, input) {
       mark("verify");
-      return verifyStage(docType, doc, pages);
+      const r = await verifyWithCrossCheck(input, pages, llm, { used: state.usage, settings });
+      if (r.usage) state.usage = addUsage(state.usage, r.usage);
+      return r;
     },
     async review(_id, issues) {
       mark("review");

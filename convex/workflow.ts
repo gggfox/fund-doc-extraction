@@ -39,8 +39,8 @@ function convexOps(step: WorkflowCtx): StageOps<Id<"jobs">, Id<"extractionRuns">
       if (out.ok) await step.runMutation(internal.stages.advance, { jobId: id(jobId), event: "EXTRACTED" });
       return out;
     },
-    verify: (jobId, docType, doc) =>
-      step.runAction(internal.stageActions.verify, { jobId: id(jobId), docType, doc }, { retry: R.verify }),
+    verify: (jobId, { docType, doc, context }) =>
+      step.runAction(internal.stageActions.verify, { jobId: id(jobId), docType, doc, context }, { retry: R.verify }),
     review: (jobId, issues) => step.runMutation(internal.stages.review, { jobId: id(jobId), issues }),
     store: async (jobId, input) => {
       const { runId } = await step.runMutation(internal.stages.store, { jobId: id(jobId), ...input });

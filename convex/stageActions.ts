@@ -9,12 +9,12 @@ import { findHiddenText, parseStageIssues } from "../src/lib/hiddenText";
 import { parsePdf } from "../src/lib/parse";
 import { pagesIn, planSplit } from "../src/lib/packet";
 import { buildEvidence } from "../src/lib/stages/evidence";
-import { classifyStage, extractStage, verifyStage } from "../src/lib/stages/logic";
+import { classifyStage, extractStage, verifyWithCrossCheck } from "../src/lib/stages/logic";
 import type { ClassifyOut, EvidenceOut, ExtractOut, ParseOut, ScanOut, VerifyOut } from "../src/lib/stages/types";
 import { guardSummary, type GuardResult } from "../src/lib/guards";
 import { estimateTokens } from "../src/lib/tokens";
 import { instrument, posthogSink, type Enricher } from "../src/lib/wideEvent";
-import { schemaVersionOf } from "../src/config";
+import { CONFIG, schemaVersionOf } from "../src/config";
 import { CLASSIFY_PROMPT_VERSION } from "../src/lib/schemas/classify";
 import { promptVersionOf } from "../src/lib/versions";
 import type { Stage } from "../src/lib/stages/types";
@@ -24,6 +24,7 @@ import type { Id } from "./_generated/dataModel";
 import { internalAction, type ActionCtx } from "./_generated/server";
 import { convexEnv } from "./env";
 import { fromWire } from "../src/lib/modelConfig";
+import { isRecord } from "../src/lib/isRecord";
 import { vExtractableDocType } from "./schema";
 
 type Rec = { guards: GuardResult[]; model?: string; promptVersion?: string; contextPath?: string; usage?: LlmUsage };
@@ -77,6 +78,11 @@ const llmFields = (model: string, u: LlmUsage, versions: { prompt: string; schem
     cost_note: u.costNote,
   },
 });
+
+function parseDoc(doc: unknown): Record<string, unknown> {
+  if (!isRecord(doc)) throw new Error("Extracted document is not an object.");
+  return doc;
+}
 
 function llmClient() {
   const env = convexEnv();
@@ -222,16 +228,27 @@ export const extract = internalAction({
 });
 
 export const verify = internalAction({
-  args: { jobId: v.id("jobs"), docType: vExtractableDocType, doc: v.any() },
-  handler: (ctx, { jobId, docType, doc }): Promise<VerifyOut> => step(ctx, "verify", jobId, async (enrich, rec) => {
+  args: { jobId: v.id("jobs"), docType: vExtractableDocType, doc: v.any(), context: v.string() },
+  handler: (ctx, { jobId, docType, doc, context }): Promise<VerifyOut> => step(ctx, "verify", jobId, async (enrich, rec) => {
+    const job = await ctx.runQuery(internal.stages.getJob, { jobId });
     const pages = await ctx.runQuery(internal.stages.getPages, { jobId });
+    const settings = fromWire(await ctx.runQuery(internal.modelConfig.get, {}));
     await ctx.runMutation(internal.stages.setStage, { jobId, stage: "verify" });
-    const out = verifyStage(docType, doc, pages);
+    const out = await verifyWithCrossCheck({ docType, doc: parseDoc(doc), context }, pages, llmClient(), { used: job?.usage ?? ZERO_USAGE, settings });
     rec.guards.push(...out.guards);
     enrich({
       doc: { type: docType },
       validation: { issue_count: out.issues.length, issue_codes: [...new Set(out.issues.map((i) => i.code))] },
     });
+    if (out.usage) {
+      rec.usage = out.usage;
+      rec.model = CONFIG.crossCheck.model;
+      rec.promptVersion = promptVersionOf(docType);
+      enrich(llmFields(CONFIG.crossCheck.model, out.usage, { prompt: rec.promptVersion, schema: schemaVersionOf(docType) }));
+    }
+    if (out.crossCheck) {
+      enrich({ cross_check: { model: out.crossCheck.model, fields_checked: out.crossCheck.checked, disagreements: out.crossCheck.disagreements } });
+    }
     return out;
   }),
 });

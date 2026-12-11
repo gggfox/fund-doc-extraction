@@ -289,6 +289,7 @@ export const store = internalMutation({
         run: { id: runId },
         doc: { type: result.docType, page_count: job.pageCount ?? 0 },
         status: result.status,
+        auto_approved: result.status === "complete",
         schema_version: schemaVersion,
         models,
         llm: {

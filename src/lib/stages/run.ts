@@ -62,7 +62,7 @@ async function runDocument<J extends string, R extends string>(ops: StageOps<J, 
     issues.push(ext.issue);
     return finish(ops, jobId, { classification, docType, fields: null, issues, validationRetries: 0 });
   }
-  const verified = await ops.verify(jobId, docType, ext.doc);
+  const verified = await ops.verify(jobId, { docType, doc: ext.doc, context: evidence.text });
   issues.push(...verified.issues);
   if (evidence.strategy === "section_retrieval") issues.push(...notFoundAfterRetrieval(ext.doc));
   return finish(ops, jobId, { classification, docType, fields: ext.doc, issues, validationRetries: ext.validationRetries });

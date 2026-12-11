@@ -1,0 +1,18 @@
+import { CONFIG } from "../src/config";
+import { approvalStats, dayOf } from "../src/lib/approvalStats";
+import { parseIssues } from "../src/lib/types";
+import { query } from "./_generated/server";
+
+export const approval = query({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("extractionRuns").order("desc").take(CONFIG.limits.maxMetricRuns);
+    const lite = rows.map((r) => ({
+      docType: r.docType,
+      status: r.status,
+      day: dayOf(r._creationTime),
+      issueCodes: parseIssues(r.issues).map((i) => i.code),
+    }));
+    return { ...approvalStats(lite), truncated: rows.length >= CONFIG.limits.maxMetricRuns };
+  },
+});
