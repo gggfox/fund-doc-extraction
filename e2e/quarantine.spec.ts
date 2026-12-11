@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./auth";
 import { COPY } from "../src/ui/copy";
 import { eicarPdf } from "./fixtures";
 

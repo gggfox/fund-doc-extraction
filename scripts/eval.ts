@@ -36,9 +36,10 @@ const baselinePath = join(root, "fixtures", "baseline", "ci.json");
 
 async function labelsFor(sample: string, fileLabels: Label[]): Promise<Label[]> {
   const url = scriptEnv.CONVEX_URL;
-  if (!url) return fileLabels;
+  const token = scriptEnv.EVAL_INGEST_TOKEN;
+  if (!url || !token) return fileLabels;
   try {
-    const rows = await new ConvexHttpClient(url).query(api.golden.verifiedForSample, { sample });
+    const rows = await new ConvexHttpClient(url).query(api.golden.verifiedForSample, { token, sample });
     const labels = mergeEvalLabels(fileLabels, rows);
     if (labels !== fileLabels) console.log(`LABELS ${sample}: ${labels.length} verified labels from Convex.`);
     return labels;

@@ -3,7 +3,8 @@ import { CONFIG } from "../src/config";
 import { openRouterBaseUrl } from "../src/lib/env";
 import { DEFAULT_MODEL_SETTINGS, lookupOpenRouterModel, MODEL_STEPS, ModelIdSchema, resolveModelSettings, toWire, type ModelSettings } from "../src/lib/modelConfig";
 import { internal } from "./_generated/api";
-import { internalAction, internalMutation, internalQuery, query, type QueryCtx } from "./_generated/server";
+import { internalAction, internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
+import { memberQuery } from "./lib/guard";
 import { convexEnv } from "./env";
 
 export async function readModelSettings(ctx: QueryCtx): Promise<ModelSettings> {
@@ -16,7 +17,7 @@ export const get = internalQuery({
   handler: async (ctx) => toWire(await readModelSettings(ctx)),
 });
 
-export const current = query({
+export const current = memberQuery({
   args: {},
   handler: async (ctx) => {
     const settings = await readModelSettings(ctx);

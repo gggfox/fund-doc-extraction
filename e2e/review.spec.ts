@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./auth";
 import { COPY } from "../src/ui/copy";
 import { reviewW9 } from "./fixtures";
 

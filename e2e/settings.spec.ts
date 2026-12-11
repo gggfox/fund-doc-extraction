@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./auth";
 import { CONFIG } from "../src/config";
 import { COPY } from "../src/ui/copy";
 

@@ -1,7 +1,8 @@
 import { CONFIG } from "../src/config";
 import type { DocStatus } from "../src/lib/docStatus";
 import { ACTIVE_GROUPS, QUEUE_GROUP_ORDER, statusesOf, summarizeQueue, type QueueGroup, type QueueSummary } from "../src/lib/queue";
-import { query, type QueryCtx } from "./_generated/server";
+import { type QueryCtx } from "./_generated/server";
+import { memberQuery } from "./lib/guard";
 
 async function takeStatus(ctx: QueryCtx, status: DocStatus, limit: number) {
   const rows = await ctx.db
@@ -28,7 +29,7 @@ export async function queueSummary(ctx: QueryCtx, groups: readonly QueueGroup[])
   return summarizeQueue({ taken, oldestWaitingAt: oldest?._creationTime ?? null, limit, listed: CONFIG.limits.queueListed });
 }
 
-export const summary = query({
+export const summary = memberQuery({
   args: {},
   handler: (ctx) => queueSummary(ctx, QUEUE_GROUP_ORDER),
 });

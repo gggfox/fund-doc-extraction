@@ -211,3 +211,8 @@ tr.selected { background: var(--tint); }
 @media (max-width: 520px) {
   .tiles.queue-tiles { grid-template-columns: 1fr; }
 }
+
+.auth-page { max-width: 560px; margin: 48px auto 0; }
+.auth-page h1 { margin-bottom: 24px; }
+.auth-page .pbody { display: grid; gap: 16px; justify-items: start; }
+.auth-test { display: grid; gap: 8px; justify-items: start; border-top: 1px solid var(--line); padding-top: 16px; width: 100%; }

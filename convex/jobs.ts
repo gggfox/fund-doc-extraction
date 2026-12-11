@@ -1,15 +1,15 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
-import { mutation, query } from "./_generated/server";
+import { memberMutation, memberQuery } from "./lib/guard";
 import { reprocessJob } from "./reprocess";
 import { startProcessing } from "./workflow";
 
-export const generateUploadUrl = mutation({
+export const generateUploadUrl = memberMutation({
   args: {},
   handler: async (ctx) => ctx.storage.generateUploadUrl(),
 });
 
-export const register = mutation({
+export const register = memberMutation({
   args: {
     storageId: v.id("_storage"),
     filename: v.string(),
@@ -46,17 +46,17 @@ export const register = mutation({
   },
 });
 
-export const get = query({
+export const get = memberQuery({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) => ctx.db.get(jobId),
 });
 
-export const list = query({
+export const list = memberQuery({
   args: {},
   handler: async (ctx) => ctx.db.query("jobs").order("desc").take(CONFIG.limits.listJobs),
 });
 
-export const reprocess = mutation({
+export const reprocess = memberMutation({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) => {
     const job = await ctx.db.get(jobId);

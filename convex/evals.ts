@@ -5,14 +5,11 @@ import { compareModels } from "../src/lib/evalModels";
 import { buildOverview } from "../src/lib/evalOverview";
 import { diffReports } from "../src/lib/evalReport";
 import { ModelSetSchema } from "../src/lib/modelConfig";
-import { safeEqual } from "../src/lib/safeEqual";
-import { mutation, query } from "./_generated/server";
-import { convexEnv } from "./env";
+import { memberQuery, serviceMutation } from "./lib/guard";
 import { vEvalCase, vEvalConfusion, vEvalField, vEvalLayer, vEvalMode, vEvalTotal, vModelSet } from "./schema";
 
-export const record = mutation({
+export const record = serviceMutation({
   args: {
-    token: v.string(),
     startedAt: v.number(),
     gitSha: v.string(),
     layer: vEvalLayer,
@@ -30,10 +27,7 @@ export const record = mutation({
     confusion: v.optional(v.array(vEvalConfusion)),
     gate: v.object({ passed: v.boolean(), problems: v.array(v.string()) }),
   },
-  handler: async (ctx, { token, ...run }) => {
-    const expected = convexEnv().EVAL_INGEST_TOKEN;
-    if (!expected) throw new Error("EVAL_INGEST_TOKEN is not set in the Convex environment.");
-    if (!safeEqual(token, expected)) throw new Error("Invalid eval ingest token.");
+  handler: async (ctx, run) => {
     if (run.models) ModelSetSchema.parse(run.models);
     if (run.perField.length > CONFIG.limits.maxEvalFields) throw new Error("Too many fields in the eval run.");
     if (run.cases.length > CONFIG.limits.maxEvalCases) throw new Error("Too many cases in the eval run.");
@@ -55,7 +49,7 @@ export const record = mutation({
   },
 });
 
-export const list = query({
+export const list = memberQuery({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("evalRuns").order("desc").take(CONFIG.limits.listEvalRuns);
@@ -80,7 +74,7 @@ export const list = query({
   },
 });
 
-export const overview = query({
+export const overview = memberQuery({
   args: {},
   handler: async (ctx) => {
     const latest = await ctx.db.query("evalRuns").order("desc").first();
@@ -94,7 +88,7 @@ export const overview = query({
   },
 });
 
-export const byModel = query({
+export const byModel = memberQuery({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("evalRuns").order("desc").take(CONFIG.limits.listEvalRuns);
@@ -102,12 +96,12 @@ export const byModel = query({
   },
 });
 
-export const get = query({
+export const get = memberQuery({
   args: { runId: v.id("evalRuns") },
   handler: async (ctx, { runId }) => ctx.db.get(runId),
 });
 
-export const latest = query({
+export const latest = memberQuery({
   args: { layer: vEvalLayer, mode: vEvalMode },
   handler: async (ctx, { layer, mode }) =>
     ctx.db
@@ -117,7 +111,7 @@ export const latest = query({
       .first(),
 });
 
-export const fieldHistory = query({
+export const fieldHistory = memberQuery({
   args: { path: v.string(), layer: vEvalLayer, mode: vEvalMode },
   handler: async (ctx, { path, layer, mode }) => {
     const rows = await ctx.db

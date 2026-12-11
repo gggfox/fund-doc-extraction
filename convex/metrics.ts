@@ -1,9 +1,9 @@
 import { CONFIG } from "../src/config";
 import { approvalStats, dayOf } from "../src/lib/approvalStats";
 import { parseIssues } from "../src/lib/types";
-import { query } from "./_generated/server";
+import { memberQuery } from "./lib/guard";
 
-export const approval = query({
+export const approval = memberQuery({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("extractionRuns").order("desc").take(CONFIG.limits.maxMetricRuns);

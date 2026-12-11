@@ -4,7 +4,8 @@ import { addCost, ZERO_USAGE } from "../src/lib/llm";
 import type { Stage } from "../src/lib/stages/types";
 import { finishRow, pipelineView, startRow, type FinishPatch, type StepRow } from "../src/lib/stepProgress";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { memberQuery } from "./lib/guard";
 import { vGuard, vStage, vUsage } from "./schema";
 
 const RUNNING_STATUSES = ["uploaded", "parsing", "classifying", "extracting", "verifying"] as const;
@@ -127,7 +128,7 @@ async function viewFor(ctx: QueryCtx, job: Doc<"jobs">) {
   };
 }
 
-export const forJob = query({
+export const forJob = memberQuery({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) => {
     const job = await ctx.db.get(jobId);
@@ -135,7 +136,7 @@ export const forJob = query({
   },
 });
 
-export const active = query({
+export const active = memberQuery({
   args: {},
   handler: async (ctx) => {
     const jobs: Doc<"jobs">[] = [];

@@ -1,9 +1,9 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
 import { rollupCosts } from "../src/lib/costRollup";
-import { query } from "./_generated/server";
+import { memberQuery } from "./lib/guard";
 
-export const rollup = query({
+export const rollup = memberQuery({
   args: { days: v.optional(v.number()) },
   handler: async (ctx, { days }) => {
     const window = days ?? CONFIG.limits.costRollupDays;
