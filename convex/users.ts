@@ -2,8 +2,8 @@ import { vGithubProfile } from "@convex-dev/auth/methods/github/server";
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
 import { TEST_USER_NAME } from "../src/lib/access";
-import { internalMutation } from "./_generated/server";
-import { adminMutation, adminQuery, ensureDefaultTenant, openQuery, signedInQuery, tenantIdForSlug, testSignInOpen } from "./lib/guard";
+import { internalMutation, internalQuery } from "./_generated/server";
+import { adminMutation, adminQuery, ensureDefaultTenant, loadCaller, openQuery, signedInQuery, tenantIdForSlug, testSignInOpen } from "./lib/guard";
 import { vRole } from "./schema";
 
 export const createGithubUser = internalMutation({
@@ -36,6 +36,11 @@ export const checkTestSignIn = internalMutation({
     if (user?.testUser !== true || !testSignInOpen()) throw new Error("Test sign-in works only on a local e2e deployment.");
     return null;
   },
+});
+
+export const current = internalQuery({
+  args: {},
+  handler: async (ctx) => loadCaller(ctx),
 });
 
 export const testSignIn = openQuery({

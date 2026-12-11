@@ -1,11 +1,15 @@
+const VERIFY_MODEL = "google/gemini-2.5-flash";
+
 export const CONFIG = {
   openRouterBaseUrl: "https://openrouter.ai/api/v1",
   models: {
     classify: "openai/gpt-4o-mini",
     extract: "openai/gpt-4o",
+    verify: VERIFY_MODEL,
   },
   limits: {
     maxModelIdChars: 100,
+    modelLogRows: 50,
     maxOpenRouterModels: 5_000,
     maxFileBytes: 20 * 1024 * 1024,
     maxPages: 150,
@@ -96,7 +100,7 @@ export const CONFIG = {
     ["google/gemini-2.5-flash", 1_000_000],
   ]),
   crossCheck: {
-    model: "google/gemini-2.5-flash",
+    model: VERIFY_MODEL,
     fields: {
       w9: ["name", "tax_classification", "tin_type", "signed"],
       lpa: ["carry_pct", "hurdle_pct", "side_letter_fee_pct", "mfn_clause_present"],

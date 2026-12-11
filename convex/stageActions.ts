@@ -15,7 +15,7 @@ import type { ClassifyOut, EvidenceOut, ExtractOut, ParseOut, ScanOut, VerifyOut
 import { guardSummary, type GuardResult } from "../src/lib/guards";
 import { estimateTokens } from "../src/lib/tokens";
 import { instrument, posthogSink, type Enricher } from "../src/lib/wideEvent";
-import { CONFIG, schemaVersionOf } from "../src/config";
+import { schemaVersionOf } from "../src/config";
 import { CLASSIFY_PROMPT_VERSION } from "../src/lib/schemas/classify";
 import { promptVersionOf } from "../src/lib/versions";
 import type { Stage } from "../src/lib/stages/types";
@@ -251,9 +251,9 @@ export const verify = internalAction({
     });
     if (out.usage) {
       rec.usage = out.usage;
-      rec.model = CONFIG.crossCheck.model;
+      rec.model = settings.models.verify;
       rec.promptVersion = promptVersionOf(docType);
-      enrich(llmFields(CONFIG.crossCheck.model, out.usage, { prompt: rec.promptVersion, schema: schemaVersionOf(docType) }));
+      enrich(llmFields(settings.models.verify, out.usage, { prompt: rec.promptVersion, schema: schemaVersionOf(docType) }));
     }
     if (out.crossCheck) {
       enrich({ cross_check: { model: out.crossCheck.model, fields_checked: out.crossCheck.checked, disagreements: out.crossCheck.disagreements } });

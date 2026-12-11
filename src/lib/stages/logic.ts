@@ -15,7 +15,7 @@ import { fitsContext } from "../tokens";
 import type { DocType, Issue, Page } from "../types";
 import { collectFields, EVIDENCE_CODES, verify } from "../verify";
 import { compareDocs } from "../crossCheck";
-import { CONFIG, crossCheckFieldsOf } from "../../config";
+import { crossCheckFieldsOf } from "../../config";
 import type { ClassifyOut, EvaluateOut, ExtractOut, Halt, VerifyIn, VerifyOut } from "./types";
 
 const tooLarge = (model: string, text: string, windows: ReadonlyMap<string, number>): { issue: Issue; guard: GuardResult } | null => {
@@ -108,8 +108,8 @@ const crossCheckIssue = (code: string, message: string): Issue => ({ path: "cros
 export async function crossCheckStage(input: VerifyIn, llm: LlmClient, run: StageRun): Promise<VerifyOut> {
   const paths = crossCheckFieldsOf(input.docType);
   if (paths.length === 0) return { issues: [], guards: [] };
-  const { contextTokens } = run.settings ?? DEFAULT_MODEL_SETTINGS;
-  const model = CONFIG.crossCheck.model;
+  const { contextTokens, models } = run.settings ?? DEFAULT_MODEL_SETTINGS;
+  const model = models.verify;
   const stop = budgetIssue(run.used) ?? tooLarge(model, EXTRACT_SYSTEM + input.context, contextTokens)?.issue;
   if (stop) {
     const issue = crossCheckIssue("cross_check_skipped", `The second model did not run. ${stop.message}`);

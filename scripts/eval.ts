@@ -152,7 +152,7 @@ async function store(report: RunReport, gate: { passed: boolean; problems: strin
 
 const startedAt = Date.now();
 const settings = await modelSettings();
-console.log(`Models: classify ${settings.models.classify}, extract ${settings.models.extract}`);
+console.log(`Models: classify ${settings.models.classify}, extract ${settings.models.extract}, verify ${settings.models.verify}`);
 const cases = local ? await localCases() : loadGoldenCases(join(root, "fixtures", "eval"));
 const results: CaseResult[] = [];
 const splitProblems: string[] = [];

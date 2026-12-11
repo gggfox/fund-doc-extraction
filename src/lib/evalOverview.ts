@@ -1,6 +1,6 @@
 import { confusionAccuracy, type ConfusionCell } from "./evalConfusion";
 import type { FieldRow } from "./evalReport";
-import type { ModelSet } from "./modelConfig";
+import type { StoredModelSet } from "./modelConfig";
 import type { ScoreMetrics, LabelScore } from "./evalScore";
 
 export type OverviewRun<Id extends string = string> = {
@@ -11,7 +11,7 @@ export type OverviewRun<Id extends string = string> = {
   mode: "recorded" | "live";
   promptVersion: string;
   schemaVersions: Record<string, number>;
-  models?: ModelSet | undefined;
+  models?: StoredModelSet | undefined;
   perField: FieldRow[];
   total: LabelScore & ScoreMetrics;
   costUsd: number | null;
@@ -34,7 +34,7 @@ export type EvalOverview = {
   mode: "recorded" | "live";
   promptVersion: string;
   schemaVersions: Record<string, number>;
-  models: ModelSet | null;
+  models: StoredModelSet | null;
   gate: { passed: boolean; problems: string[] };
   precision: number | null;
   recall: number | null;
