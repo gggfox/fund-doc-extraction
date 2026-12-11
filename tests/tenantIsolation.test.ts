@@ -225,7 +225,7 @@ describe("tenant isolation", () => {
 
   it("refuses an insert or a patch that crosses the tenant line", async () => {
     const { t, tenantA, tenantB, bRows } = await twoTenants();
-    await expect(t.mutation(internal.modelConfig.save, { tenantId: tenantA, step: "extract", model: "vendor/a", contextTokens: 1 })).resolves.toBeNull();
+    await expect(t.mutation(internal.modelConfig.save, { tenantId: tenantA, step: "extract", model: "vendor/a", contextTokens: 1, by: null, byName: "test" })).resolves.toEqual({ changed: true });
     expect((await t.query(internal.modelConfig.get, { tenantId: tenantB })).models.extract).toBe(B_MODEL);
     const store = { tenantId: tenantA, jobId: bRows.jobId, docType: "lpa", classification: {}, fields: {}, issues: [], status: "complete" as const, validationRetries: 0 };
     await expect(t.mutation(internal.stages.store, store)).rejects.toThrow(/not found/);

@@ -127,8 +127,10 @@ describe("admin model form", () => {
     const admin = await userWithRole(t, "ada", "admin");
     const member = await userWithRole(t, "mia", "member");
     await t.run(async (ctx) => {
+      const tenantId = (await ctx.db.query("users").first())?.tenantId;
+      if (!tenantId) throw new Error("No tenant.");
       for (let i = 0; i < CONFIG.limits.modelLogRows + 5; i++) {
-        await ctx.db.insert("modelConfigLog", { step: "extract", oldModel: "a/b", newModel: "c/d", changedBy: null, changedByName: `n${i}`, changedAt: i });
+        await ctx.db.insert("modelConfigLog", { tenantId, step: "extract", oldModel: "a/b", newModel: "c/d", changedBy: null, changedByName: `n${i}`, changedAt: i });
       }
     });
     await admin.action(api.modelConfig.change, { step: "extract", model: "typesafe/jev-router" });

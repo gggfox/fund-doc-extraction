@@ -9,6 +9,7 @@ export const TENANT_TABLES = [
   "users",
   "jobs",
   "modelConfig",
+  "modelConfigLog",
   "pages",
   "extractionRuns",
   "stepRuns",
@@ -30,6 +31,8 @@ async function untagged(ctx: QueryCtx, table: TenantTable, limit: number): Promi
       return ctx.db.query("jobs").withIndex("by_tenant", (q) => q.eq("tenantId", none)).take(limit);
     case "modelConfig":
       return ctx.db.query("modelConfig").withIndex("by_tenant_step", (q) => q.eq("tenantId", none)).take(limit);
+    case "modelConfigLog":
+      return ctx.db.query("modelConfigLog").withIndex("by_tenant_changed_at", (q) => q.eq("tenantId", none)).take(limit);
     case "pages":
       return ctx.db.query("pages").withIndex("by_tenant_job", (q) => q.eq("tenantId", none)).take(limit);
     case "extractionRuns":
