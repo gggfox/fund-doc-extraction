@@ -1,5 +1,5 @@
 export const COPY = {
-  nav: { label: "Main", documents: "Documents", pipeline: "Pipeline", review: "Review queue", runs: "Runs", evals: "Evals", queue: "Job queue", settings: "Settings" },
+  nav: { label: "Main", documents: "Documents", pipeline: "Pipeline", review: "Review queue", runs: "Runs", costs: "Cost", evals: "Evals", queue: "Job queue", settings: "Settings" },
   shell: {
     brand: "Document extraction",
     skip: "Skip to content",
@@ -7,7 +7,7 @@ export const COPY = {
     lightMode: "Light review mode",
     pauseMotion: "Pause motion",
   },
-  headings: { documents: "Documents", pipeline: "Pipeline", review: "Review queue", runs: "Runs", evals: "Evals", queue: "Job queue", compare: "Compare runs", settings: "Settings" },
+  headings: { documents: "Documents", pipeline: "Pipeline", review: "Review queue", runs: "Runs", costs: "Cost", evals: "Evals", queue: "Job queue", compare: "Compare runs", settings: "Settings" },
   upload: {
     label: "Upload a PDF",
     hint: "PDF only, up to 20 MB. Each file is scanned before it is read.",
@@ -192,6 +192,24 @@ export const COPY = {
     dayCaption: "Auto-approved rate by day",
     codeCaption: "Share of runs for each issue code",
     limit: "The rates cover at most 500 runs.",
+  },
+  cost: {
+    lede: "Cost, tokens and latency of the extraction runs. A run with an unknown cost is counted, but never added to a cost sum.",
+    loading: "Loading",
+    none: "none",
+    tiles: { cost: "Cost", cached: "Cached share of prompt tokens", latency: "Average latency", unknown: "Runs with unknown cost" },
+    tileScope: (days: number, runs: number) => `${runs} runs in the last ${days} days`,
+    empty: (days: number) => `No run in the last ${days} days. Upload a PDF to start.`,
+    limit: (runs: number) => `The numbers cover at most ${runs} latest runs.`,
+    byDay: { title: "Cost by day", key: "Day (UTC)" },
+    byDocType: { title: "Cost by document type", key: "Document type" },
+    byModel: { title: "Cost by model", key: "Models" },
+    help: "This table scrolls inside this box.",
+    runs: "Runs",
+    cost: "Cost",
+    tokens: "Tokens (prompt + completion)",
+    cached: "Cached share",
+    latency: "Average latency",
   },
   runs: {
     lede: "A run is one extraction of one document. Runs never change. A correction does not change a run.",

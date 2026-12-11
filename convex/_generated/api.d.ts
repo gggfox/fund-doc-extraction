@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as costs from "../costs.js";
 import type * as docStatus from "../docStatus.js";
 import type * as env from "../env.js";
 import type * as evals from "../evals.js";
@@ -31,6 +32,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  costs: typeof costs;
   docStatus: typeof docStatus;
   env: typeof env;
   evals: typeof evals;

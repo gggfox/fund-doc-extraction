@@ -9,6 +9,7 @@ const LINKS = [
   { to: "/pipeline", label: COPY.nav.pipeline, exact: false },
   { to: "/review", label: COPY.nav.review, exact: false },
   { to: "/runs", label: COPY.nav.runs, exact: false },
+  { to: "/costs", label: COPY.nav.costs, exact: false },
   { to: "/evals", label: COPY.nav.evals, exact: false },
   { to: "/queue", label: COPY.nav.queue, exact: false },
   { to: "/settings", label: COPY.nav.settings, exact: false },
