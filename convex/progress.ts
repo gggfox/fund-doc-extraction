@@ -4,8 +4,7 @@ import { addCost, ZERO_USAGE } from "../src/lib/llm";
 import type { Stage } from "../src/lib/stages/types";
 import { finishRow, pipelineView, startRow, type FinishPatch, type StepRow } from "../src/lib/stepProgress";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { memberQuery } from "./lib/guard";
+import { memberQuery, tenantInternalMutation, type TenantMutationCtx, type TenantQueryCtx } from "./lib/guard";
 import { vGuard, vStage, vUsage } from "./schema";
 
 const RUNNING_STATUSES = ["uploaded", "parsing", "classifying", "extracting", "verifying"] as const;
@@ -28,27 +27,28 @@ const toRow = (d: Doc<"stepRuns">): StepRow => ({
 
 export const NO_WORKFLOW = "none";
 
-async function findRow(ctx: QueryCtx, jobId: Id<"jobs">, workflowId: string, step: Stage) {
+async function findRow(ctx: TenantQueryCtx, jobId: Id<"jobs">, workflowId: string, step: Stage) {
   return ctx.db
     .query("stepRuns")
-    .withIndex("by_job_step", (q) => q.eq("jobId", jobId).eq("workflowId", workflowId).eq("step", step))
+    .withIndex("by_tenant_job_step", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", jobId).eq("workflowId", workflowId).eq("step", step))
     .first();
 }
 
-export async function beginStep(ctx: MutationCtx, jobId: Id<"jobs">, step: Stage): Promise<Id<"stepRuns">> {
+export async function beginStep(ctx: TenantMutationCtx, jobId: Id<"jobs">, step: Stage): Promise<Id<"stepRuns">> {
   const job = await ctx.db.get(jobId);
-  const workflowId = job?.workflowId ?? NO_WORKFLOW;
+  if (!job) throw new Error("Job not found.");
+  const workflowId = job.workflowId ?? NO_WORKFLOW;
   const prev = await findRow(ctx, jobId, workflowId, step);
   const next = startRow(prev ? toRow(prev) : undefined, step, Date.now());
   if (prev) {
     await ctx.db.patch(prev._id, { ...next, finishedAt: undefined, durationMs: undefined, error: undefined });
     return prev._id;
   }
-  return ctx.db.insert("stepRuns", { jobId, workflowId, ...next });
+  return ctx.db.insert("stepRuns", { tenantId: ctx.tenantId, jobId, workflowId, ...next });
 }
 
 export async function endStep(
-  ctx: MutationCtx,
+  ctx: TenantMutationCtx,
   stepRunId: Id<"stepRuns">,
   outcome: "succeeded" | "failed",
   patch: FinishPatch,
@@ -65,7 +65,7 @@ export async function endStep(
   return { idempotentHit };
 }
 
-async function addJobUsage(ctx: MutationCtx, jobId: Id<"jobs">, stage: string, usage: typeof ZERO_USAGE) {
+async function addJobUsage(ctx: TenantMutationCtx, jobId: Id<"jobs">, stage: string, usage: typeof ZERO_USAGE) {
   const job = await ctx.db.get(jobId);
   if (!job) return;
   const prev = job.usage ?? ZERO_USAGE;
@@ -80,12 +80,12 @@ async function addJobUsage(ctx: MutationCtx, jobId: Id<"jobs">, stage: string, u
   });
 }
 
-export const startStep = internalMutation({
+export const startStep = tenantInternalMutation({
   args: { jobId: v.id("jobs"), step: vStage },
   handler: (ctx, { jobId, step }) => beginStep(ctx, jobId, step),
 });
 
-export const finishStep = internalMutation({
+export const finishStep = tenantInternalMutation({
   args: {
     stepRunId: v.id("stepRuns"),
     outcome: v.union(v.literal("succeeded"), v.literal("failed")),
@@ -103,19 +103,19 @@ export const finishStep = internalMutation({
     }),
 });
 
-export async function failRunningSteps(ctx: MutationCtx, jobId: Id<"jobs">, error: string): Promise<void> {
+export async function failRunningSteps(ctx: TenantMutationCtx, jobId: Id<"jobs">, error: string): Promise<void> {
   const job = await ctx.db.get(jobId);
   const rows = await ctx.db
     .query("stepRuns")
-    .withIndex("by_job_step", (q) => q.eq("jobId", jobId).eq("workflowId", job?.workflowId ?? NO_WORKFLOW))
+    .withIndex("by_tenant_job_step", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", jobId).eq("workflowId", job?.workflowId ?? NO_WORKFLOW))
     .take(CONFIG.limits.maxStepRows);
   for (const r of rows.filter((x) => x.state === "running")) await endStep(ctx, r._id, "failed", { error });
 }
 
-async function viewFor(ctx: QueryCtx, job: Doc<"jobs">) {
+async function viewFor(ctx: TenantQueryCtx, job: Doc<"jobs">) {
   const rows = await ctx.db
     .query("stepRuns")
-    .withIndex("by_job_step", (q) => q.eq("jobId", job._id).eq("workflowId", job.workflowId ?? NO_WORKFLOW))
+    .withIndex("by_tenant_job_step", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", job._id).eq("workflowId", job.workflowId ?? NO_WORKFLOW))
     .take(CONFIG.limits.maxStepRows);
   const steps = pipelineView(rows.map(toRow), job.dedupeHits ?? 0);
   return {
@@ -143,7 +143,7 @@ export const active = memberQuery({
     for (const status of RUNNING_STATUSES) {
       const rows = await ctx.db
         .query("jobs")
-        .withIndex("by_status", (q) => q.eq("status", status))
+        .withIndex("by_tenant_status", (q) => q.eq("tenantId", ctx.tenantId).eq("status", status))
         .take(CONFIG.limits.activeJobs);
       jobs.push(...rows);
     }

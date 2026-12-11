@@ -19,10 +19,11 @@ export const correct = memberMutation({
     const issues = parseIssues(job.issues).filter((i) => i.path !== path);
     const open = await ctx.db
       .query("evalCases")
-      .withIndex("by_sha256", (q) => q.eq("sha256", job.sha256))
+      .withIndex("by_tenant_sha256", (q) => q.eq("tenantId", ctx.tenantId).eq("sha256", job.sha256))
       .take(CONFIG.limits.maxEvalCasesPerDoc);
     if (open.length >= CONFIG.limits.maxEvalCasesPerDoc) throw new Error("Eval case limit reached.");
     await ctx.db.insert("evalCases", {
+      tenantId: ctx.tenantId,
       sha256: job.sha256,
       jobId,
       docType: job.docType,

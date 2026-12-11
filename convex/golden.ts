@@ -27,18 +27,22 @@ export const list = memberQuery({
     if (sample !== undefined) {
       const rows = await ctx.db
         .query("goldenLabels")
-        .withIndex("by_sample_path", (q) => q.eq("sample", sample))
+        .withIndex("by_tenant_sample_path", (q) => q.eq("tenantId", ctx.tenantId).eq("sample", sample))
         .take(take);
       return rows.filter((r) => verified === undefined || r.verified === verified);
     }
     if (verified !== undefined) {
       return ctx.db
         .query("goldenLabels")
-        .withIndex("by_verified", (q) => q.eq("verified", verified))
+        .withIndex("by_tenant_verified", (q) => q.eq("tenantId", ctx.tenantId).eq("verified", verified))
         .order("desc")
         .take(take);
     }
-    return ctx.db.query("goldenLabels").order("desc").take(take);
+    return ctx.db
+      .query("goldenLabels")
+      .withIndex("by_tenant", (q) => q.eq("tenantId", ctx.tenantId))
+      .order("desc")
+      .take(take);
   },
 });
 
@@ -47,7 +51,7 @@ export const verifiedForSample = serviceQuery({
   handler: async (ctx, { sample }) => {
     const rows = await ctx.db
       .query("goldenLabels")
-      .withIndex("by_sample_path", (q) => q.eq("sample", sample))
+      .withIndex("by_tenant_sample_path", (q) => q.eq("tenantId", ctx.tenantId).eq("sample", sample))
       .take(limits.listGoldenLabels);
     return rows.filter((r) => r.verified);
   },
@@ -58,7 +62,7 @@ export const verifiedPage = serviceQuery({
   handler: async (ctx, { cursor }) =>
     ctx.db
       .query("goldenLabels")
-      .withIndex("by_verified", (q) => q.eq("verified", true))
+      .withIndex("by_tenant_verified", (q) => q.eq("tenantId", ctx.tenantId).eq("verified", true))
       .paginate({ numItems: limits.listGoldenLabels, cursor }),
 });
 
@@ -74,7 +78,7 @@ export const addFromReview = memberMutation({
     const sample = sampleKeyForSha(job.sha256);
     const existing = await ctx.db
       .query("goldenLabels")
-      .withIndex("by_sample_path", (q) => q.eq("sample", sample))
+      .withIndex("by_tenant_sample_path", (q) => q.eq("tenantId", ctx.tenantId).eq("sample", sample))
       .take(limits.maxGoldenPerSample + 1);
     const { candidates, skipped } = candidatesFromFields(job.fields, paths);
     const plan = planAdd(
@@ -83,7 +87,7 @@ export const addFromReview = memberMutation({
     );
     const now = Date.now();
     for (const c of plan.insert) {
-      await ctx.db.insert("goldenLabels", { ...c, sample, jobId, docType, verified: false, createdBy: by, createdAt: now });
+      await ctx.db.insert("goldenLabels", { ...c, tenantId: ctx.tenantId, sample, jobId, docType, verified: false, createdBy: by, createdAt: now });
     }
     for (const u of plan.update) {
       await ctx.db.patch(u.id, { ...u.candidate, jobId, createdBy: by, createdAt: now });
@@ -101,6 +105,7 @@ export const setVerified = memberMutation({
     const change = verifyChange(row, verified, by, Date.now());
     if (change === null) return { changed: false };
     await ctx.db.replace(labelId, {
+      tenantId: ctx.tenantId,
       sample: row.sample,
       ...(row.jobId ? { jobId: row.jobId } : {}),
       docType: row.docType,
@@ -149,14 +154,14 @@ export const importDrafts = serviceMutation({
     for (const f of files) {
       const rows = await ctx.db
         .query("goldenLabels")
-        .withIndex("by_sample_path", (q) => q.eq("sample", f.sample))
+        .withIndex("by_tenant_sample_path", (q) => q.eq("tenantId", ctx.tenantId).eq("sample", f.sample))
         .take(limits.maxGoldenPerSample + 1);
       for (const r of rows) keys.add(rowKey(r.sample, r.path));
     }
     const plan = planImport(files, keys);
     const now = Date.now();
     for (const r of plan.insert) {
-      await ctx.db.insert("goldenLabels", { ...r, verified: false, createdBy: "import", createdAt: now });
+      await ctx.db.insert("goldenLabels", { ...r, tenantId: ctx.tenantId, verified: false, createdBy: "import", createdAt: now });
     }
     return { inserted: plan.insert.length, skipped: plan.skipped };
   },

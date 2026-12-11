@@ -14,7 +14,7 @@ import { convexEnv } from "./env";
 import { buildEvent, instrument, type Enricher, type WideEvent } from "../src/lib/wideEvent";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
+import { tenantInternalMutation, tenantInternalQuery, type TenantMutationCtx } from "./lib/guard";
 import { classifyWideFields } from "../src/lib/evalConfusion";
 import { queueDepthFields } from "../src/lib/queue";
 import { activeSummary } from "./queue";
@@ -29,12 +29,12 @@ import { NO_WORKFLOW, beginStep, endStep, failRunningSteps } from "./progress";
 import { readModelSettings } from "./modelConfig";
 import type { ModelSet } from "../src/lib/modelConfig";
 
-const schedule = (ctx: MutationCtx) => async (event: WideEvent): Promise<void> => {
+const schedule = (ctx: TenantMutationCtx) => async (event: WideEvent): Promise<void> => {
   await ctx.scheduler.runAfter(0, internal.events.emit, { event });
 };
 
 function mutationStep<T>(
-  ctx: MutationCtx,
+  ctx: TenantMutationCtx,
   name: Stage,
   jobId: Id<"jobs">,
   run: (enrich: Enricher, guards: GuardResult[]) => Promise<T>,
@@ -53,7 +53,7 @@ function mutationStep<T>(
   );
 }
 
-export const ingest = internalMutation({
+export const ingest = tenantInternalMutation({
   args: { jobId: v.id("jobs") },
   handler: (ctx, { jobId }) => mutationStep(ctx, "ingest", jobId, async (enrich) => {
     const job = await ctx.db.get(jobId);
@@ -68,7 +68,7 @@ export const ingest = internalMutation({
   }),
 });
 
-export const recordScan = internalMutation({
+export const recordScan = tenantInternalMutation({
   args: {
     jobId: v.id("jobs"),
     event: v.union(v.literal("SCAN_CLEAN"), v.literal("SCAN_HOLD"), v.literal("QUARANTINE")),
@@ -81,7 +81,7 @@ export const recordScan = internalMutation({
   },
 });
 
-export const resumeScan = internalMutation({
+export const resumeScan = tenantInternalMutation({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) => {
     const job = await ctx.db.get(jobId);
@@ -91,14 +91,14 @@ export const resumeScan = internalMutation({
   },
 });
 
-export const advance = internalMutation({
+export const advance = tenantInternalMutation({
   args: { jobId: v.id("jobs"), event: v.union(v.literal("PARSED"), v.literal("CLASSIFIED"), v.literal("EXTRACTED")) },
   handler: async (ctx, { jobId, event }) => {
     await sendDocEvent(ctx, jobId, { type: event });
   },
 });
 
-export const splitPacket = internalMutation({
+export const splitPacket = tenantInternalMutation({
   args: { jobId: v.id("jobs"), ranges: v.array(vPageRange) },
   handler: async (ctx, { jobId, ranges }): Promise<{ children: Id<"jobs">[] }> => {
     const job = await ctx.db.get(jobId);
@@ -114,6 +114,7 @@ export const splitPacket = internalMutation({
     }
     for (const range of missingRanges(existing.map((c) => c.pageRange), ranges)) {
       const childId = await ctx.db.insert("jobs", {
+        tenantId: ctx.tenantId,
         storageId: job.storageId,
         filename: childFilename(job.filename, range),
         sha256: childKey(job.sha256, range),
@@ -140,39 +141,39 @@ export const splitPacket = internalMutation({
   },
 });
 
-export const setStage = internalMutation({
+export const setStage = tenantInternalMutation({
   args: { jobId: v.id("jobs"), stage: v.string() },
   handler: async (ctx, { jobId, stage }) => ctx.db.patch(jobId, { stage }),
 });
 
-export const getJob = internalQuery({
+export const getJob = tenantInternalQuery({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) => ctx.db.get(jobId),
 });
 
-export const getPages = internalQuery({
+export const getPages = tenantInternalQuery({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) => {
     const rows = await ctx.db
       .query("pages")
-      .withIndex("by_job", (q) => q.eq("jobId", jobId))
+      .withIndex("by_tenant_job", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", jobId))
       .take(CONFIG.limits.maxPages);
     return rows.map((r) => ({ page: r.page, text: r.text })).sort((a, b) => a.page - b.page);
   },
 });
 
-export const getLayoutPages = internalQuery({
+export const getLayoutPages = tenantInternalQuery({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) => {
     const rows = await ctx.db
       .query("pages")
-      .withIndex("by_job", (q) => q.eq("jobId", jobId))
+      .withIndex("by_tenant_job", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", jobId))
       .take(CONFIG.limits.maxPages);
     return rows.map(layoutPage).sort((a, b) => a.page - b.page);
   },
 });
 
-export const savePages = internalMutation({
+export const savePages = tenantInternalMutation({
   args: {
     jobId: v.id("jobs"),
     pages: v.array(
@@ -190,15 +191,15 @@ export const savePages = internalMutation({
     if (pages.length > CONFIG.limits.maxPages) throw new Error("Too many pages.");
     const old = await ctx.db
       .query("pages")
-      .withIndex("by_job", (q) => q.eq("jobId", jobId))
+      .withIndex("by_tenant_job", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", jobId))
       .take(CONFIG.limits.maxPages);
     for (const row of old) await ctx.db.delete(row._id);
-    for (const p of pages) await ctx.db.insert("pages", { jobId, ...p });
+    for (const p of pages) await ctx.db.insert("pages", { tenantId: ctx.tenantId, jobId, ...p });
     await ctx.db.patch(jobId, { pageCount: pages.length, stage: "parse" });
   },
 });
 
-export const review = internalMutation({
+export const review = tenantInternalMutation({
   args: { jobId: v.id("jobs"), issues: v.any() },
   handler: (ctx, { jobId, issues }) => mutationStep(ctx, "review", jobId, async (enrich) => {
     const list = parseIssues(issues);
@@ -211,18 +212,19 @@ export const review = internalMutation({
 });
 
 async function insertFieldEvidence(
-  ctx: MutationCtx,
+  ctx: TenantMutationCtx,
   { runId, jobId, fields, issues }: { runId: Id<"extractionRuns">; jobId: Id<"jobs">; fields: unknown; issues: Issue[] },
 ): Promise<number> {
   const rows = collectFields(fields ?? {}).slice(0, CONFIG.limits.maxEvidenceRows);
   const pages = await ctx.db
     .query("pages")
-    .withIndex("by_job", (q) => q.eq("jobId", jobId))
+    .withIndex("by_tenant_job", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", jobId))
     .take(CONFIG.limits.maxPages);
   const blocks = blocksOfPages(pages);
   for (const [path, f] of rows) {
     const bbox = f.evidence ? findEvidenceBox(blocks, f.evidence) : null;
     await ctx.db.insert("fieldEvidence", {
+      tenantId: ctx.tenantId,
       runId,
       jobId,
       path,
@@ -237,25 +239,25 @@ async function insertFieldEvidence(
   return rows.length;
 }
 
-async function usedModels(ctx: MutationCtx, job: Doc<"jobs">): Promise<ModelSet> {
+async function usedModels(ctx: TenantMutationCtx, job: Doc<"jobs">): Promise<ModelSet> {
   const current = (await readModelSettings(ctx)).models;
   const rows = await ctx.db
     .query("stepRuns")
-    .withIndex("by_job_step", (q) => q.eq("jobId", job._id).eq("workflowId", job.workflowId ?? NO_WORKFLOW))
+    .withIndex("by_tenant_job_step", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", job._id).eq("workflowId", job.workflowId ?? NO_WORKFLOW))
     .take(CONFIG.limits.maxStepRows);
   const used = (step: "classify" | "extract") => rows.find((r) => r.step === step && r.state === "succeeded")?.model;
   return { classify: used("classify") ?? current.classify, extract: used("extract") ?? current.extract };
 }
 
-async function runLatency(ctx: MutationCtx, job: Doc<"jobs">): Promise<number | null> {
+async function runLatency(ctx: TenantMutationCtx, job: Doc<"jobs">): Promise<number | null> {
   const rows = await ctx.db
     .query("stepRuns")
-    .withIndex("by_job_step", (q) => q.eq("jobId", job._id).eq("workflowId", job.workflowId ?? NO_WORKFLOW))
+    .withIndex("by_tenant_job_step", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", job._id).eq("workflowId", job.workflowId ?? NO_WORKFLOW))
     .take(CONFIG.limits.maxStepRows);
   return runLatencyMs(rows.map((r) => r.startedAt), Date.now());
 }
 
-export const store = internalMutation({
+export const store = tenantInternalMutation({
   args: {
     jobId: v.id("jobs"),
     docType: v.string(),
@@ -274,7 +276,7 @@ export const store = internalMutation({
     const idempotencyKey = runKey(job.sha256, result.docType, models);
     const prior = await ctx.db
       .query("extractionRuns")
-      .withIndex("by_idempotency_key", (q) => q.eq("idempotencyKey", idempotencyKey))
+      .withIndex("by_tenant_idempotency_key", (q) => q.eq("tenantId", ctx.tenantId).eq("idempotencyKey", idempotencyKey))
       .first();
     if (prior) {
       guards.push(guard("idempotent_hit", true, "A run exists for this file, prompt version, schema version and models."));
@@ -282,6 +284,7 @@ export const store = internalMutation({
       return { runId: prior._id };
     }
     const runId = await ctx.db.insert("extractionRuns", {
+      tenantId: ctx.tenantId,
       idempotencyKey,
       jobId,
       docType: result.docType,
@@ -343,7 +346,7 @@ export const store = internalMutation({
   }),
 });
 
-export const evaluate = internalMutation({
+export const evaluate = tenantInternalMutation({
   args: { jobId: v.id("jobs"), runId: v.id("extractionRuns") },
   handler: (ctx, { jobId, runId }) => mutationStep(ctx, "evaluate", jobId, async (enrich) => {
     const job = await ctx.db.get(jobId);
@@ -351,7 +354,7 @@ export const evaluate = internalMutation({
     if (!job || !run) return null;
     const cases = await ctx.db
       .query("evalCases")
-      .withIndex("by_sha256", (q) => q.eq("sha256", job.sha256))
+      .withIndex("by_tenant_sha256", (q) => q.eq("tenantId", ctx.tenantId).eq("sha256", job.sha256))
       .take(CONFIG.limits.maxEvalCasesPerDoc);
     const score = evaluateStage(run.fields, cases.filter((c) => c.docType === run.docType));
     enrich({ eval: { checked: score?.checked ?? 0, correct: score?.correct ?? 0 } });
@@ -360,7 +363,7 @@ export const evaluate = internalMutation({
   }),
 });
 
-export const markFailed = internalMutation({
+export const markFailed = tenantInternalMutation({
   args: { jobId: v.id("jobs"), error: v.string() },
   handler: async (ctx, { jobId, error }) => {
     const job = await ctx.db.get(jobId);

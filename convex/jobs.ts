@@ -17,7 +17,8 @@ export const register = memberMutation({
   },
   handler: async (ctx, { storageId, filename, parentDocumentId }) => {
     const meta = await ctx.db.system.get("_storage", storageId);
-    if (!meta) throw new Error("File not found.");
+    if (!meta || (await ctx.storageClaimed(storageId))) throw new Error("File not found.");
+    if (parentDocumentId && !(await ctx.db.get(parentDocumentId))) throw new Error("Job not found.");
     const reject = async (message: string) => {
       await ctx.storage.delete(storageId);
       throw new Error(message);
@@ -27,7 +28,7 @@ export const register = memberMutation({
 
     const existing = await ctx.db
       .query("jobs")
-      .withIndex("by_sha256", (q) => q.eq("sha256", meta.sha256))
+      .withIndex("by_tenant_sha256", (q) => q.eq("tenantId", ctx.tenantId).eq("sha256", meta.sha256))
       .first();
     if (existing) {
       await ctx.storage.delete(storageId);
@@ -35,6 +36,7 @@ export const register = memberMutation({
       return { jobId: existing._id, deduped: true };
     }
     const jobId = await ctx.db.insert("jobs", {
+      tenantId: ctx.tenantId,
       storageId,
       filename: filename.slice(0, 200),
       sha256: meta.sha256,
@@ -53,7 +55,12 @@ export const get = memberQuery({
 
 export const list = memberQuery({
   args: {},
-  handler: async (ctx) => ctx.db.query("jobs").order("desc").take(CONFIG.limits.listJobs),
+  handler: async (ctx) =>
+    ctx.db
+      .query("jobs")
+      .withIndex("by_tenant", (q) => q.eq("tenantId", ctx.tenantId))
+      .order("desc")
+      .take(CONFIG.limits.listJobs),
 });
 
 export const reprocess = memberMutation({

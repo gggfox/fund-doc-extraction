@@ -29,9 +29,19 @@ describe("lint canaries", { timeout: 30_000 }, () => {
     expect(found).toContain("no-restricted-imports");
   });
 
-  it("allows internal Convex builders", async () => {
-    const found = await rules('import { internalQuery } from "./_generated/server";\nexport const x = internalQuery;\n', "convex/jobs.ts");
-    expect(found).not.toContain("no-restricted-imports");
+  it.each(["internalQuery", "internalMutation"])("rejects a raw %s outside the unscoped files", async (name) => {
+    const found = await rules(`import { ${name} } from "./_generated/server";\nexport const x = ${name};\n`, "convex/jobs.ts");
+    expect(found).toContain("no-restricted-imports");
+  });
+
+  it("allows internal builders in the unscoped files and internal actions anywhere", async () => {
+    expect(await rules('import { internalMutation } from "./_generated/server";\nexport const x = internalMutation;\n', "convex/migrations.ts")).not.toContain("no-restricted-imports");
+    expect(await rules('import { internalAction } from "./_generated/server";\nexport const x = internalAction;\n', "convex/jobs.ts")).not.toContain("no-restricted-imports");
+  });
+
+  it("rejects a raw public builder in the unscoped files", async () => {
+    const found = await rules('import { query } from "./_generated/server";\nexport const x = query;\n', "convex/users.ts");
+    expect(found).toContain("no-restricted-imports");
   });
 
   it("rejects a spec that skips the e2e sign-in fixture", async () => {

@@ -6,7 +6,11 @@ import { memberQuery } from "./lib/guard";
 export const approval = memberQuery({
   args: {},
   handler: async (ctx) => {
-    const rows = await ctx.db.query("extractionRuns").order("desc").take(CONFIG.limits.maxMetricRuns);
+    const rows = await ctx.db
+      .query("extractionRuns")
+      .withIndex("by_tenant", (q) => q.eq("tenantId", ctx.tenantId))
+      .order("desc")
+      .take(CONFIG.limits.maxMetricRuns);
     const lite = rows.map((r) => ({
       docType: r.docType,
       status: r.status,

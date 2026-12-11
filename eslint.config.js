@@ -2,6 +2,8 @@ import js from "@eslint/js";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+const UNSCOPED_CONVEX_FILES = ["convex/users.ts", "convex/tenants.ts", "convex/migrations.ts", "convex/workflow.ts"];
+
 const noCrossLayer = (patterns) => ({
   "no-restricted-imports": ["error", { patterns }],
 });
@@ -51,7 +53,17 @@ export default tseslint.config(
   },
   {
     files: ["convex/**/*.ts"],
-    ignores: ["convex/lib/guard.ts"],
+    ignores: ["convex/lib/guard.ts", ...UNSCOPED_CONVEX_FILES],
+    rules: noCrossLayer([
+      {
+        group: ["**/_generated/server"],
+        importNames: ["query", "mutation", "action", "internalQuery", "internalMutation"],
+        message: "Build functions with the guard builders in convex/lib/guard.ts. Internal functions use tenantInternalQuery or tenantInternalMutation.",
+      },
+    ]),
+  },
+  {
+    files: UNSCOPED_CONVEX_FILES,
     rules: noCrossLayer([
       {
         group: ["**/_generated/server"],
