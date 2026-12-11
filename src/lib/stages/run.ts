@@ -2,7 +2,8 @@ import { CONFIG } from "../../config";
 import { DOC_TYPE_DEFS } from "../doctypes";
 import { collectFields } from "../verify";
 import type { PageRange, SplitPlan } from "../packet";
-import type { Classification, Issue, PipelineResult } from "../types";
+import { detectVariant, type FormVariant } from "../lpaVariant";
+import type { Classification, Issue, PageFooter, PipelineResult } from "../types";
 import { QuarantineError, type StageOps, type StoreIn } from "./types";
 
 export type RunOutcome = PipelineResult & { runId: string };
@@ -25,7 +26,7 @@ export async function runStages<J extends string, R extends string>(ops: StageOp
     return { kind: "packet", ranges: split.ranges, children };
   }
   const issues: Issue[] = [...(parsed.issues ?? []), ...overLimitIssues(split)];
-  return { kind: "document", ...(await runDocument(ops, jobId, issues)) };
+  return { kind: "document", ...(await runDocument(ops, jobId, issues, parsed.footers)) };
 }
 
 function overLimitIssues(split: SplitPlan): Issue[] {
@@ -38,7 +39,12 @@ function overLimitIssues(split: SplitPlan): Issue[] {
   }];
 }
 
-async function runDocument<J extends string, R extends string>(ops: StageOps<J, R>, jobId: J, issues: Issue[]): Promise<RunOutcome> {
+async function runDocument<J extends string, R extends string>(
+  ops: StageOps<J, R>,
+  jobId: J,
+  issues: Issue[],
+  footers?: PageFooter[],
+): Promise<RunOutcome> {
   const cls = await ops.classify(jobId);
   if (!cls.ok) return finish(ops, jobId, { classification: null, docType: "other", fields: null, issues: [...issues, cls.issue], validationRetries: 0 });
   const classification = cls.classification;
@@ -55,18 +61,26 @@ async function runDocument<J extends string, R extends string>(ops: StageOps<J, 
     return finish(ops, jobId, { classification, docType, fields: null, issues, validationRetries: 0 });
   }
 
+  const formVariant = docType === "lpa" && footers ? detectVariant(footers).variant : undefined;
+  if (formVariant === "unknown") issues.push(UNKNOWN_VARIANT_ISSUE);
   const evidence = await ops.evidence(jobId, docType);
   issues.push(...evidence.issues);
   const ext = await ops.extract(jobId, docType, evidence.text);
   if (!ext.ok) {
     issues.push(ext.issue);
-    return finish(ops, jobId, { classification, docType, fields: null, issues, validationRetries: 0 });
+    return finish(ops, jobId, { classification, docType, fields: null, issues, validationRetries: 0, formVariant });
   }
   const verified = await ops.verify(jobId, { docType, doc: ext.doc, context: evidence.text });
   issues.push(...verified.issues);
   if (evidence.strategy === "section_retrieval") issues.push(...notFoundAfterRetrieval(ext.doc));
-  return finish(ops, jobId, { classification, docType, fields: ext.doc, issues, validationRetries: ext.validationRetries });
+  return finish(ops, jobId, { classification, docType, fields: ext.doc, issues, validationRetries: ext.validationRetries, formVariant });
 }
+
+const UNKNOWN_VARIANT_ISSUE: Issue = {
+  path: "form_variant",
+  code: "unknown_form_variant",
+  message: "The page footers do not match a known LPA form variant.",
+};
 
 function notFoundAfterRetrieval(doc: unknown): Issue[] {
   return collectFields(doc)
@@ -78,10 +92,10 @@ function notFoundAfterRetrieval(doc: unknown): Issue[] {
     }));
 }
 
-type Finish = Omit<StoreIn, "classification" | "status"> & { classification: Classification | null };
+type Finish = Omit<StoreIn, "classification" | "status"> & { classification: Classification | null; formVariant?: FormVariant | undefined };
 
 async function finish<J extends string, R extends string>(ops: StageOps<J, R>, jobId: J, f: Finish): Promise<RunOutcome> {
-  const { classification, docType, fields, issues, validationRetries } = f;
+  const { classification, docType, fields, issues, validationRetries, formVariant } = f;
   const { status } = await ops.review(jobId, issues);
   const { runId } = await ops.store(jobId, { docType, classification, fields, issues, status, validationRetries });
   await ops.evaluate(jobId, runId);
@@ -92,5 +106,6 @@ async function finish<J extends string, R extends string>(ops: StageOps<J, R>, j
     fields,
     issues,
     status,
+    ...(formVariant ? { formVariant } : {}),
   };
 }

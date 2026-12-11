@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { CONFIG } from "../config";
+import { ALL_VARIANTS } from "./lpaVariant";
 import { DOC_TYPES } from "./types";
 
 export const LabelSchema = z.object({
@@ -33,6 +35,8 @@ export const GoldenCaseSchema = z
     pages: z.array(z.object({ page: z.number().int().min(1), text: z.string() })).optional(),
     pagesFrom: z.string().optional(),
     expectedStatus: z.enum(["complete", "needs_review"]).optional(),
+    formVariant: z.enum(ALL_VARIANTS).optional(),
+    footers: z.array(z.object({ page: z.number().int().min(1), text: z.string() })).max(CONFIG.limits.maxPages).optional(),
     llm: z.record(z.string(), z.unknown()).default({}),
     labels: z.array(LabelSchema).optional(),
     expected: z.record(z.string(), z.unknown()).optional(),

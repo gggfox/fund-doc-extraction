@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CONFIG } from "../config";
 import { buildConfusion, classifyStats, confusionAccuracy, type ClassifyStats, type ConfusionCell } from "./evalConfusion";
+import { buildVariantReport, variantAccuracy, type VariantReport } from "./evalVariant";
 import type { CaseResult } from "./evalRun";
 import { addScores, EMPTY_SCORE, scoreMetrics, sumScores, type LabelScore, type ScoreMetrics } from "./evalScore";
 import { PROMPT_VERSIONS } from "./versions";
@@ -30,6 +31,7 @@ export type RunReport = {
   maxLatencyMs: number;
   confusion: ConfusionCell[];
   classify: ClassifyStats;
+  variants: VariantReport;
 };
 
 const row = (path: string, s: LabelScore): FieldRow => ({ path, ...s, ...scoreMetrics(s) });
@@ -72,6 +74,7 @@ export function buildReport(results: CaseResult[]): RunReport {
     maxLatencyMs: Math.max(0, ...latencies),
     confusion: buildConfusion(results.flatMap((r) => (r.expectedType ? [{ expected: r.expectedType, predicted: r.predictedType }] : []))),
     classify: classifyStats(results.map((r) => ({ lowConfidence: r.lowClassifyConfidence }))),
+    variants: buildVariantReport(results),
   };
 }
 
@@ -107,6 +110,9 @@ function caseProblems(report: RunReport): string[] {
   const accuracy = confusionAccuracy(report.confusion);
   const { evalMinClassifyAccuracy } = CONFIG.thresholds;
   if (accuracy !== null && accuracy < evalMinClassifyAccuracy) out.push(`classify: accuracy ${accuracy} < ${evalMinClassifyAccuracy}`);
+  const variantAcc = variantAccuracy(report.variants.confusion);
+  const { evalMinVariantAccuracy } = CONFIG.thresholds;
+  if (variantAcc !== null && variantAcc < evalMinVariantAccuracy) out.push(`variant: accuracy ${variantAcc} < ${evalMinVariantAccuracy}`);
   return out;
 }
 

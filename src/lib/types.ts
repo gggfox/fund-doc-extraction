@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { FormVariant } from "./lpaVariant";
 
 export const DOC_TYPES = ["w9", "lpa", "other"] as const;
 export type DocType = (typeof DOC_TYPES)[number];
@@ -69,7 +70,9 @@ export type Table = {
   bbox?: Bbox;
 };
 
-export type ParsedDoc = { pages: Page[]; tables: Table[]; blocks: Block[] };
+export type PageFooter = { page: number; text: string };
+
+export type ParsedDoc = { pages: Page[]; tables: Table[]; blocks: Block[]; footers?: PageFooter[] };
 
 export const ClassificationSchema = z.object({
   doc_type: z.enum(DOC_TYPES),
@@ -94,4 +97,5 @@ export type PipelineResult = {
   fields: Record<string, unknown> | null;
   issues: Issue[];
   status: ReviewStatus;
+  formVariant?: FormVariant;
 };

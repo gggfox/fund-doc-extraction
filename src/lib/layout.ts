@@ -97,7 +97,12 @@ function tableBlocks(tables: Table[]): Block[] {
 
 export function cleanLayout(doc: ParsedDoc): ParsedDoc {
   const merged = mergeTables(doc.pages, doc.tables);
-  return { pages: stripRepeatedLines(merged.pages), tables: merged.tables, blocks: [...doc.blocks, ...tableBlocks(merged.tables)] };
+  return {
+    pages: stripRepeatedLines(merged.pages),
+    tables: merged.tables,
+    blocks: [...doc.blocks, ...tableBlocks(merged.tables)],
+    ...(doc.footers ? { footers: doc.footers } : {}),
+  };
 }
 
 function headerRows(t: Table): Set<number> {

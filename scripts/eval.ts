@@ -5,6 +5,8 @@ import { ConvexHttpClient } from "convex/browser";
 import { CONFIG } from "../src/config";
 import { confusionAccuracy, confusionCount, type ConfusionCell } from "../src/lib/evalConfusion";
 import { DOC_TYPES } from "../src/lib/types";
+import { ALL_VARIANTS } from "../src/lib/lpaVariant";
+import { variantAccuracy, variantCount, type VariantReport } from "../src/lib/evalVariant";
 import { evalGolden, type CaseResult, type GoldenCase } from "../src/lib/evalRun";
 import { buildReport, formatEvalCost, gateReport, parseBaseline, toBaseline, type RunReport } from "../src/lib/evalReport";
 import { injectionPassed, loadInjectionCases, runInjectionGroup } from "../src/lib/evalInjection";
@@ -92,6 +94,14 @@ function printConfusion(cells: ConfusionCell[]): void {
   for (const e of DOC_TYPES) console.log(`  ${e.padEnd(9)}${DOC_TYPES.map((p) => String(confusionCount(cells, e, p)).padStart(7)).join("")}`);
 }
 
+function printVariants({ confusion, perVariant }: VariantReport): void {
+  console.log(`\nLPA form variant confusion (rows expected, columns predicted), accuracy ${pct(variantAccuracy(confusion))}`);
+  console.log(`  ${"".padEnd(9)}${ALL_VARIANTS.map((v) => v.padStart(9)).join("")}`);
+  for (const e of ALL_VARIANTS) console.log(`  ${e.padEnd(9)}${ALL_VARIANTS.map((p) => String(variantCount(confusion, e, p)).padStart(9)).join("")}`);
+  console.log("LPA accuracy for each variant");
+  for (const r of perVariant) console.log(`  ${r.variant.padEnd(9)} cases ${r.cases}, precision ${pct(r.precision)}, recall ${pct(r.recall)}, accuracy ${pct(r.accuracy)}`);
+}
+
 function printClassifyStats(report: RunReport): void {
   const { documents, lowConfidence, lowConfidenceRate } = report.classify;
   console.log(`Classify low confidence: ${lowConfidence} of ${documents} documents (${pct(lowConfidenceRate)}), limit ${CONFIG.thresholds.minClassifyConfidence}`);
@@ -154,6 +164,7 @@ for (const c of cases) {
 const report = buildReport(results);
 printConfusion(report.confusion);
 printClassifyStats(report);
+printVariants(report.variants);
 console.log(`\nTotal: precision ${pct(report.total.precision)}, recall ${pct(report.total.recall)}, accuracy ${pct(report.total.accuracy)}, cost ${formatEvalCost(report.costUsd, report.costUnknownCases, "unknown")}${report.costUsd === null ? "" : " USD"}, latency avg ${Math.round(report.avgLatencyMs)} ms, max ${Math.round(report.maxLatencyMs)} ms, cached tokens ${results.reduce((n, r) => n + r.usage.cachedTokens, 0)}`);
 
 if (flags.has("--update-baseline")) {

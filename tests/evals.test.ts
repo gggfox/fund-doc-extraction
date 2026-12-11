@@ -62,6 +62,11 @@ describe("golden files", () => {
     expect(cases.map((c) => c.name).sort()).toEqual([
       "lpa-terms-not-stated",
       "lpa-third-synthetic",
+    "lpa-variant-form-a",
+    "lpa-variant-form-b",
+    "lpa-variant-form-c",
+    "lpa-variant-form-d",
+    "lpa-variant-unknown",
       "other-invoice-synthetic",
       "other-letter-synthetic",
       "other-statement-synthetic",

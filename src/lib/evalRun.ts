@@ -6,7 +6,8 @@ import { memoryOps } from "./stages/memory";
 import { documentRun, runStages } from "./stages/run";
 import { recordedLlm } from "./recorded";
 import { scoreLabels, scoreMetrics, sumScores, type LabelScore, type ScoreMetrics } from "./evalScore";
-import type { DocType, Issue, Page } from "./types";
+import { type FormVariant } from "./lpaVariant";
+import type { DocType, Issue, Page, PageFooter } from "./types";
 
 export type GoldenCase = {
   name: string;
@@ -18,12 +19,16 @@ export type GoldenCase = {
   expectedStatus?: "complete" | "needs_review";
   parseIssues?: Issue[];
   packet?: PacketChildFile[];
+  formVariant?: FormVariant;
+  footers?: PageFooter[];
 };
 
 export type CaseResult = {
   name: string;
   expectedType?: DocType;
   predictedType: DocType;
+  expectedVariant?: FormVariant;
+  predictedVariant?: FormVariant;
   lowClassifyConfidence: boolean;
   status: string;
   statusOk: boolean;
@@ -52,7 +57,7 @@ export async function evalCase(
   settings: ModelSettings = DEFAULT_MODEL_SETTINGS,
 ): Promise<CaseResult> {
   const labels = labelsOf(c);
-  const ops = memoryOps(c.pages, llm, [], { parseIssues: c.parseIssues ?? [], settings });
+  const ops = memoryOps(c.pages, llm, [], { parseIssues: c.parseIssues ?? [], settings, ...(c.footers ? { footers: c.footers } : {}) });
   const start = now();
   const result = documentRun(await runStages(ops, c.name));
   const latencyMs = now() - start;
@@ -62,6 +67,8 @@ export async function evalCase(
     name: c.name,
     ...(c.docType ? { expectedType: c.docType } : {}),
     predictedType: result.docType,
+    ...(c.formVariant ? { expectedVariant: c.formVariant } : {}),
+    ...(result.formVariant ? { predictedVariant: result.formVariant } : {}),
     lowClassifyConfidence: result.issues.some((i) => i.code === "low_classify_confidence"),
     status: result.status,
     statusOk: c.expectedStatus === undefined || c.expectedStatus === result.status,

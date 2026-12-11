@@ -36,6 +36,31 @@ def test_table_cells_and_markdown():
     assert "| Base" in to_response(sample_doc())["pages"][1]["text"]
 
 
+def test_page_footer_is_kept_as_a_footer_item_and_not_in_page_text():
+    from docling_core.types.doc import ContentLayer, DocItemLabel
+
+    from .conftest import prov
+
+    doc = sample_doc()
+    doc.add_text(
+        label=DocItemLabel.PAGE_FOOTER,
+        text="Form LPA-A (2019) Page 1 of 9",
+        prov=prov(1, 780),
+        content_layer=ContentLayer.FURNITURE,
+    )
+    doc.add_text(
+        label=DocItemLabel.PAGE_HEADER,
+        text="Confidential header",
+        prov=prov(1, 0),
+        content_layer=ContentLayer.FURNITURE,
+    )
+    p1 = to_response(doc)["pages"][0]
+    footers = [i for i in p1["items"] if i["type"] == "footer"]
+    assert [f["text"] for f in footers] == ["Form LPA-A (2019) Page 1 of 9"]
+    assert "Form LPA-A" not in p1["text"]
+    assert all("Confidential header" != i["text"] for i in p1["items"])
+
+
 def test_needs_ocr_is_false_for_a_pdf_with_a_text_layer():
     from app.convert import needs_ocr
 

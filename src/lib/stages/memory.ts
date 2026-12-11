@@ -2,7 +2,7 @@ import { addUsage, ZERO_USAGE, type LlmClient, type LlmUsage } from "../llm";
 import { DEFAULT_MODEL_SETTINGS, type ModelSettings } from "../modelConfig";
 import { reviewStatus } from "../review";
 import { pagesIn, planSplit, type PageRange } from "../packet";
-import type { Issue, Page } from "../types";
+import type { Issue, Page, PageFooter } from "../types";
 import { buildEvidence } from "./evidence";
 import { classifyStage, evaluateStage, extractStage, verifyWithCrossCheck, type CorrectedCase } from "./logic";
 import type { StageOps, StoreIn } from "./types";
@@ -18,7 +18,7 @@ export function memoryOps(
   pages: Page[],
   llm: LlmClient,
   cases: CorrectedCase[] = [],
-  { parseIssues = [], settings = DEFAULT_MODEL_SETTINGS }: { parseIssues?: Issue[]; settings?: ModelSettings } = {},
+  { parseIssues = [], settings = DEFAULT_MODEL_SETTINGS, footers }: { parseIssues?: Issue[]; settings?: ModelSettings; footers?: PageFooter[] } = {},
 ): StageOps & { state: MemoryState } {
   const state: MemoryState = { usage: ZERO_USAGE, runs: [], calls: [], children: [] };
   const mark = (name: string) => state.calls.push(name);
@@ -33,7 +33,7 @@ export function memoryOps(
     },
     async parse() {
       mark("parse");
-      return { pageCount: pages.length, issues: parseIssues, split: planSplit(pages) };
+      return { pageCount: pages.length, issues: parseIssues, split: planSplit(pages), ...(footers ? { footers } : {}) };
     },
     async split(id, ranges) {
       mark("split");

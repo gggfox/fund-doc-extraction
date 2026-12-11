@@ -3,7 +3,15 @@ from collections.abc import Callable
 from io import BytesIO
 from typing import Any
 
-from docling_core.types.doc import DoclingDocument, SectionHeaderItem, TableItem, TextItem, TitleItem
+from docling_core.types.doc import (
+    ContentLayer,
+    DocItemLabel,
+    DoclingDocument,
+    SectionHeaderItem,
+    TableItem,
+    TextItem,
+    TitleItem,
+)
 
 SECTION_NUMBER_STRICT = re.compile(
     r"^(\d+(?:\.\d+)*)[.)]?\s+\S|^(Part\s+[IVXL]+|Article\s+[IVXL\d]+|Section\s+\d+(?:\.\d+)*)\b", re.I
@@ -94,7 +102,7 @@ def _item_kind(item: Any) -> str | None:
     if isinstance(item, (SectionHeaderItem, TitleItem)):
         return "heading"
     if isinstance(item, TextItem):
-        return "text"
+        return "footer" if item.label == DocItemLabel.PAGE_FOOTER else "text"
     return None
 
 
@@ -113,9 +121,12 @@ def to_response(doc: DoclingDocument) -> dict[str, Any]:
     }
     order = 0
     tables = 0
-    for item, _depth in doc.iterate_items():
+    layers = {ContentLayer.BODY, ContentLayer.FURNITURE}
+    for item, _depth in doc.iterate_items(included_content_layers=layers):
         kind = _item_kind(item)
         if kind is None or not item.prov:
+            continue
+        if item.content_layer == ContentLayer.FURNITURE and kind != "footer":
             continue
         if kind == "table":
             tables += 1
@@ -140,7 +151,8 @@ def to_response(doc: DoclingDocument) -> dict[str, Any]:
         if kind == "table":
             entry["table"] = _table(item, doc)
         page["items"].append(entry)
-        page["text"] += _item_text(kind, item, level, doc) + "\n\n"
+        if kind != "footer":
+            page["text"] += _item_text(kind, item, level, doc) + "\n\n"
     out = list(pages.values())
     for p in out:
         p["text"] = p["text"].strip()
