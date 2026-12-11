@@ -56,3 +56,19 @@ def test_needs_ocr_is_true_for_a_blank_page():
     buf = io.BytesIO()
     pdf.save(buf)
     assert needs_ocr(buf.getvalue()) is True
+
+
+def test_table_cells_are_limited(monkeypatch):
+    from app import convert
+
+    monkeypatch.setattr(convert, "MAX_TABLE_CELLS", 2)
+    table = to_response(sample_doc())["pages"][1]["items"][0]["table"]
+    assert len(table["cells"]) == 2
+
+
+def test_tables_are_limited(monkeypatch):
+    from app import convert
+
+    monkeypatch.setattr(convert, "MAX_TABLES", 0)
+    items = to_response(sample_doc())["pages"][1]["items"]
+    assert [i["type"] for i in items] == []

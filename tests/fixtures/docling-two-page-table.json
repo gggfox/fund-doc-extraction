@@ -1,0 +1,76 @@
+{
+  "page_count": 3,
+  "pages": [
+    {
+      "page": 1,
+      "width": 600,
+      "height": 800,
+      "text": "Northwind Example Fund I LP - Confidential\n\n## 5 Fees\n\nThe fund pays the fees in the table below.\n\n| Class | Rate |\n| --- | --- |\n| A | 2.0% |\n| B | 1.5% |\n\nPage 1 of 3",
+      "items": [
+        { "order": 1, "type": "text", "text": "Northwind Example Fund I LP - Confidential", "bbox": { "l": 40, "t": 20, "r": 400, "b": 40 } },
+        { "order": 2, "type": "heading", "text": "5 Fees", "level": 2, "bbox": { "l": 40, "t": 100, "r": 200, "b": 120 } },
+        { "order": 3, "type": "text", "text": "The fund pays the fees in the table below.", "bbox": { "l": 40, "t": 130, "r": 500, "b": 150 } },
+        {
+          "order": 4,
+          "type": "table",
+          "text": "",
+          "bbox": { "l": 40, "t": 160, "r": 500, "b": 740 },
+          "table": {
+            "rows": 3,
+            "cols": 2,
+            "cells": [
+              { "row": 0, "col": 0, "row_span": 1, "col_span": 1, "text": "Class", "header": true },
+              { "row": 0, "col": 1, "row_span": 1, "col_span": 1, "text": "Rate", "header": true },
+              { "row": 1, "col": 0, "row_span": 1, "col_span": 1, "text": "A", "header": false },
+              { "row": 1, "col": 1, "row_span": 1, "col_span": 1, "text": "2.0%", "header": false },
+              { "row": 2, "col": 0, "row_span": 1, "col_span": 1, "text": "B", "header": false },
+              { "row": 2, "col": 1, "row_span": 1, "col_span": 1, "text": "1.5%", "header": false }
+            ],
+            "markdown": "| Class | Rate |\n| --- | --- |\n| A | 2.0% |\n| B | 1.5% |"
+          }
+        },
+        { "order": 5, "type": "text", "text": "Page 1 of 3", "bbox": { "l": 250, "t": 770, "r": 350, "b": 790 } }
+      ]
+    },
+    {
+      "page": 2,
+      "width": 600,
+      "height": 800,
+      "text": "Northwind Example Fund I LP - Confidential\n\n| C | 1.0% |\n| D |  |\n\nThe fees end at the final close.\n\nPage 2 of 3",
+      "items": [
+        { "order": 6, "type": "text", "text": "Northwind Example Fund I LP - Confidential", "bbox": { "l": 40, "t": 20, "r": 400, "b": 40 } },
+        {
+          "order": 7,
+          "type": "table",
+          "text": "",
+          "bbox": { "l": 40, "t": 60, "r": 500, "b": 200 },
+          "table": {
+            "rows": 2,
+            "cols": 2,
+            "cells": [
+              { "row": 0, "col": 0, "row_span": 1, "col_span": 1, "text": "C", "header": false },
+              { "row": 0, "col": 1, "row_span": 1, "col_span": 1, "text": "1.0%", "header": false },
+              { "row": 1, "col": 0, "row_span": 1, "col_span": 1, "text": "D", "header": false },
+              { "row": 1, "col": 1, "row_span": 1, "col_span": 1, "text": "", "header": false }
+            ],
+            "markdown": "| C | 1.0% |\n| D |  |"
+          }
+        },
+        { "order": 8, "type": "text", "text": "The fees end at the final close.", "bbox": { "l": 40, "t": 220, "r": 500, "b": 240 } },
+        { "order": 9, "type": "text", "text": "Page 2 of 3", "bbox": { "l": 250, "t": 770, "r": 350, "b": 790 } }
+      ]
+    },
+    {
+      "page": 3,
+      "width": 600,
+      "height": 800,
+      "text": "Northwind Example Fund I LP - Confidential\n\n## 6 Term\n\nThe term is ten years.\n\nPage 3 of 3",
+      "items": [
+        { "order": 10, "type": "text", "text": "Northwind Example Fund I LP - Confidential", "bbox": { "l": 40, "t": 20, "r": 400, "b": 40 } },
+        { "order": 11, "type": "heading", "text": "6 Term", "level": 2, "bbox": { "l": 40, "t": 100, "r": 200, "b": 120 } },
+        { "order": 12, "type": "text", "text": "The term is ten years.", "bbox": { "l": 40, "t": 130, "r": 500, "b": 150 } },
+        { "order": 13, "type": "text", "text": "Page 3 of 3", "bbox": { "l": 250, "t": 770, "r": 350, "b": 790 } }
+      ]
+    }
+  ]
+}

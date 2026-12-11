@@ -9,6 +9,9 @@ SECTION_NUMBER_STRICT = re.compile(
     r"^(\d+(?:\.\d+)*)[.)]?\s+\S|^(Part\s+[IVXL]+|Article\s+[IVXL\d]+|Section\s+\d+(?:\.\d+)*)\b", re.I
 )
 
+MAX_TABLES = 100
+MAX_TABLE_CELLS = 5000
+
 Converter = Callable[[bytes], DoclingDocument]
 
 
@@ -75,7 +78,7 @@ def _table(item: TableItem, doc: DoclingDocument) -> dict[str, Any]:
             "text": c.text,
             "header": bool(c.column_header or c.row_header),
         }
-        for c in item.data.table_cells
+        for c in item.data.table_cells[:MAX_TABLE_CELLS]
     ]
     return {
         "rows": item.data.num_rows,
@@ -109,10 +112,15 @@ def to_response(doc: DoclingDocument) -> dict[str, Any]:
         for no, p in sorted(doc.pages.items())
     }
     order = 0
+    tables = 0
     for item, _depth in doc.iterate_items():
         kind = _item_kind(item)
         if kind is None or not item.prov:
             continue
+        if kind == "table":
+            tables += 1
+            if tables > MAX_TABLES:
+                continue
         prov = item.prov[0]
         page = pages.get(prov.page_no)
         if page is None:

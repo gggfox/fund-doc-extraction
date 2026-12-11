@@ -4,6 +4,7 @@ import { doclingConfig, openRouterBaseUrl, requireOpenRouterKey, scanSettings } 
 import { decideScan, scanFile } from "../src/lib/scan";
 import { openRouterClient, ZERO_USAGE } from "../src/lib/llm";
 import { parseWithDocling } from "../src/lib/docling";
+import { cleanLayout, nullCellIssues } from "../src/lib/layout";
 import { findHiddenText, parseStageIssues } from "../src/lib/hiddenText";
 import { parsePdf } from "../src/lib/parse";
 import { pagesIn, planSplit } from "../src/lib/packet";
@@ -132,12 +133,12 @@ export const parse = internalAction({
     const docling = doclingConfig(convexEnv());
     const data = new Uint8Array(await blob.arrayBuffer());
     const hidden = await findHiddenText(data.slice());
-    const pages = docling ? await parseWithDocling(data, docling) : await parsePdf(data);
+    const { pages, tables } = docling ? cleanLayout(await parseWithDocling(data, docling)) : { pages: await parsePdf(data), tables: [] };
     await ctx.runMutation(internal.stages.savePages, { jobId, pages });
-    const issues = parseStageIssues(hidden, pages);
+    const issues = [...parseStageIssues(hidden, pages), ...nullCellIssues(tables)];
     const split = planSplit(pages);
     enrich({
-      doc: { page_count: pages.length, hidden_text_items: hidden.length, parse_issue_count: issues.length },
+      doc: { page_count: pages.length, hidden_text_items: hidden.length, parse_issue_count: issues.length, table_count: tables.length },
       parser: docling ? "docling" : "text_layer",
       split: { kind: split.kind, documents: split.kind === "packet" ? split.ranges.length : null },
     });
