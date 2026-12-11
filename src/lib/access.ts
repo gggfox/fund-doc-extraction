@@ -1,6 +1,8 @@
 export const ROLES = ["admin", "member"] as const;
 export type Role = (typeof ROLES)[number];
 
+export const TEST_USER_NAME = "E2E test user";
+
 export type Need = "signedIn" | "member" | "admin";
 
 export type CallerRow = { role?: Role | undefined; testUser?: boolean | undefined };

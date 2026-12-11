@@ -1,6 +1,7 @@
 import { vGithubProfile } from "@convex-dev/auth/methods/github/server";
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
+import { TEST_USER_NAME } from "../src/lib/access";
 import { internalMutation } from "./_generated/server";
 import { adminMutation, adminQuery, openQuery, signedInQuery, testSignInOpen } from "./lib/guard";
 import { vRole } from "./schema";
@@ -23,7 +24,7 @@ export const createTestUser = internalMutation({
   returns: v.id("users"),
   handler: async (ctx) => {
     if (!testSignInOpen()) throw new Error("Test sign-up works only on a local e2e deployment.");
-    return ctx.db.insert("users", { name: "E2E test user", role: "admin", testUser: true });
+    return ctx.db.insert("users", { name: TEST_USER_NAME, role: "admin", testUser: true });
   },
 });
 
