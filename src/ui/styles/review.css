@@ -66,6 +66,12 @@
 }
 .paper-note { margin: 0; padding: 8px 18px; font-size: 0.8125rem; color: var(--paper-muted); }
 .paper-empty { margin: 0; padding: 24px 24px 24px 18px; color: var(--paper-muted); }
+.sheet { margin: 0; padding: 12px 18px 4px; }
+.sheet-svg { display: block; width: 100%; max-height: 20rem; height: auto; }
+.sheet-page { fill: var(--paper); stroke: var(--paper-muted); stroke-width: 1.5; }
+.sheet-block { fill: var(--paper-bar); stroke: none; opacity: 0.7; }
+.sheet-box { fill: var(--hi); fill-opacity: 0.55; stroke: var(--paper-ink); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.sheet-cap { margin-top: 6px; font: 500 0.75rem var(--font-m); color: var(--paper-muted); }
 .paper .page-scroll { max-height: 38rem; overflow: auto; flex: 1; }
 .paper .page-scroll:focus-visible { outline-color: var(--paper-ink); outline-offset: -3px; }
 .paper .page-text {

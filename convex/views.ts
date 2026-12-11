@@ -71,3 +71,17 @@ export const compare = query({
     };
   },
 });
+
+export const evidenceBoxes = query({
+  args: { jobId: v.id("jobs") },
+  handler: async (ctx, { jobId }) => {
+    const job = await ctx.db.get(jobId);
+    const runId = job?.latestRunId;
+    if (!runId) return [];
+    const rows = await ctx.db
+      .query("fieldEvidence")
+      .withIndex("by_run", (q) => q.eq("runId", runId))
+      .take(CONFIG.limits.maxEvidenceRows);
+    return rows.flatMap((r) => (r.bbox ? [{ path: r.path, bbox: r.bbox }] : []));
+  },
+});

@@ -22,6 +22,33 @@ export const vUsage = v.object({
   costNote: v.optional(v.string()),
 });
 
+export const vBbox = v.object({ l: v.number(), t: v.number(), r: v.number(), b: v.number() });
+export const vEvidenceBox = v.object({ page: v.number(), l: v.number(), t: v.number(), r: v.number(), b: v.number() });
+
+export const vBlock = v.object({
+  kind: v.union(v.literal("text"), v.literal("heading"), v.literal("table")),
+  text: v.string(),
+  bbox: vBbox,
+  endPage: v.optional(v.number()),
+});
+
+export const vCell = v.object({
+  row: v.number(),
+  col: v.number(),
+  rowSpan: v.number(),
+  colSpan: v.number(),
+  text: v.string(),
+  header: v.boolean(),
+});
+
+export const vTable = v.object({
+  endPage: v.number(),
+  rows: v.number(),
+  cols: v.number(),
+  cells: v.array(vCell),
+  bbox: v.optional(vBbox),
+});
+
 export const vGuard = v.object({ name: v.string(), passed: v.boolean(), detail: v.optional(v.string()) });
 
 const vMaybe = v.union(v.number(), v.null());
@@ -121,7 +148,15 @@ export default defineSchema({
     updatedAt: v.number(),
   }).index("by_step", ["step"]),
 
-  pages: defineTable({ jobId: v.id("jobs"), page: v.number(), text: v.string() }).index("by_job", ["jobId"]),
+  pages: defineTable({
+    jobId: v.id("jobs"),
+    page: v.number(),
+    text: v.string(),
+    width: v.optional(v.number()),
+    height: v.optional(v.number()),
+    blocks: v.optional(v.array(vBlock)),
+    tables: v.optional(v.array(vTable)),
+  }).index("by_job", ["jobId"]),
 
   extractionRuns: defineTable({
     jobId: v.id("jobs"),
@@ -169,6 +204,7 @@ export default defineSchema({
     status: v.string(),
     quote: v.optional(v.string()),
     page: v.optional(v.number()),
+    bbox: v.optional(vEvidenceBox),
     confidence: v.number(),
     guards: v.optional(v.array(vGuard)),
   }).index("by_run", ["runId"]),
