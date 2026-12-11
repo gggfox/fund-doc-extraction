@@ -1,6 +1,7 @@
 import { labelsOf, type Label, type PacketChildFile } from "./labels";
 import { pagesIn, planSplit, sameRange, type PageRange } from "./packet";
 import type { LlmClient, LlmUsage } from "./llm";
+import { DEFAULT_MODEL_SETTINGS, type ModelSettings } from "./modelConfig";
 import { memoryOps } from "./stages/memory";
 import { documentRun, runStages } from "./stages/run";
 import { recordedLlm } from "./recorded";
@@ -48,9 +49,10 @@ export async function evalCase(
   c: GoldenCase,
   llm: LlmClient = recordedClient(c),
   now: () => number = Date.now,
+  settings: ModelSettings = DEFAULT_MODEL_SETTINGS,
 ): Promise<CaseResult> {
   const labels = labelsOf(c);
-  const ops = memoryOps(c.pages, llm, [], c.parseIssues ?? []);
+  const ops = memoryOps(c.pages, llm, [], { parseIssues: c.parseIssues ?? [], settings });
   const start = now();
   const result = documentRun(await runStages(ops, c.name));
   const latencyMs = now() - start;
@@ -86,8 +88,13 @@ export function splitProblems(c: Pick<GoldenCase, "name" | "pages" | "packet">):
   return same ? [] : [`${c.name}: split found pages [${rangeText(found)}], expected [${rangeText(wanted)}]`];
 }
 
-export async function evalGolden(c: GoldenCase, llm?: LlmClient, now: () => number = Date.now): Promise<GoldenResult> {
-  if (!c.packet) return { results: [await evalCase(c, llm, now)], problems: [] };
+export async function evalGolden(
+  c: GoldenCase,
+  llm?: LlmClient,
+  now: () => number = Date.now,
+  settings: ModelSettings = DEFAULT_MODEL_SETTINGS,
+): Promise<GoldenResult> {
+  if (!c.packet) return { results: [await evalCase(c, llm, now, settings)], problems: [] };
   const results: CaseResult[] = [];
   for (const [i, child] of c.packet.entries()) {
     const childCase: GoldenCase = {
@@ -99,7 +106,7 @@ export async function evalGolden(c: GoldenCase, llm?: LlmClient, now: () => numb
       ...(child.expected ? { expected: child.expected } : {}),
       ...(child.expectedStatus ? { expectedStatus: child.expectedStatus } : {}),
     };
-    results.push(await evalCase(childCase, llm ?? recordedClient(childCase), now));
+    results.push(await evalCase(childCase, llm ?? recordedClient(childCase), now, settings));
   }
   return { results, problems: splitProblems(c) };
 }

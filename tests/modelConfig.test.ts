@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONFIG } from "../src/config";
-import { findOpenRouterModel, fromWire, resolveModelSettings, toWire } from "../src/lib/modelConfig";
+import { evalCase, type GoldenCase } from "../src/lib/evalRun";
+import { loadGoldenCases } from "../src/lib/goldenLoad";
+import { findOpenRouterModel, fromWire, lookupOpenRouterModel, parseModelFlags, resolveModelSettings, toWire } from "../src/lib/modelConfig";
 import { classifyStage, extractStage } from "../src/lib/stages/logic";
 import { ZERO_USAGE } from "../src/lib/llm";
 import { recordedLlm } from "../src/lib/recorded";
@@ -61,4 +63,39 @@ describe("model config", () => {
     expect(big.ok).toBe(false);
     expect(llm.calls).toHaveLength(1);
   });
+
+  it("reads model flags for the eval script and rejects a bad or repeated flag", () => {
+    expect(parseModelFlags(["--live", "--extract-model=typesafe/jev-router", "--classify-model=openai/gpt-4o"])).toEqual([
+      { step: "extract", model: "typesafe/jev-router" },
+      { step: "classify", model: "openai/gpt-4o" },
+    ]);
+    expect(parseModelFlags(["--local"])).toEqual([]);
+    expect(() => parseModelFlags(["--extract-model=no-vendor"])).toThrow();
+    expect(() => parseModelFlags(["--extract-model=a/b", "--extract-model=c/d"])).toThrow(/two times/);
+  });
+
+  it("looks up a model in the OpenRouter list over HTTP", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(list), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(lookupOpenRouterModel("https://or.test/api/v1", "typesafe/jev-router")).resolves.toEqual({ id: "typesafe/jev-router", contextTokens: 1_000_000 });
+    expect(fetchMock).toHaveBeenCalledWith("https://or.test/api/v1/models", expect.anything());
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 503 }));
+    await expect(lookupOpenRouterModel("https://or.test/api/v1", "typesafe/jev-router")).rejects.toThrow(/status 503/);
+  });
+
+  it("runs an eval case with the given models", async () => {
+    const lpa = loadGoldenCases("fixtures/eval").find((c: GoldenCase) => c.name === "synthetic-lpa");
+    if (!lpa) throw new Error("no synthetic-lpa case");
+    const llm = recordedLlm(Object.fromEntries(Object.entries(lpa.llm).map(([k, v]) => [k, () => v])));
+    const settings = resolveModelSettings([
+      { step: "classify", model: "typesafe/jev-router", contextTokens: 1_000_000 },
+      { step: "extract", model: "vendor/other", contextTokens: 1_000_000 },
+    ]);
+    await evalCase(lpa, llm, Date.now, settings);
+    expect(new Set(llm.calls.map((c) => c.model))).toEqual(new Set(["typesafe/jev-router", "vendor/other"]));
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });

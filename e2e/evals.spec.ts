@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { COPY } from "../src/ui/copy";
-import { seedEvalRun, WRONG_FIELD } from "./seedEval";
+import { OTHER_MODELS, seedEvalRun, WRONG_FIELD } from "./seedEval";
 
 const WIDTHS = [1440, 768, 375] as const;
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -26,6 +26,13 @@ test("the confusion matrix is a table with a word in each cell", async ({ page }
   await expect(lpaRow.getByRole("cell").nth(1)).toContainText(C.correct);
   await expect(lpaRow.getByRole("cell").nth(2)).toContainText(C.wrong);
   await expect(matrix.getByRole("columnheader")).toHaveCount(4);
+});
+
+test("the models panel compares the latest run of each model set", async ({ page }) => {
+  await page.goto("/evals");
+  const models = page.getByRole("table", { name: COPY.evals.models.caption });
+  await expect(models.getByRole("row", { name: new RegExp(OTHER_MODELS.classify) })).toBeVisible();
+  await expect(page.getByText(COPY.evals.models.single)).toHaveCount(0);
 });
 
 for (const width of WIDTHS) {

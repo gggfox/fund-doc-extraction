@@ -180,7 +180,8 @@ tr.selected { background: var(--tint); }
 .tiles.four .tile.hero-k { grid-row: auto; }
 .tiles.four .tile.hero-k .num { font-size: 2.25rem; }
 .tile .num { overflow-wrap: anywhere; }
-td.models code { display: block; }
+.models code { display: block; }
+.command { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
 .run-list, .qlist { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
 .run-row, .qrow { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; min-width: 0; }
 .run-row.shape, .qrow.shape { --c: var(--cs); --stroke: var(--line-strong); --fill: var(--surface); }

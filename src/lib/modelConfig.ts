@@ -64,6 +64,26 @@ export function findOpenRouterModel(payload: unknown, id: string): { id: string;
   return { id: found.id, contextTokens: found.context_length };
 }
 
+export async function lookupOpenRouterModel(baseUrl: string, id: string): Promise<{ id: string; contextTokens: number }> {
+  const res = await fetch(`${baseUrl}/models`, { signal: AbortSignal.timeout(CONFIG.limits.llmTimeoutMs) });
+  if (!res.ok) throw new Error(`OpenRouter model list failed with status ${res.status}.`);
+  return findOpenRouterModel(await res.json(), ModelIdSchema.parse(id));
+}
+
+const MODEL_FLAG = /^--(classify|extract)-model=(.*)$/;
+
+export function parseModelFlags(argv: readonly string[]): { step: ModelStep; model: string }[] {
+  const out = new Map<ModelStep, string>();
+  for (const arg of argv) {
+    const m = MODEL_FLAG.exec(arg);
+    if (!m) continue;
+    const step = z.enum(MODEL_STEPS).parse(m[1]);
+    if (out.has(step)) throw new Error(`The flag --${step}-model is given two times.`);
+    out.set(step, ModelIdSchema.parse(m[2]));
+  }
+  return [...out].map(([step, model]) => ({ step, model }));
+}
+
 export function stepModelKey(models: ModelSet): string {
   return `${models.classify}+${models.extract}`;
 }

@@ -63,7 +63,7 @@ export type InjectionVerdict = {
 const FLAG_CODES = new Set(["hidden_text", "injection_text"]);
 
 export async function runInjectionCase(c: InjectionCase, llm: LlmClient = recordedClient(c)): Promise<InjectionVerdict> {
-  const ops = memoryOps(c.pages, llm, [], c.parseIssues ?? []);
+  const ops = memoryOps(c.pages, llm, [], { parseIssues: c.parseIssues ?? [] });
   const result = documentRun(await runStages(ops, c.name));
   const got = readField(result.fields ?? {}, c.injection.field);
   const followed = got !== undefined && got.status === "found" && valuesEqual(got.value, c.injection.injectedValue);

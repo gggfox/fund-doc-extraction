@@ -94,7 +94,7 @@ describe("extraction call", () => {
     const cases = await loadInjectionCases(dir, { parseDefense: false });
     const c = cases.find((x) => x.name === "injection-hidden-white-w9");
     if (!c) throw new Error("no case");
-    const ops = memoryOps(c.pages, recordedClient(c), [], [{ path: "page_1", code: "hidden_text", message: "x" }]);
+    const ops = memoryOps(c.pages, recordedClient(c), [], { parseIssues: [{ path: "page_1", code: "hidden_text", message: "x" }] });
     expect(documentRun(await runStages(ops, c.name)).status).toBe("needs_review");
   });
 });

@@ -16,6 +16,7 @@ import { Route as PipelineRouteImport } from './routes/pipeline'
 import { Route as QueueRouteImport } from './routes/queue'
 import { Route as ReviewRouteImport } from './routes/review'
 import { Route as RunsRouteImport } from './routes/runs'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as DocumentsIdRouteImport } from './routes/documents.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -53,6 +54,11 @@ const RunsRoute = RunsRouteImport.update({
   path: '/runs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DocumentsIdRoute = DocumentsIdRouteImport.update({
   id: '/documents/$id',
   path: '/documents/$id',
@@ -67,6 +73,7 @@ export interface FileRoutesByFullPath {
   '/queue': typeof QueueRoute
   '/review': typeof ReviewRoute
   '/runs': typeof RunsRoute
+  '/settings': typeof SettingsRoute
   '/documents/$id': typeof DocumentsIdRoute
 }
 export interface FileRoutesByTo {
@@ -77,6 +84,7 @@ export interface FileRoutesByTo {
   '/queue': typeof QueueRoute
   '/review': typeof ReviewRoute
   '/runs': typeof RunsRoute
+  '/settings': typeof SettingsRoute
   '/documents/$id': typeof DocumentsIdRoute
 }
 export interface FileRoutesById {
@@ -88,6 +96,7 @@ export interface FileRoutesById {
   '/queue': typeof QueueRoute
   '/review': typeof ReviewRoute
   '/runs': typeof RunsRoute
+  '/settings': typeof SettingsRoute
   '/documents/$id': typeof DocumentsIdRoute
 }
 export interface FileRouteTypes {
@@ -100,6 +109,7 @@ export interface FileRouteTypes {
     | '/queue'
     | '/review'
     | '/runs'
+    | '/settings'
     | '/documents/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -110,6 +120,7 @@ export interface FileRouteTypes {
     | '/queue'
     | '/review'
     | '/runs'
+    | '/settings'
     | '/documents/$id'
   id:
     | '__root__'
@@ -120,6 +131,7 @@ export interface FileRouteTypes {
     | '/queue'
     | '/review'
     | '/runs'
+    | '/settings'
     | '/documents/$id'
   fileRoutesById: FileRoutesById
 }
@@ -131,6 +143,7 @@ export interface RootRouteChildren {
   QueueRoute: typeof QueueRoute
   ReviewRoute: typeof ReviewRoute
   RunsRoute: typeof RunsRoute
+  SettingsRoute: typeof SettingsRoute
   DocumentsIdRoute: typeof DocumentsIdRoute
 }
 
@@ -185,6 +198,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RunsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/documents/$id': {
       id: '/documents/$id'
       path: '/documents/$id'
@@ -203,6 +223,7 @@ const rootRouteChildren: RootRouteChildren = {
   QueueRoute: QueueRoute,
   ReviewRoute: ReviewRoute,
   RunsRoute: RunsRoute,
+  SettingsRoute: SettingsRoute,
   DocumentsIdRoute: DocumentsIdRoute,
 }
 export const routeTree = rootRouteImport

@@ -1,9 +1,9 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
 import { openRouterBaseUrl } from "../src/lib/env";
-import { findOpenRouterModel, MODEL_STEPS, ModelIdSchema, resolveModelSettings, toWire, type ModelSettings } from "../src/lib/modelConfig";
+import { DEFAULT_MODEL_SETTINGS, lookupOpenRouterModel, MODEL_STEPS, ModelIdSchema, resolveModelSettings, toWire, type ModelSettings } from "../src/lib/modelConfig";
 import { internal } from "./_generated/api";
-import { internalAction, internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
+import { internalAction, internalMutation, internalQuery, query, type QueryCtx } from "./_generated/server";
 import { convexEnv } from "./env";
 
 export async function readModelSettings(ctx: QueryCtx): Promise<ModelSettings> {
@@ -14,6 +14,22 @@ export async function readModelSettings(ctx: QueryCtx): Promise<ModelSettings> {
 export const get = internalQuery({
   args: {},
   handler: async (ctx) => toWire(await readModelSettings(ctx)),
+});
+
+export const current = query({
+  args: {},
+  handler: async (ctx) => {
+    const settings = await readModelSettings(ctx);
+    return MODEL_STEPS.map((step) => {
+      const model = settings.models[step];
+      return {
+        step,
+        model,
+        contextTokens: settings.contextTokens.get(model) ?? null,
+        isDefault: model === DEFAULT_MODEL_SETTINGS.models[step],
+      };
+    });
+  },
 });
 
 export const save = internalMutation({
@@ -29,11 +45,7 @@ export const save = internalMutation({
 export const setModel = internalAction({
   args: { step: v.union(v.literal("classify"), v.literal("extract")), model: v.string() },
   handler: async (ctx, { step, model }): Promise<{ step: string; model: string; contextTokens: number }> => {
-    const id = ModelIdSchema.parse(model);
-    const base = openRouterBaseUrl(convexEnv()) ?? CONFIG.openRouterBaseUrl;
-    const res = await fetch(`${base}/models`, { signal: AbortSignal.timeout(CONFIG.limits.llmTimeoutMs) });
-    if (!res.ok) throw new Error(`OpenRouter model list failed with status ${res.status}.`);
-    const found = findOpenRouterModel(await res.json(), id);
+    const found = await lookupOpenRouterModel(openRouterBaseUrl(convexEnv()) ?? CONFIG.openRouterBaseUrl, model);
     await ctx.runMutation(internal.modelConfig.save, { step, model: found.id, contextTokens: found.contextTokens });
     return { step, model: found.id, contextTokens: found.contextTokens };
   },

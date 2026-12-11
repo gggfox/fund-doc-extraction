@@ -11,6 +11,7 @@ const LINKS = [
   { to: "/runs", label: COPY.nav.runs, exact: false },
   { to: "/evals", label: COPY.nav.evals, exact: false },
   { to: "/queue", label: COPY.nav.queue, exact: false },
+  { to: "/settings", label: COPY.nav.settings, exact: false },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {

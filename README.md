@@ -114,10 +114,11 @@ The UI is a TanStack Start app in SPA mode. It uses the Convex React client for 
 | `/documents/$id` | Document detail: fields, evidence quote, page text with the quote highlighted. |
 | `/review` | Review queue: approve a value or save a correction (`review.correct`). |
 | `/runs` | Immutable runs with `prompt_version` and `schema_version`. |
+| `/settings` | The model and context limit of each step. Read only. |
 
 ![Document detail](docs/screenshots/document-detail.jpg)
 
-Models are set in `src/config.ts` (`CONFIG.models`). Change the id to swap a model.
+The defaults are in `src/config.ts` (`CONFIG.models`). The `modelConfig` table overrides a default without a release. To change a model, run `npx convex run modelConfig:setModel '{"step":"extract","model":"vendor/model"}'`. The command checks the id against the OpenRouter model list. The `/settings` page shows the current models.
 
 ## Sample documents
 
@@ -223,6 +224,7 @@ Skipped, with the reason:
 | `npm run eval` | Golden set with recorded LLM output. Prints precision and recall for each field. Exits with an error when precision is below 100% or recall is below 80%. |
 | `npm run eval -- --live` | Same golden set with the real model. Needs `OPENROUTER_API_KEY` in your shell. Costs money. |
 | `npm run eval -- --update-baseline` | Writes `fixtures/baseline/ci.json` from the recorded run. CI fails when the precision of a field drops below this file. |
+| `npm run eval:local -- --extract-model=vendor/model` | Runs the eval with other models. `--classify-model` and `--extract-model` need `--live` or `--local`. The script checks each id against the OpenRouter model list. The run stores its models, and the Evals page compares the model sets. |
 | `npm run eval:local` | Layer 2. Scores the real SEC sample LPAs in `fixtures/local` (see `npm run fetch-samples`) against the draft labels in `fixtures/labels`. Needs `OPENROUTER_API_KEY`. Costs money. Labels with `verified: false` do not gate. |
 
 The eval stores a run in the Convex table `evalRuns` when `CONVEX_URL` and `EVAL_INGEST_TOKEN` are set in your shell. The Evals page reads the queries in `convex/evals.ts`. Each run has the git SHA, the prompt and schema versions, per-field precision, recall and accuracy, cost and latency for each document, and the differences from the previous run.
