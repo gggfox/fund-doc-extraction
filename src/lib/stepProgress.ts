@@ -21,7 +21,7 @@ export type StepRow = {
   error?: string;
 };
 
-export type FinishPatch = Partial<Pick<StepRow, "guards" | "model" | "contextPath" | "usage" | "error">>;
+export type FinishPatch = Partial<Pick<StepRow, "guards" | "model" | "promptVersion" | "contextPath" | "usage" | "error">>;
 
 export function startRow(prev: StepRow | undefined, step: Stage, now: number): StepRow {
   return {
@@ -31,7 +31,6 @@ export function startRow(prev: StepRow | undefined, step: Stage, now: number): S
     startedAt: now,
     guards: [],
     idempotentHits: prev?.idempotentHits ?? 0,
-    promptVersion: CONFIG.versions.prompt,
   };
 }
 

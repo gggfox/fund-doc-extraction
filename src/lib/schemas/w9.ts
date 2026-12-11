@@ -21,6 +21,8 @@ export const W9Schema = z.object({
 });
 export type W9 = z.infer<typeof W9Schema>;
 
+export const W9_PROMPT_VERSION = "2026-12-10.1";
+
 export const W9_INSTRUCTIONS = `Extract fields from an IRS Form W-9.
 - name: line 1.
 - business_name: line 2, if present.

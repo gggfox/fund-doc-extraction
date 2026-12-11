@@ -12,7 +12,9 @@ import type { ClassifyOut, EvidenceOut, ExtractOut, ParseOut, ScanOut, VerifyOut
 import { guardSummary, type GuardResult } from "../src/lib/guards";
 import { estimateTokens } from "../src/lib/tokens";
 import { instrument, posthogSink, type Enricher } from "../src/lib/wideEvent";
-import { CONFIG, schemaVersionOf } from "../src/config";
+import { schemaVersionOf } from "../src/config";
+import { CLASSIFY_PROMPT_VERSION } from "../src/lib/schemas/classify";
+import { promptVersionOf } from "../src/lib/versions";
 import type { Stage } from "../src/lib/stages/types";
 import type { LlmUsage } from "../src/lib/llm";
 import { internal } from "./_generated/api";
@@ -22,7 +24,7 @@ import { convexEnv } from "./env";
 import { fromWire } from "../src/lib/modelConfig";
 import { vExtractableDocType } from "./schema";
 
-type Rec = { guards: GuardResult[]; model?: string; contextPath?: string; usage?: LlmUsage };
+type Rec = { guards: GuardResult[]; model?: string; promptVersion?: string; contextPath?: string; usage?: LlmUsage };
 
 async function step<T>(
   ctx: ActionCtx,
@@ -49,6 +51,7 @@ async function step<T>(
       outcome: "succeeded",
       guards: rec.guards,
       ...(rec.model ? { model: rec.model } : {}),
+      ...(rec.promptVersion ? { promptVersion: rec.promptVersion } : {}),
       ...(rec.contextPath ? { contextPath: rec.contextPath } : {}),
       ...(rec.usage ? { usage: rec.usage } : {}),
     });
@@ -60,11 +63,11 @@ async function step<T>(
   }
 }
 
-const llmFields = (model: string, u: LlmUsage, schemaVersion: number) => ({
+const llmFields = (model: string, u: LlmUsage, versions: { prompt: string; schema: number }) => ({
   llm: {
     model,
-    prompt_version: CONFIG.versions.prompt,
-    schema_version: schemaVersion,
+    prompt_version: versions.prompt,
+    schema_version: versions.schema,
     prompt_tokens: u.promptTokens,
     completion_tokens: u.completionTokens,
     cached_tokens: u.cachedTokens,
@@ -140,8 +143,9 @@ export const classify = internalAction({
     rec.guards.push(...(out.guards ?? []));
     if (out.usage) rec.usage = out.usage;
     rec.model = settings.models.classify;
+    rec.promptVersion = CLASSIFY_PROMPT_VERSION;
     enrich({ models: { classify: settings.models.classify } });
-    if (out.usage) enrich(llmFields(settings.models.classify, out.usage, 0));
+    if (out.usage) enrich(llmFields(settings.models.classify, out.usage, { prompt: CLASSIFY_PROMPT_VERSION, schema: 0 }));
     if (out.ok) enrich({ doc: { type: out.classification.doc_type, confidence: out.classification.confidence } });
     return out;
   }),
@@ -190,11 +194,13 @@ export const extract = internalAction({
     const schemaVersion = schemaVersionOf(docType);
     enrich({ doc: { type: docType }, budget_halt: !out.ok, schema_version: schemaVersion, context: { est_tokens: estimateTokens(context) } });
     rec.guards.push(...(out.guards ?? []));
+    const promptVersion = promptVersionOf(docType);
     rec.model = settings.models.extract;
+    rec.promptVersion = promptVersion;
     enrich({ models: { extract: settings.models.extract } });
     if (out.usage) {
       rec.usage = out.usage;
-      enrich(llmFields(settings.models.extract, out.usage, schemaVersion));
+      enrich(llmFields(settings.models.extract, out.usage, { prompt: promptVersion, schema: schemaVersion }));
     }
     if (out.ok) enrich({ validation_retries: out.validationRetries });
     return out;

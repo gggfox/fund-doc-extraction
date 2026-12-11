@@ -272,6 +272,8 @@ export const COPY = {
       docType: "Document type",
       promptVersion: "Prompt version",
       schemaVersion: "Schema version",
+      promptHash: "Prompt hash",
+      schemaHash: "Schema hash",
       classifyModel: "Classify model",
       extractModel: "Extract model",
     },
@@ -279,6 +281,7 @@ export const COPY = {
     cost: "Cost",
     created: "Created",
     empty: "empty",
+    noHash: "not stored",
     confidence: "confidence",
   },
   evals: {

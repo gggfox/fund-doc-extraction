@@ -16,6 +16,12 @@ const run = (id: string, fields: unknown, extra: Partial<RunInput> = {}): RunInp
 });
 
 describe("compareRuns", () => {
+  it("lists a prompt hash change and shows a missing hash as null", () => {
+    const c = compareRuns(run("a", {}, { promptHash: "h1", schemaHash: "s1" }), run("b", {}, { promptHash: "h2" }));
+    expect(c.differing).toEqual(["promptHash", "schemaHash"]);
+    expect(c.b.schemaHash).toBeNull();
+  });
+
   it("lists only the fields that differ", () => {
     const a = run("a", { name: f("Acme"), tin: f("1"), city: f("X") });
     const b = run("b", { name: f("Acme"), tin: f("2"), city: f("X", "ambiguous") });

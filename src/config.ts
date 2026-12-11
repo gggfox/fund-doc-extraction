@@ -70,7 +70,6 @@ export const CONFIG = {
     ["openai/gpt-4o", 128_000],
   ]),
   versions: {
-    prompt: "2026-12-10.1",
     schema: { w9: 1, lpa: 1 },
   },
   scan: {

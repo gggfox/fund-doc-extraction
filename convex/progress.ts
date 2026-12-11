@@ -90,6 +90,7 @@ export const finishStep = internalMutation({
     outcome: v.union(v.literal("succeeded"), v.literal("failed")),
     guards: v.optional(v.array(vGuard)),
     model: v.optional(v.string()),
+    promptVersion: v.optional(v.string()),
     contextPath: v.optional(v.string()),
     usage: v.optional(vUsage),
     error: v.optional(v.string()),

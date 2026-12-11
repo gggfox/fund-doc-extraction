@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CLASSIFY_SYSTEM } from "../src/lib/classify";
+import { CLASSIFY_SYSTEM } from "../src/lib/schemas/classify";
 import { injectionPassed, loadInjectionCases, runInjectionCase, runInjectionGroup } from "../src/lib/evalInjection";
 import { recordedClient } from "../src/lib/evalRun";
 import { EXTRACT_SYSTEM } from "../src/lib/extract";
