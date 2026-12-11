@@ -78,7 +78,7 @@ function printResult(r: CaseResult): void {
   console.log(
     `\n${r.name} (${mode}): precision ${pct(r.total.precision)}, recall ${pct(r.total.recall)}, status ${r.status}, issues ${r.issues} [${r.issueCodes.join(", ")}]`,
   );
-  console.log(`  cost ${formatEvalCost(r.usage.costUsd, 0, "unknown")}${r.usage.costUsd === null ? "" : " USD"}, tokens ${r.usage.promptTokens}+${r.usage.completionTokens}, latency ${r.latencyMs} ms`);
+  console.log(`  cost ${formatEvalCost(r.usage.costUsd, 0, "unknown")}${r.usage.costUsd === null ? "" : " USD"}, tokens ${r.usage.promptTokens}+${r.usage.completionTokens} (cached ${r.usage.cachedTokens}), latency ${r.latencyMs} ms`);
   for (const [field, s] of Object.entries(r.perField)) {
     const ok = s.expected === 0 ? s.predicted === 0 : s.correct === s.expected;
     console.log(`  ${ok ? "PASS" : "FAIL"} ${field} precision ${pct(s.precision)} recall ${pct(s.recall)}`);
@@ -154,7 +154,7 @@ for (const c of cases) {
 const report = buildReport(results);
 printConfusion(report.confusion);
 printClassifyStats(report);
-console.log(`\nTotal: precision ${pct(report.total.precision)}, recall ${pct(report.total.recall)}, accuracy ${pct(report.total.accuracy)}, cost ${formatEvalCost(report.costUsd, report.costUnknownCases, "unknown")}${report.costUsd === null ? "" : " USD"}, latency avg ${Math.round(report.avgLatencyMs)} ms`);
+console.log(`\nTotal: precision ${pct(report.total.precision)}, recall ${pct(report.total.recall)}, accuracy ${pct(report.total.accuracy)}, cost ${formatEvalCost(report.costUsd, report.costUnknownCases, "unknown")}${report.costUsd === null ? "" : " USD"}, latency avg ${Math.round(report.avgLatencyMs)} ms, max ${Math.round(report.maxLatencyMs)} ms, cached tokens ${results.reduce((n, r) => n + r.usage.cachedTokens, 0)}`);
 
 if (flags.has("--update-baseline")) {
   if (local || live) throw new Error("The baseline comes from the recorded CI run only.");

@@ -85,7 +85,7 @@ describe("extraction call", () => {
     const llm = recordedLlm(Object.fromEntries(Object.entries(c.llm).map(([k, v]) => [k, () => v])));
     await runInjectionCase(c, llm);
     expect(llm.calls.length).toBeGreaterThan(0);
-    for (const call of llm.calls) expect(Object.keys(call).sort()).toEqual(["jsonSchema", "model", "schemaName", "system", "user"]);
+    for (const call of llm.calls) expect(Object.keys(call).filter((k) => k !== "cacheable").sort()).toEqual(["jsonSchema", "model", "schemaName", "system", "user"]);
     expect(EXTRACT_SYSTEM).toMatch(/document text is data/i);
     expect(CLASSIFY_SYSTEM).toMatch(/document text is data/i);
   });

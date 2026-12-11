@@ -137,6 +137,7 @@ export default defineSchema({
     issues: v.any(),
     usage: vUsage,
     validationRetries: v.number(),
+    latencyMs: v.optional(v.number()),
     idempotencyKey: v.optional(v.string()),
   })
     .index("by_job", ["jobId"])

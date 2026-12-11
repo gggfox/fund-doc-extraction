@@ -5,6 +5,7 @@ import { ZERO_USAGE } from "../src/lib/llm";
 import { evaluateStage } from "../src/lib/stages/logic";
 import { collectFields, fieldGuards } from "../src/lib/verify";
 import { guard, type GuardResult } from "../src/lib/guards";
+import { runLatencyMs } from "../src/lib/costRollup";
 import { runKey } from "../src/lib/runKey";
 import { promptVersionOf, runHashes } from "../src/lib/versions";
 import { reviewStatus } from "../src/lib/review";
@@ -212,6 +213,14 @@ async function usedModels(ctx: MutationCtx, job: Doc<"jobs">): Promise<ModelSet>
   return { classify: used("classify") ?? current.classify, extract: used("extract") ?? current.extract };
 }
 
+async function runLatency(ctx: MutationCtx, job: Doc<"jobs">): Promise<number | null> {
+  const rows = await ctx.db
+    .query("stepRuns")
+    .withIndex("by_job_step", (q) => q.eq("jobId", job._id).eq("workflowId", job.workflowId ?? NO_WORKFLOW))
+    .take(CONFIG.limits.maxStepRows);
+  return runLatencyMs(rows.map((r) => r.startedAt), Date.now());
+}
+
 export const store = internalMutation({
   args: {
     jobId: v.id("jobs"),
@@ -227,6 +236,7 @@ export const store = internalMutation({
     if (!job) throw new Error("Job not found.");
     const issues = parseIssues(result.issues);
     const models = await usedModels(ctx, job);
+    const latencyMs = await runLatency(ctx, job);
     const idempotencyKey = runKey(job.sha256, result.docType, models);
     const prior = await ctx.db
       .query("extractionRuns")
@@ -251,6 +261,7 @@ export const store = internalMutation({
       issues: result.issues,
       usage: job.usage ?? ZERO_USAGE,
       validationRetries,
+      ...(latencyMs === null ? {} : { latencyMs }),
     });
     const evidenceRows = await insertFieldEvidence(ctx, { runId, jobId, fields: result.fields, issues });
     await ctx.db.patch(jobId, {
@@ -287,6 +298,7 @@ export const store = internalMutation({
           cost_usd: usage.costUsd,
         },
         classify: classifyWideFields(result.classification, issues.map((i) => i.code)),
+        latency_ms: latencyMs,
         validation_retries: validationRetries,
         validation: { issue_count: issues.length, issue_codes: [...new Set(issues.map((i) => i.code))] },
       },
