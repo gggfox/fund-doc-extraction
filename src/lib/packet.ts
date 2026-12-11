@@ -1,5 +1,5 @@
 import { CONFIG } from "../config";
-import type { DocStatus } from "./docStatus";
+import { canDocEvent, type DocStatus } from "./docStatus";
 import type { Page } from "./types";
 
 export type PageRange = { start: number; end: number };
@@ -83,4 +83,36 @@ export function packetStatus(children: DocStatus[]): PacketStatus {
   if (children.includes("needs_review")) return "needs_review";
   if (children.includes("rejected")) return "rejected";
   return "approved";
+}
+
+export type PacketChild = { id: string; filename: string; status: DocStatus; pageRange?: PageRange };
+export type PacketRow = PacketChild & { pages: string };
+
+export function pageLabel(range: PageRange | undefined): string {
+  if (range === undefined) return "-";
+  return range.start === range.end ? String(range.start) : `${range.start}-${range.end}`;
+}
+
+export function packetRows(children: PacketChild[], limit: number): { rows: PacketRow[]; hidden: number } {
+  const sorted = [...children].sort((a, b) => (a.pageRange?.start ?? Infinity) - (b.pageRange?.start ?? Infinity));
+  return {
+    rows: sorted.slice(0, limit).map((c) => ({ ...c, pages: pageLabel(c.pageRange) })),
+    hidden: Math.max(0, sorted.length - limit),
+  };
+}
+
+export type RerunChild<Id extends string> = { _id: Id; event: "RERUN" | "RETRY" };
+
+export function rerunnableChildren<Id extends string>(
+  children: { _id: Id; status: DocStatus; pageRange?: PageRange }[],
+  wanted: PageRange[],
+): RerunChild<Id>[] {
+  const out: RerunChild<Id>[] = [];
+  for (const c of children) {
+    const { pageRange } = c;
+    if (pageRange === undefined || !wanted.some((w) => sameRange(w, pageRange))) continue;
+    const event = c.status === "failed" ? "RETRY" : "RERUN";
+    if (canDocEvent(c.status, { type: event })) out.push({ _id: c._id, event });
+  }
+  return out;
 }

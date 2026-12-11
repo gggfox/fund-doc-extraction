@@ -1,9 +1,7 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
 import { mutation, query } from "./_generated/server";
-import { runKey } from "../src/lib/runKey";
-import { readModelSettings } from "./modelConfig";
-import { sendDocEvent } from "./docStatus";
+import { reprocessJob } from "./reprocess";
 import { startProcessing } from "./workflow";
 
 export const generateUploadUrl = mutation({
@@ -63,12 +61,6 @@ export const reprocess = mutation({
   handler: async (ctx, { jobId }) => {
     const job = await ctx.db.get(jobId);
     if (!job) throw new Error("Job not found.");
-    const latest = job.latestRunId ? await ctx.db.get(job.latestRunId) : null;
-    if (latest && job.status !== "failed" && latest.idempotencyKey === runKey(job.sha256, latest.docType, (await readModelSettings(ctx)).models)) {
-      return { started: false, reason: "same_versions" as const };
-    }
-    await sendDocEvent(ctx, jobId, { type: job.status === "failed" ? "RETRY" : "RERUN" });
-    await startProcessing(ctx, jobId);
-    return { started: true, reason: null };
+    return reprocessJob(ctx, job, job.status === "failed" ? "RETRY" : "RERUN");
   },
 });

@@ -11,6 +11,7 @@ import { FieldsTable } from "./FieldsTable";
 import { formatConfidence } from "./format";
 import { Panel } from "./kit/Panel";
 import { shapeClass } from "./kit/Shape";
+import { TableBox } from "./kit/TableBox";
 import { Tile } from "./kit/Tile";
 import { PageView } from "./PageView";
 import { RunHistory } from "./RunHistory";
@@ -47,6 +48,7 @@ export function DocumentDetailPage({ jobId }: { jobId: Id<"jobs"> }) {
       <Summary job={job} confidence={classification ? formatConfidence(classification.confidence) : null} />
       {job.error && <p role="alert" className="error">{job.error}</p>}
       <div className="stack">
+        {job.packetStatus && <PacketPanel jobId={jobId} status={job.packetStatus} />}
         {issues.length > 0 && (
           <Panel title={COPY.detail.issues}>
             <ul className="issues">
@@ -65,6 +67,43 @@ export function DocumentDetailPage({ jobId }: { jobId: Id<"jobs"> }) {
         <RunHistory jobId={jobId} />
       </div>
     </>
+  );
+}
+
+function PacketPanel({ jobId, status }: { jobId: Id<"jobs">; status: string }) {
+  const packet = useQuery(api.views.packetChildren, { jobId });
+  return (
+    <Panel title={COPY.detail.packet}>
+      <p>{COPY.detail.packetStatus}: <Badge value={status} /></p>
+      {packet === undefined ? (
+        <p role="status">{COPY.review.loading}</p>
+      ) : (
+        <>
+          <TableBox label={COPY.detail.packetChildren}>
+            <table>
+              <caption className="visually-hidden">{COPY.detail.packetChildren}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{COPY.detail.packetFile}</th>
+                  <th scope="col">{COPY.detail.packetPages}</th>
+                  <th scope="col">{COPY.detail.status}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {packet.rows.map((c) => (
+                  <tr key={c.id}>
+                    <th scope="row"><Link to="/documents/$id" params={{ id: c.id }}>{c.filename}</Link></th>
+                    <td>{c.pages}</td>
+                    <td><Badge value={c.status} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableBox>
+          {packet.hidden > 0 && <p className="muted">{packet.hidden} {COPY.detail.packetMore}</p>}
+        </>
+      )}
+    </Panel>
   );
 }
 

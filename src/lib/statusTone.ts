@@ -14,6 +14,7 @@ const TONES: Record<string, StatusTone> = {
   failed: { tone: "bad", icon: "alert" },
   rejected: { tone: "bad", icon: "alert" },
   not_found: { tone: "bad", icon: "alert" },
+  running: { tone: "run", icon: "run" },
   scanning: { tone: "run", icon: "run" },
   parsing: { tone: "run", icon: "run" },
   classifying: { tone: "run", icon: "run" },

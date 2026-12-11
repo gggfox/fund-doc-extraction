@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { evalGolden, splitProblems } from "../src/lib/evalRun";
 import { loadGoldenCases } from "../src/lib/goldenLoad";
-import { documentRanges, missingRanges, packetStatus, pageMarker, planSplit } from "../src/lib/packet";
+import { documentRanges, missingRanges, packetRows, packetStatus, pageMarker, planSplit, rerunnableChildren } from "../src/lib/packet";
 import { recordedLlm } from "../src/lib/recorded";
 import { memoryOps } from "../src/lib/stages/memory";
 import { runStages } from "../src/lib/stages/run";
+import type { DocStatus } from "../src/lib/docStatus";
 import type { Page } from "../src/lib/types";
 
 const twoDocuments: Page[] = [
@@ -92,6 +93,51 @@ describe("packet status", () => {
     expect(packetStatus(["approved", "approved"])).toBe("approved");
     expect(packetStatus(["failed", "extracting"])).toBe("failed");
     expect(packetStatus(["quarantined", "approved"])).toBe("failed");
+  });
+});
+
+describe("packet rows", () => {
+  const child = (id: string, start: number, end: number, status: DocStatus) => ({ id, filename: `f-${id}`, status, pageRange: { start, end } });
+
+  it("sorts the children by first page and labels the page range", () => {
+    const rows = packetRows([child("b", 4, 6, "approved"), child("a", 1, 3, "extracting"), child("c", 7, 7, "failed")], 10);
+    expect(rows.rows.map((r) => [r.id, r.pages])).toEqual([["a", "1-3"], ["b", "4-6"], ["c", "7"]]);
+    expect(rows.hidden).toBe(0);
+  });
+
+  it("keeps at most the limit and counts the hidden rows", () => {
+    const many = Array.from({ length: 5 }, (_, i) => child(`c${i}`, i + 1, i + 1, "approved"));
+    const out = packetRows(many, 3);
+    expect(out.rows).toHaveLength(3);
+    expect(out.hidden).toBe(2);
+  });
+
+  it("labels a child without a page range with a dash", () => {
+    expect(packetRows([{ id: "x", filename: "f", status: "approved" }], 3).rows[0]?.pages).toBe("-");
+  });
+});
+
+describe("rerun of a packet", () => {
+  const child = (id: string, start: number, end: number, status: DocStatus) => ({ _id: id, status, pageRange: { start, end } });
+  const wanted = [{ start: 1, end: 2 }, { start: 3, end: 3 }];
+
+  it("picks each child with a wanted range that can run again", () => {
+    const picked = rerunnableChildren([child("a", 1, 2, "approved"), child("b", 3, 3, "failed")], wanted);
+    expect(picked.map((c) => [c._id, c.event])).toEqual([["a", "RERUN"], ["b", "RETRY"]]);
+  });
+
+  it("skips a child that is still running", () => {
+    expect(rerunnableChildren([child("a", 1, 2, "extracting"), child("b", 3, 3, "uploaded")], wanted)).toEqual([]);
+  });
+
+  it("skips a child whose range is not wanted and a child without a range", () => {
+    expect(rerunnableChildren([child("a", 9, 9, "approved"), { _id: "z", status: "approved" as const }], wanted)).toEqual([]);
+  });
+
+  it("makes no duplicate: a child with a wanted range is never also missing", () => {
+    const existing = [child("a", 1, 2, "approved")];
+    expect(missingRanges(existing.map((c) => c.pageRange), wanted)).toEqual([{ start: 3, end: 3 }]);
+    expect(rerunnableChildren(existing, wanted).map((c) => c._id)).toEqual(["a"]);
   });
 });
 

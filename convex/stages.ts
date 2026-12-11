@@ -20,8 +20,9 @@ import { queueDepthFields } from "../src/lib/queue";
 import { activeSummary } from "./queue";
 import { canDocEvent } from "../src/lib/docStatus";
 import { packetChildren, sendDocEvent, syncPacket } from "./docStatus";
-import { childFilename, childKey, missingRanges } from "../src/lib/packet";
+import { childFilename, childKey, missingRanges, rerunnableChildren } from "../src/lib/packet";
 import { blocksOfPages, findEvidenceBox, layoutPage } from "../src/lib/pageLayout";
+import { reprocessJob } from "./reprocess";
 import { vBlock, vPageRange, vTable } from "./schema";
 import { startProcessing } from "./workflow";
 import { NO_WORKFLOW, beginStep, endStep, failRunningSteps } from "./progress";
@@ -106,6 +107,11 @@ export const splitPacket = internalMutation({
     if (ranges.length > CONFIG.limits.maxPacketDocuments) throw new Error("Too many documents in the packet.");
     const existing = await packetChildren(ctx, jobId);
     const created: Id<"jobs">[] = [];
+    let rerun = 0;
+    for (const pick of rerunnableChildren(existing, ranges)) {
+      const child = existing.find((c) => c._id === pick._id);
+      if (child && (await reprocessJob(ctx, child, pick.event)).started) rerun += 1;
+    }
     for (const range of missingRanges(existing.map((c) => c.pageRange), ranges)) {
       const childId = await ctx.db.insert("jobs", {
         storageId: job.storageId,
@@ -126,7 +132,7 @@ export const splitPacket = internalMutation({
       { event: "packet_split", requestId: `${jobId}:split`, env: convexEnv(), startMs: job._creationTime, nowMs: Date.now },
       {
         job: { id: jobId },
-        packet: { documents: ranges.length, created: created.length, reused: existing.length, page_count: job.pageCount ?? 0 },
+        packet: { documents: ranges.length, created: created.length, reused: existing.length, rerun, page_count: job.pageCount ?? 0 },
       },
     );
     await ctx.scheduler.runAfter(0, internal.events.emit, { event });

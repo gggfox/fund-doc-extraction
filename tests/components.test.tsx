@@ -15,7 +15,7 @@ describe("components", () => {
   });
 
   it("labels every document status", () => {
-    for (const [value, label] of [["uploaded", "Uploaded"], ["approved", "Approved"], ["rejected", "Rejected"], ["verifying", "Verifying"]] as const) {
+    for (const [value, label] of [["uploaded", "Uploaded"], ["approved", "Approved"], ["rejected", "Rejected"], ["verifying", "Verifying"], ["split", "Split"], ["running", "Running"]] as const) {
       expect(renderToStaticMarkup(<Badge value={value} />)).toContain(label);
     }
   });
