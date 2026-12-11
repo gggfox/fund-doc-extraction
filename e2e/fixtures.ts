@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { EICAR } from "./eicar";
-import { buildPdf } from "./pdf";
+import { buildPagesPdf, buildPdf } from "./pdf";
 
 type Golden = { pages: { page: number; text: string }[]; llm: { classification: unknown; w9: unknown } };
 
@@ -21,4 +21,11 @@ export function reviewW9(): Buffer {
 
 export function eicarPdf(): Buffer {
   return buildPdf(goldenLines, `${EICAR} ${randomUUID()}`);
+}
+
+export const PACKET_PAGES = ["1-2", "3"] as const;
+
+export function packetW9(): Buffer {
+  const first = goldenLines.slice(0, 12);
+  return buildPagesPdf([[...first, "Form W-9 Page 1"], [...first, "Form W-9 Page 2"], [...first, "Form W-9 Page 1"]]);
 }

@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
 import { checkPair, compareRuns } from "../src/lib/compareRuns";
+import { packetRows } from "../src/lib/packet";
 import { parseIssues } from "../src/lib/types";
 import type { Doc } from "./_generated/dataModel";
 import { query } from "./_generated/server";
@@ -48,6 +49,18 @@ export const runsForJob = query({
       .order("desc")
       .take(CONFIG.limits.listRuns);
     return rows.map((run) => runRow(run, job?.filename ?? "(deleted)"));
+  },
+});
+
+export const packetChildren = query({
+  args: { jobId: v.id("jobs") },
+  handler: async (ctx, { jobId }) => {
+    const rows = await ctx.db
+      .query("jobs")
+      .withIndex("by_parent", (q) => q.eq("parentDocumentId", jobId))
+      .take(CONFIG.limits.maxPacketDocuments + 1);
+    const children = rows.map((c) => ({ id: c._id, filename: c.filename, status: c.status, ...(c.pageRange ? { pageRange: c.pageRange } : {}) }));
+    return packetRows(children, CONFIG.limits.maxPacketDocuments);
   },
 });
 
