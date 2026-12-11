@@ -4,7 +4,7 @@ import { CONFUSION_CELLS } from "../src/lib/evalConfusion";
 import { compareModels } from "../src/lib/evalModels";
 import { buildOverview } from "../src/lib/evalOverview";
 import { diffReports } from "../src/lib/evalReport";
-import { ModelSetSchema } from "../src/lib/modelConfig";
+import { StoredModelSetSchema } from "../src/lib/modelConfig";
 import { memberQuery, serviceMutation } from "./lib/guard";
 import { vEvalCase, vEvalConfusion, vEvalField, vEvalLayer, vEvalMode, vEvalTotal, vModelSet } from "./schema";
 
@@ -28,7 +28,7 @@ export const record = serviceMutation({
     gate: v.object({ passed: v.boolean(), problems: v.array(v.string()) }),
   },
   handler: async (ctx, run) => {
-    if (run.models) ModelSetSchema.parse(run.models);
+    if (run.models) StoredModelSetSchema.parse(run.models);
     if (run.perField.length > CONFIG.limits.maxEvalFields) throw new Error("Too many fields in the eval run.");
     if (run.cases.length > CONFIG.limits.maxEvalCases) throw new Error("Too many cases in the eval run.");
     if ((run.confusion?.length ?? 0) > CONFUSION_CELLS) throw new Error("Too many confusion cells in the eval run.");

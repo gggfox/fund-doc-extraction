@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONFIG } from "../src/config";
 import { evalCase, type GoldenCase } from "../src/lib/evalRun";
 import { loadGoldenCases } from "../src/lib/goldenLoad";
-import { findOpenRouterModel, fromWire, lookupOpenRouterModel, parseModelFlags, resolveModelSettings, toWire } from "../src/lib/modelConfig";
+import { StoredModelSetSchema, findOpenRouterModel, fromWire, lookupOpenRouterModel, parseModelFlags, resolveModelSettings, toWire } from "../src/lib/modelConfig";
 import { classifyStage, extractStage } from "../src/lib/stages/logic";
 import { ZERO_USAGE } from "../src/lib/llm";
 import { recordedLlm } from "../src/lib/recorded";
@@ -20,6 +20,12 @@ describe("model config", () => {
     const s = resolveModelSettings([]);
     expect(s.models).toEqual(CONFIG.models);
     expect(s.contextTokens.get("openai/gpt-4o")).toBe(128_000);
+  });
+
+  it("accepts an eval run model set with or without the verify model", () => {
+    expect(StoredModelSetSchema.parse({ classify: "a/b", extract: "c/d" })).toEqual({ classify: "a/b", extract: "c/d" });
+    expect(StoredModelSetSchema.parse({ classify: "a/b", extract: "c/d", verify: "e/f" }).verify).toBe("e/f");
+    expect(() => StoredModelSetSchema.parse({ classify: "a/b", extract: "c/d", verify: "bad" })).toThrow();
   });
 
   it("defaults the verify step to the cross-check model", () => {

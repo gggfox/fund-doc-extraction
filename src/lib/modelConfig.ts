@@ -14,7 +14,8 @@ export const ModelIdSchema = z
 export const ModelSetSchema = z.strictObject({ classify: ModelIdSchema, extract: ModelIdSchema, verify: ModelIdSchema });
 export type ModelSet = z.infer<typeof ModelSetSchema>;
 
-export type StoredModelSet = { classify: string; extract: string; verify?: string | undefined };
+export const StoredModelSetSchema = z.strictObject({ classify: ModelIdSchema, extract: ModelIdSchema, verify: ModelIdSchema.optional() });
+export type StoredModelSet = z.infer<typeof StoredModelSetSchema>;
 
 export type ModelSettings = { models: ModelSet; contextTokens: ReadonlyMap<string, number> };
 
