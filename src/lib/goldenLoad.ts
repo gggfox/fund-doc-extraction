@@ -21,6 +21,8 @@ export function loadGoldenCases(dir: string): GoldenCase[] {
       ...(c.expected ? { expected: c.expected } : {}),
       ...(c.expectedStatus ? { expectedStatus: c.expectedStatus } : {}),
       ...(c.packet ? { packet: c.packet } : {}),
+      ...(c.formVariant ? { formVariant: c.formVariant } : {}),
+      ...(c.footers ? { footers: c.footers } : {}),
     };
   });
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CONFIG } from "../config";
-import type { Block, ParsedDoc, Table } from "./types";
+import type { Block, PageFooter, ParsedDoc, Table } from "./types";
 
 const CellSchema = z.object({
   row: z.number().int().min(0),
@@ -77,6 +77,14 @@ function blocksOf(p: ParsedPage): Block[] {
   }).slice(0, CONFIG.limits.maxBlocksPerPage);
 }
 
+function footersOf(p: ParsedPage): PageFooter[] {
+  return p.items
+    .filter((item) => item.type === "footer")
+    .map((item) => ({ page: p.page, text: item.text.trim().slice(0, CONFIG.limits.maxFooterChars) }))
+    .filter((f) => f.text !== "")
+    .slice(0, CONFIG.limits.maxFootersPerPage);
+}
+
 function pageOf(p: ParsedPage) {
   const size = p.width !== undefined && p.height !== undefined ? { width: p.width, height: p.height } : {};
   return { page: p.page, text: p.text.slice(0, CONFIG.limits.maxPageChars), ...size };
@@ -119,6 +127,7 @@ export async function parseWithDocling(
         pages: parsed.data.pages.map(pageOf),
         tables: parsed.data.pages.flatMap(tablesOf).slice(0, maxTables),
         blocks: parsed.data.pages.flatMap(blocksOf),
+        footers: parsed.data.pages.flatMap(footersOf),
       };
     }
     lastError = `HTTP ${res.status}`;

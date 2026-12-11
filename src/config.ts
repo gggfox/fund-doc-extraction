@@ -44,6 +44,8 @@ export const CONFIG = {
     maxTableCells: 5_000,
     maxBlocksPerPage: 100,
     maxBlockChars: 3_000,
+    maxFooterChars: 300,
+    maxFootersPerPage: 5,
     maxCellsPerPage: 1_500,
     maxCellChars: 200,
     doclingTimeoutMs: 570_000,
@@ -124,6 +126,7 @@ export const CONFIG = {
     evalMinPrecision: 1,
     evalMinRecall: 0.8,
     evalMinClassifyAccuracy: 1,
+    evalMinVariantAccuracy: 1,
   },
   rules: {
     maxFeePct: 5,

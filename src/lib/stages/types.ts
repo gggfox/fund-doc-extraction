@@ -2,6 +2,7 @@ import type { Classification, DocType, ExtractableDocType, Issue, ReviewStatus }
 import type { GuardResult } from "../guards";
 import type { LlmUsage } from "../llm";
 import type { PageRange, SplitPlan } from "../packet";
+import type { PageFooter } from "../types";
 
 export const STAGES = [
   "ingest",
@@ -26,7 +27,7 @@ export class QuarantineError extends Error {
     this.name = "QuarantineError";
   }
 }
-export type ParseOut = { pageCount: number; issues?: Issue[]; split: SplitPlan };
+export type ParseOut = { pageCount: number; issues?: Issue[]; split: SplitPlan; footers?: PageFooter[] };
 export type SplitOut<J extends string = string> = { children: J[] };
 export type ContextPath = "whole_document" | "section_retrieval" | "truncated";
 export type ClassifyOut = { ok: true; classification: Classification; usage: LlmUsage; guards: GuardResult[] } | Halt;
