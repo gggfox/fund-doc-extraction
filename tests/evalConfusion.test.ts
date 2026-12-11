@@ -85,6 +85,12 @@ describe("classify metrics with known inputs", () => {
     expect(gateReport(right, null)).toEqual([]);
   });
 
+  it("fails the gate for one wrong class in twenty documents", () => {
+    const right = Array.from({ length: 19 }, () => ({ expected: "w9", predicted: "w9" }) as const);
+    const report = { ...buildReport([]), confusion: buildConfusion([...right, { expected: "w9", predicted: "lpa" }]) };
+    expect(gateReport(report, null)).toEqual([`classify: accuracy 0.95 < 1`]);
+  });
+
   it("names the classify fields of the wide event", () => {
     expect(classifyWideFields({ doc_type: "w9", confidence: 0.5 }, ["low_classify_confidence"])).toEqual({ doc_type: "w9", confidence: 0.5, low_confidence: true });
     expect(classifyWideFields(null, [])).toEqual({ doc_type: null, confidence: null, low_confidence: false });
