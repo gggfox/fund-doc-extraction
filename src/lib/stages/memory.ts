@@ -54,9 +54,9 @@ export function memoryOps(
       const e = await buildEvidence(pages, docType);
       return { text: e.text, strategy: e.strategy, issues: e.issues, guards: e.guards, tokens: e.tokens, budgetTokens: e.budgetTokens, sectionsIncluded: e.sectionsIncluded, sectionsTotal: e.sectionsTotal };
     },
-    async extract(_id, docType, context) {
+    async extract(_id, docType, context, variant) {
       mark("extract");
-      const r = await extractStage(context, docType, llm, { used: state.usage, settings });
+      const r = await extractStage(context, docType, llm, { used: state.usage, settings, ...(variant ? { variant } : {}) });
       if (r.ok) state.usage = addUsage(state.usage, r.usage);
       return r;
     },

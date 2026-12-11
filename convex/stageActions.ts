@@ -26,7 +26,10 @@ import { internalAction, type ActionCtx } from "./_generated/server";
 import { convexEnv } from "./env";
 import { fromWire } from "../src/lib/modelConfig";
 import { isRecord } from "../src/lib/isRecord";
+import { ALL_VARIANTS } from "../src/lib/lpaVariant";
 import { vExtractableDocType } from "./schema";
+
+const vFormVariant = v.union(...ALL_VARIANTS.map((t) => v.literal(t)));
 
 type Rec = { guards: GuardResult[]; model?: string; promptVersion?: string; contextPath?: string; usage?: LlmUsage };
 
@@ -208,11 +211,11 @@ export const evidence = internalAction({
 });
 
 export const extract = internalAction({
-  args: { jobId: v.id("jobs"), docType: vExtractableDocType, context: v.string() },
-  handler: (ctx, { jobId, docType, context }): Promise<ExtractOut> => step(ctx, "extract", jobId, async (enrich, rec) => {
+  args: { jobId: v.id("jobs"), docType: vExtractableDocType, context: v.string(), formVariant: v.optional(vFormVariant) },
+  handler: (ctx, { jobId, docType, context, formVariant }): Promise<ExtractOut> => step(ctx, "extract", jobId, async (enrich, rec) => {
     const job = await ctx.runQuery(internal.stages.getJob, { jobId });
     const settings = fromWire(await ctx.runQuery(internal.modelConfig.get, {}));
-    const out = await extractStage(context, docType, llmClient(), { used: job?.usage ?? ZERO_USAGE, settings });
+    const out = await extractStage(context, docType, llmClient(), { used: job?.usage ?? ZERO_USAGE, settings, ...(formVariant ? { variant: formVariant } : {}) });
     const schemaVersion = schemaVersionOf(docType);
     enrich({ doc: { type: docType }, budget_halt: !out.ok, schema_version: schemaVersion, context: { est_tokens: estimateTokens(context) } });
     rec.guards.push(...(out.guards ?? []));
@@ -230,13 +233,13 @@ export const extract = internalAction({
 });
 
 export const verify = internalAction({
-  args: { jobId: v.id("jobs"), docType: vExtractableDocType, doc: v.any(), context: v.string() },
-  handler: (ctx, { jobId, docType, doc, context }): Promise<VerifyOut> => step(ctx, "verify", jobId, async (enrich, rec) => {
+  args: { jobId: v.id("jobs"), docType: vExtractableDocType, doc: v.any(), context: v.string(), formVariant: v.optional(vFormVariant) },
+  handler: (ctx, { jobId, docType, doc, context, formVariant }): Promise<VerifyOut> => step(ctx, "verify", jobId, async (enrich, rec) => {
     const job = await ctx.runQuery(internal.stages.getJob, { jobId });
     const pages = await ctx.runQuery(internal.stages.getPages, { jobId });
     const settings = fromWire(await ctx.runQuery(internal.modelConfig.get, {}));
     await ctx.runMutation(internal.stages.setStage, { jobId, stage: "verify" });
-    const out = await verifyWithCrossCheck({ docType, doc: parseDoc(doc), context }, pages, llmClient(), { used: job?.usage ?? ZERO_USAGE, settings });
+    const out = await verifyWithCrossCheck({ docType, doc: parseDoc(doc), context, ...(formVariant ? { variant: formVariant } : {}) }, pages, llmClient(), { used: job?.usage ?? ZERO_USAGE, settings });
     rec.guards.push(...out.guards);
     enrich({
       doc: { type: docType },

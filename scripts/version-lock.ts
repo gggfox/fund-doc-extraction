@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { classifyRequest } from "../src/lib/classify";
-import { DOC_TYPE_DEFS, type DocTypeDef } from "../src/lib/doctypes";
+import { DOC_TYPE_DEFS, variantInstructions, type DocTypeDef } from "../src/lib/doctypes";
+import { FORM_VARIANTS, type FormVariant } from "../src/lib/lpaVariant";
 import { extractRequest } from "../src/lib/extract";
 import { EXTRACTABLE_DOC_TYPES, type ExtractableDocType } from "../src/lib/types";
 import { guardedVersions, type GuardedVersion } from "../src/lib/versions";
@@ -16,15 +17,22 @@ export type Lock = Record<string, Record<string, string>>;
 export type Hashes = Record<string, string>;
 export type Problem = { key: string; version: string; message: string };
 
+const promptVariants = (t: ExtractableDocType): (FormVariant | undefined)[] => (t === "lpa" ? [undefined, ...FORM_VARIANTS] : [undefined]);
+
 const sha256 = (value: unknown): string => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 export function contentHashes(defs: Record<ExtractableDocType, DocTypeDef> = DOC_TYPE_DEFS): Hashes {
   const c = classifyRequest([{ page: 1, text: PLACEHOLDER }], "");
   const out: Hashes = { "classify.prompt": sha256({ system: c.system, user: c.user, jsonSchema: c.jsonSchema }) };
   for (const t of EXTRACTABLE_DOC_TYPES) {
-    const r = extractRequest(PLACEHOLDER, defs[t], t);
-    out[`${t}.prompt`] = sha256({ system: r.system, user: r.user });
-    out[`${t}.schema`] = sha256(r.jsonSchema);
+    const requests = promptVariants(t).map((variant) =>
+      extractRequest(PLACEHOLDER, { ...defs[t], instructions: variantInstructions(t, defs[t].instructions, variant) }, t),
+    );
+    const [first] = requests;
+    if (!first) continue;
+    const prompts = requests.map((r) => ({ system: r.system, user: r.user }));
+    out[`${t}.prompt`] = sha256(prompts.length === 1 ? prompts[0] : prompts);
+    out[`${t}.schema`] = sha256(first.jsonSchema);
   }
   return out;
 }
