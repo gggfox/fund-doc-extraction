@@ -93,6 +93,8 @@ export const COPY = {
     fieldList: "Extracted fields",
     pageRegion: "Page text. It scrolls inside this box.",
     noEvidence: "This field has no evidence. There is no text to highlight.",
+    boxOn: "Evidence box on page",
+    boxNone: "This quote has no box on the page.",
     quoteMissing: "The quote was not found in this page text.",
     pageLoading: "Loading page",
     pageMissing: "Page text is not available.",

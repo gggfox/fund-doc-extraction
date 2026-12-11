@@ -63,7 +63,7 @@ export function missingRanges(existing: (PageRange | undefined)[], wanted: PageR
   return wanted.filter((w) => !existing.some((e) => e !== undefined && sameRange(e, w)));
 }
 
-export const pagesIn = (pages: Page[], range: PageRange): Page[] =>
+export const pagesIn = <T extends Page>(pages: T[], range: PageRange): T[] =>
   pages.filter((p) => p.page >= range.start && p.page <= range.end);
 
 export const childKey = (parentSha256: string, range: PageRange): string =>

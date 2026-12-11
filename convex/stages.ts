@@ -21,7 +21,8 @@ import { activeSummary } from "./queue";
 import { canDocEvent } from "../src/lib/docStatus";
 import { packetChildren, sendDocEvent, syncPacket } from "./docStatus";
 import { childFilename, childKey, missingRanges } from "../src/lib/packet";
-import { vPageRange } from "./schema";
+import { blocksOfPages, findEvidenceBox, layoutPage } from "../src/lib/pageLayout";
+import { vBlock, vPageRange, vTable } from "./schema";
 import { startProcessing } from "./workflow";
 import { NO_WORKFLOW, beginStep, endStep, failRunningSteps } from "./progress";
 import { readModelSettings } from "./modelConfig";
@@ -154,10 +155,30 @@ export const getPages = internalQuery({
   },
 });
 
+export const getLayoutPages = internalQuery({
+  args: { jobId: v.id("jobs") },
+  handler: async (ctx, { jobId }) => {
+    const rows = await ctx.db
+      .query("pages")
+      .withIndex("by_job", (q) => q.eq("jobId", jobId))
+      .take(CONFIG.limits.maxPages);
+    return rows.map(layoutPage).sort((a, b) => a.page - b.page);
+  },
+});
+
 export const savePages = internalMutation({
   args: {
     jobId: v.id("jobs"),
-    pages: v.array(v.object({ page: v.number(), text: v.string() })),
+    pages: v.array(
+      v.object({
+        page: v.number(),
+        text: v.string(),
+        width: v.optional(v.number()),
+        height: v.optional(v.number()),
+        blocks: v.optional(v.array(vBlock)),
+        tables: v.optional(v.array(vTable)),
+      }),
+    ),
   },
   handler: async (ctx, { jobId, pages }) => {
     if (pages.length > CONFIG.limits.maxPages) throw new Error("Too many pages.");
@@ -188,7 +209,13 @@ async function insertFieldEvidence(
   { runId, jobId, fields, issues }: { runId: Id<"extractionRuns">; jobId: Id<"jobs">; fields: unknown; issues: Issue[] },
 ): Promise<number> {
   const rows = collectFields(fields ?? {}).slice(0, CONFIG.limits.maxEvidenceRows);
+  const pages = await ctx.db
+    .query("pages")
+    .withIndex("by_job", (q) => q.eq("jobId", jobId))
+    .take(CONFIG.limits.maxPages);
+  const blocks = blocksOfPages(pages);
   for (const [path, f] of rows) {
+    const bbox = f.evidence ? findEvidenceBox(blocks, f.evidence) : null;
     await ctx.db.insert("fieldEvidence", {
       runId,
       jobId,
@@ -196,6 +223,7 @@ async function insertFieldEvidence(
       value: f.value,
       status: f.status,
       ...(f.evidence ? { quote: f.evidence.quote, page: f.evidence.page } : {}),
+      ...(bbox ? { bbox } : {}),
       confidence: f.confidence,
       guards: fieldGuards(path, issues),
     });

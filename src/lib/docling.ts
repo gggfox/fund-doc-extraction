@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CONFIG } from "../config";
-import type { ParsedDoc, Table } from "./types";
+import type { Block, ParsedDoc, Table } from "./types";
 
 const CellSchema = z.object({
   row: z.number().int().min(0),
@@ -11,9 +11,12 @@ const CellSchema = z.object({
   header: z.boolean(),
 });
 
+const BboxSchema = z.object({ l: z.number(), t: z.number(), r: z.number(), b: z.number() });
+
 const ItemSchema = z.object({
   type: z.string(),
-  bbox: z.object({ t: z.number(), b: z.number() }),
+  text: z.string().default(""),
+  bbox: BboxSchema,
   table: z
     .object({ rows: z.number().int().min(0), cols: z.number().int().min(0), cells: z.array(CellSchema), markdown: z.string() })
     .optional(),
@@ -24,6 +27,7 @@ const ResponseSchema = z.object({
     z.object({
       page: z.number().int().min(1),
       text: z.string(),
+      width: z.number().positive().optional(),
       height: z.number().positive().optional(),
       items: z.array(ItemSchema).default([]),
     }),
@@ -43,6 +47,7 @@ function tablesOf(p: ParsedPage): Table[] {
       {
         page: p.page,
         endPage: p.page,
+        bbox: item.bbox,
         rows,
         cols,
         markdown,
@@ -61,6 +66,22 @@ function tablesOf(p: ParsedPage): Table[] {
   });
 }
 
+const TEXT_KINDS = ["text", "heading"] as const;
+
+function blocksOf(p: ParsedPage): Block[] {
+  return p.items.flatMap((item) => {
+    const kind = TEXT_KINDS.find((k) => k === item.type);
+    const text = item.text.trim().slice(0, CONFIG.limits.maxBlockChars);
+    if (!kind || text === "") return [];
+    return [{ page: p.page, endPage: p.page, kind, text, bbox: item.bbox }];
+  }).slice(0, CONFIG.limits.maxBlocksPerPage);
+}
+
+function pageOf(p: ParsedPage) {
+  const size = p.width !== undefined && p.height !== undefined ? { width: p.width, height: p.height } : {};
+  return { page: p.page, text: p.text.slice(0, CONFIG.limits.maxPageChars), ...size };
+}
+
 export type DoclingConfig = { url: string; token: string };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -70,7 +91,7 @@ export async function parseWithDocling(
   cfg: DoclingConfig,
   fetchFn: typeof fetch = fetch,
 ): Promise<ParsedDoc> {
-  const { doclingHttpRetries, doclingRetryBaseMs, doclingTimeoutMs, maxPages, maxPageChars, maxTables } = CONFIG.limits;
+  const { doclingHttpRetries, doclingRetryBaseMs, doclingTimeoutMs, maxPages, maxTables } = CONFIG.limits;
   let lastError = "";
   for (let attempt = 0; attempt <= doclingHttpRetries; attempt++) {
     if (attempt > 0) await sleep(doclingRetryBaseMs * 2 ** (attempt - 1));
@@ -95,8 +116,9 @@ export async function parseWithDocling(
         throw new Error(`PDF has ${parsed.data.pages.length} pages. Limit is ${maxPages}.`);
       }
       return {
-        pages: parsed.data.pages.map((p) => ({ page: p.page, text: p.text.slice(0, maxPageChars) })),
+        pages: parsed.data.pages.map(pageOf),
         tables: parsed.data.pages.flatMap(tablesOf).slice(0, maxTables),
+        blocks: parsed.data.pages.flatMap(blocksOf),
       };
     }
     lastError = `HTTP ${res.status}`;

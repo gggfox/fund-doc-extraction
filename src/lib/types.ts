@@ -37,7 +37,16 @@ export type ExtractedField = {
   confidence: number;
 };
 
-export type Page = { page: number; text: string };
+export type Page = { page: number; text: string; width?: number; height?: number };
+
+export type Bbox = { l: number; t: number; r: number; b: number };
+
+export type EvidenceBox = Bbox & { page: number };
+
+export const BLOCK_KINDS = ["text", "heading", "table"] as const;
+export type BlockKind = (typeof BLOCK_KINDS)[number];
+
+export type Block = { page: number; endPage: number; kind: BlockKind; text: string; bbox: Bbox };
 
 export type Cell = {
   row: number;
@@ -57,9 +66,10 @@ export type Table = {
   markdown: string;
   atTop: boolean;
   atBottom: boolean;
+  bbox?: Bbox;
 };
 
-export type ParsedDoc = { pages: Page[]; tables: Table[] };
+export type ParsedDoc = { pages: Page[]; tables: Table[]; blocks: Block[] };
 
 export const ClassificationSchema = z.object({
   doc_type: z.enum(DOC_TYPES),

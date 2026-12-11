@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from "convex/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { ReviewItem } from "../../lib/reviewQueue";
-import { parseIssues, type Evidence } from "../../lib/types";
+import { boxFor, sheetOf } from "../../lib/pageLayout";
+import { parseIssues, type Evidence, type EvidenceBox } from "../../lib/types";
 import { collectFields } from "../../lib/verify";
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
@@ -65,14 +66,16 @@ type PagePaneProps = {
   pages: Doc<"pages">[] | undefined;
   viewRef: RefObject<HTMLDivElement | null>;
   markRef: RefObject<HTMLElement | null>;
+  box: EvidenceBox | null;
 };
 
-function PagePane({ path, evidence, pages, viewRef, markRef }: PagePaneProps) {
+function PagePane({ path, evidence, pages, viewRef, markRef, box }: PagePaneProps) {
   if (!path) return <p className="paper-empty">{COPY.review.noPage}</p>;
   if (!evidence) return <p className="paper-empty">{COPY.review.noEvidence}</p>;
   const pageText = pages?.find((p) => p.page === evidence.page)?.text;
   if (pageText === undefined) return <p className="paper-empty">{pages === undefined ? COPY.review.pageLoading : COPY.review.pageMissing}</p>;
-  return <PageView page={evidence.page} text={pageText} quote={evidence.quote} scrollRef={viewRef} markRef={markRef} />;
+  const sheet = sheetOf(pages ?? [], evidence.page, box);
+  return <PageView page={evidence.page} text={pageText} quote={evidence.quote} scrollRef={viewRef} markRef={markRef} sheet={sheet} />;
 }
 
 export function ReviewWorkspace({ job }: { job: Doc<"jobs"> }) {
@@ -85,6 +88,7 @@ export function ReviewWorkspace({ job }: { job: Doc<"jobs"> }) {
   const viewRef = useRef<HTMLDivElement>(null);
   const markRef = useRef<HTMLElement>(null);
   const pages = useQuery(api.views.pages, { jobId: job._id });
+  const boxes = useQuery(api.views.evidenceBoxes, { jobId: job._id });
   const current = items.find((i) => i.path === selected);
   const evidence = current?.field.evidence ?? null;
   const key = `${selected ?? ""}:${evidence?.page ?? 0}:${evidence?.quote ?? ""}`;
@@ -107,7 +111,7 @@ export function ReviewWorkspace({ job }: { job: Doc<"jobs"> }) {
             <FieldList jobId={job._id} items={items} selected={selected} checked={checked} rowRef={rowRef} onSelect={setSelected} onChecked={onChecked} />
           </div>
           <div className="paper-col">
-            <PagePane path={selected} evidence={evidence} pages={pages} viewRef={viewRef} markRef={markRef} />
+            <PagePane path={selected} evidence={evidence} pages={pages} viewRef={viewRef} markRef={markRef} box={boxFor(boxes, selected)} />
           </div>
           <Beam rootRef={rootRef} rowRef={rowRef} markRef={markRef} viewRef={viewRef} watch={`${key}:${pages?.length ?? -1}:${checked.size}:${items.length}`} />
         </div>

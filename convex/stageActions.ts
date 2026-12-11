@@ -7,6 +7,7 @@ import { parseWithDocling } from "../src/lib/docling";
 import { cleanLayout, nullCellIssues } from "../src/lib/layout";
 import { findHiddenText, parseStageIssues } from "../src/lib/hiddenText";
 import { parsePdf } from "../src/lib/parse";
+import { storedPages } from "../src/lib/pageLayout";
 import { pagesIn, planSplit } from "../src/lib/packet";
 import { buildEvidence } from "../src/lib/stages/evidence";
 import { classifyStage, extractStage, verifyWithCrossCheck } from "../src/lib/stages/logic";
@@ -128,7 +129,7 @@ export const parse = internalAction({
     const job = await ctx.runQuery(internal.stages.getJob, { jobId });
     if (!job) throw new Error("Job not found.");
     if (job.parentDocumentId && job.pageRange) {
-      const parentPages = await ctx.runQuery(internal.stages.getPages, { jobId: job.parentDocumentId });
+      const parentPages = await ctx.runQuery(internal.stages.getLayoutPages, { jobId: job.parentDocumentId });
       const pages = pagesIn(parentPages, job.pageRange);
       await ctx.runMutation(internal.stages.savePages, { jobId, pages });
       enrich({ doc: { page_count: pages.length }, parser: "parent_pages", packet: { parent_id: job.parentDocumentId, start: job.pageRange.start, end: job.pageRange.end } });
@@ -139,12 +140,13 @@ export const parse = internalAction({
     const docling = doclingConfig(convexEnv());
     const data = new Uint8Array(await blob.arrayBuffer());
     const hidden = await findHiddenText(data.slice());
-    const { pages, tables } = docling ? cleanLayout(await parseWithDocling(data, docling)) : { pages: await parsePdf(data), tables: [] };
-    await ctx.runMutation(internal.stages.savePages, { jobId, pages });
+    const doc = docling ? cleanLayout(await parseWithDocling(data, docling)) : { pages: await parsePdf(data), tables: [], blocks: [] };
+    const { pages, tables } = doc;
+    await ctx.runMutation(internal.stages.savePages, { jobId, pages: storedPages(doc) });
     const issues = [...parseStageIssues(hidden, pages), ...nullCellIssues(tables)];
     const split = planSplit(pages);
     enrich({
-      doc: { page_count: pages.length, hidden_text_items: hidden.length, parse_issue_count: issues.length, table_count: tables.length },
+      doc: { page_count: pages.length, hidden_text_items: hidden.length, parse_issue_count: issues.length, table_count: tables.length, block_count: doc.blocks.length },
       parser: docling ? "docling" : "text_layer",
       split: { kind: split.kind, documents: split.kind === "packet" ? split.ranges.length : null },
     });

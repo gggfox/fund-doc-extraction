@@ -1,5 +1,5 @@
 import { CONFIG } from "../config";
-import type { Cell, Issue, Page, ParsedDoc, Table } from "./types";
+import type { Block, Cell, Issue, Page, ParsedDoc, Table } from "./types";
 
 const PAGE_NUMBER_LINE = /\bpage\b|\bof\s+\d+\b|^\W*\d+\W*$/i;
 
@@ -62,7 +62,7 @@ function replaceOnce(text: string, find: string, put: string): string {
   return at < 0 ? text : text.slice(0, at) + put + text.slice(at + find.length);
 }
 
-export function mergeTables(pages: Page[], tables: Table[]): ParsedDoc {
+export function mergeTables(pages: Page[], tables: Table[]): Pick<ParsedDoc, "pages" | "tables"> {
   const text = new Map(pages.map((p) => [p.page, p.text]));
   const out: Table[] = [];
   for (const t of tables) {
@@ -82,9 +82,22 @@ export function mergeTables(pages: Page[], tables: Table[]): ParsedDoc {
   return { pages: pages.map((p) => ({ ...p, text: text.get(p.page) ?? p.text })), tables: out };
 }
 
+export function cellText(t: Table): string {
+  return [...t.cells]
+    .sort((a, b) => a.row - b.row || a.col - b.col)
+    .map((c) => c.text.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join(" ")
+    .slice(0, CONFIG.limits.maxBlockChars);
+}
+
+function tableBlocks(tables: Table[]): Block[] {
+  return tables.flatMap((t) => (t.bbox ? [{ page: t.page, endPage: t.endPage, kind: "table" as const, text: cellText(t), bbox: t.bbox }] : []));
+}
+
 export function cleanLayout(doc: ParsedDoc): ParsedDoc {
   const merged = mergeTables(doc.pages, doc.tables);
-  return { pages: stripRepeatedLines(merged.pages), tables: merged.tables };
+  return { pages: stripRepeatedLines(merged.pages), tables: merged.tables, blocks: [...doc.blocks, ...tableBlocks(merged.tables)] };
 }
 
 function headerRows(t: Table): Set<number> {
