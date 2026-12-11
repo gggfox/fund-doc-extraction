@@ -1,5 +1,6 @@
+import { UNKNOWN_VARIANT_CODE } from "./lpaVariant";
 import { collectFields } from "./verify";
-import type { ExtractedField, Issue } from "./types";
+import { parseIssues, type ExtractedField, type Issue } from "./types";
 
 export type ReviewItem = { path: string; field: ExtractedField; issues: Issue[] };
 
@@ -9,6 +10,16 @@ export function reviewItems(fields: unknown, issues: Issue[]): ReviewItem[] {
   return collectFields(fields)
     .filter(([path]) => byPath.has(path))
     .map(([path, field]) => ({ path, field, issues: byPath.get(path) ?? [] }));
+}
+
+export function variantIssue(issues: Issue[]): Issue | undefined {
+  return issues.find((i) => i.code === UNKNOWN_VARIANT_CODE);
+}
+
+export function inReviewQueue(job: { status: string; fields?: unknown; issues?: unknown }): boolean {
+  if (job.status !== "needs_review") return false;
+  const issues = parseIssues(job.issues);
+  return reviewItems(job.fields, issues).length > 0 || variantIssue(issues) !== undefined;
 }
 
 export function formatValue(value: unknown): string {

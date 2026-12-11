@@ -1,4 +1,5 @@
-import { cellKind, confusionCount, type ConfusionCell } from "../../lib/evalConfusion";
+import { cellKind } from "../../lib/evalConfusion";
+import { ALL_VARIANTS } from "../../lib/lpaVariant";
 import { formatPercent } from "../../lib/percent";
 import { DOC_TYPES } from "../../lib/types";
 import { COPY } from "../copy";
@@ -8,7 +9,11 @@ import { Panel } from "../kit/Panel";
 const C = COPY.evals.confusion;
 const KIND_WORD = { correct: C.correct, wrong: C.wrong, none: C.none } as const;
 
-function Cell({ cell }: { cell: ConfusionCell }) {
+type MatrixCell<L extends string> = { expected: L; predicted: L; count: number };
+type MatrixData<L extends string> = { cells: MatrixCell<L>[]; accuracy: number | null } | null;
+type MatrixCopy<L extends string> = { title: string; caption: string; corner: string; accuracy: string; absent: string; types: Record<L, string> };
+
+function Cell({ cell }: { cell: MatrixCell<string> }) {
   const kind = cellKind(cell);
   return (
     <td className={`cm-cell ${kind}`}>
@@ -22,36 +27,37 @@ function Cell({ cell }: { cell: ConfusionCell }) {
   );
 }
 
-export function ConfusionMatrix({ confusion }: { confusion: { cells: ConfusionCell[]; accuracy: number | null } | null }) {
+function Matrix<L extends string>({ labels, copy, confusion }: { labels: readonly L[]; copy: MatrixCopy<L>; confusion: MatrixData<L> }) {
+  const count = (e: L, p: L) => confusion?.cells.find((c) => c.expected === e && c.predicted === p)?.count ?? 0;
   return (
-    <Panel title={C.title} tabWidth={300}>
+    <Panel title={copy.title} tabWidth={300}>
       {confusion === null ? (
-        <p>{C.absent}</p>
+        <p>{copy.absent}</p>
       ) : (
         <>
           <p className="muted">
-            {C.accuracy}: <strong>{formatPercent(confusion.accuracy, COPY.evals.tiles.none)}</strong>
+            {copy.accuracy}: <strong>{formatPercent(confusion.accuracy, COPY.evals.tiles.none)}</strong>
           </p>
-          <div className="table-wrap" tabIndex={0} role="region" aria-label={C.title}>
+          <div className="table-wrap" tabIndex={0} role="region" aria-label={copy.title}>
             <table className="cm">
-              <caption className="visually-hidden">{C.caption}</caption>
+              <caption className="visually-hidden">{copy.caption}</caption>
               <thead>
                 <tr>
                   <th scope="col">
-                    <span className="visually-hidden">{C.corner}</span>
+                    <span className="visually-hidden">{copy.corner}</span>
                     <span aria-hidden="true">{C.expected} / {C.predicted}</span>
                   </th>
-                  {DOC_TYPES.map((p) => (
-                    <th key={p} scope="col">{`${C.predicted}: ${C.types[p]}`}</th>
+                  {labels.map((p) => (
+                    <th key={p} scope="col">{`${C.predicted}: ${copy.types[p]}`}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {DOC_TYPES.map((e) => (
+                {labels.map((e) => (
                   <tr key={e}>
-                    <th scope="row">{`${C.expected}: ${C.types[e]}`}</th>
-                    {DOC_TYPES.map((p) => (
-                      <Cell key={p} cell={{ expected: e, predicted: p, count: confusionCount(confusion.cells, e, p) }} />
+                    <th scope="row">{`${C.expected}: ${copy.types[e]}`}</th>
+                    {labels.map((p) => (
+                      <Cell key={p} cell={{ expected: e, predicted: p, count: count(e, p) }} />
                     ))}
                   </tr>
                 ))}
@@ -62,4 +68,12 @@ export function ConfusionMatrix({ confusion }: { confusion: { cells: ConfusionCe
       )}
     </Panel>
   );
+}
+
+export function ConfusionMatrix({ confusion }: { confusion: MatrixData<(typeof DOC_TYPES)[number]> }) {
+  return <Matrix labels={DOC_TYPES} copy={C} confusion={confusion} />;
+}
+
+export function VariantMatrix({ variants }: { variants: MatrixData<(typeof ALL_VARIANTS)[number]> }) {
+  return <Matrix labels={ALL_VARIANTS} copy={COPY.evals.variants} confusion={variants} />;
 }

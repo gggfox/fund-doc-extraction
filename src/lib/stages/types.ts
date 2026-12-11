@@ -56,6 +56,7 @@ export type StoreIn = {
   issues: Issue[];
   status: ReviewStatus;
   validationRetries: number;
+  formVariant?: FormVariant;
 };
 export type StoreOut<R extends string = string> = { runId: R };
 export type EvaluateOut = { checked: number; correct: number; precision: number | null } | null;

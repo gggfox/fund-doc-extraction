@@ -5,6 +5,7 @@ import { STAGES } from "../src/lib/stages/types";
 import { DOC_TYPES, EXTRACTABLE_DOC_TYPES } from "../src/lib/types";
 import { PACKET_STATUSES } from "../src/lib/packet";
 import { ROLES } from "../src/lib/access";
+import { ALL_VARIANTS } from "../src/lib/lpaVariant";
 
 export const jobStatus = v.union(...DOC_STATUSES.map((s) => v.literal(s)));
 
@@ -98,6 +99,9 @@ export const vEvalCase = v.object({
 
 export const vEvalConfusion = v.object({ expected: vDocType, predicted: vDocType, count: v.number() });
 
+export const vFormVariant = v.union(...ALL_VARIANTS.map((t) => v.literal(t)));
+export const vVariantCell = v.object({ expected: vFormVariant, predicted: vFormVariant, count: v.number() });
+
 export const vEvalDiff = v.object({
   kind: v.union(v.literal("field"), v.literal("case")),
   key: v.string(),
@@ -161,6 +165,7 @@ export default defineSchema({
     latestRunId: v.optional(v.id("extractionRuns")),
     evalScore: v.optional(v.any()),
     dedupeHits: v.optional(v.number()),
+    formVariant: v.optional(vFormVariant),
   })
     .index("by_tenant", ["tenantId"])
     .index("by_tenant_sha256", ["tenantId", "sha256"])
@@ -195,6 +200,7 @@ export default defineSchema({
     height: v.optional(v.number()),
     blocks: v.optional(v.array(vBlock)),
     tables: v.optional(v.array(vTable)),
+    footers: v.optional(v.array(v.string())),
   }).index("by_tenant_job", ["tenantId", "jobId"]),
 
   extractionRuns: defineTable({
@@ -214,6 +220,7 @@ export default defineSchema({
     validationRetries: v.number(),
     latencyMs: v.optional(v.number()),
     idempotencyKey: v.optional(v.string()),
+    formVariant: v.optional(vFormVariant),
   })
     .index("by_tenant", ["tenantId"])
     .index("by_tenant_job", ["tenantId", "jobId"])
@@ -269,6 +276,7 @@ export default defineSchema({
     avgLatencyMs: v.number(),
     maxLatencyMs: v.number(),
     confusion: v.optional(v.array(vEvalConfusion)),
+    variantConfusion: v.optional(v.array(vVariantCell)),
     gate: v.object({ passed: v.boolean(), problems: v.array(v.string()) }),
     diffs: v.array(vEvalDiff),
     previousRunId: v.optional(v.id("evalRuns")),

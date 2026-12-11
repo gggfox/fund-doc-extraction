@@ -7,6 +7,8 @@ export type KnownVariant = (typeof FORM_VARIANTS)[number];
 export const ALL_VARIANTS = [...FORM_VARIANTS, "unknown"] as const;
 export type FormVariant = (typeof ALL_VARIANTS)[number];
 
+export const UNKNOWN_VARIANT_CODE = "unknown_form_variant";
+
 export function isFormVariant(s: string): s is FormVariant {
   return ALL_VARIANTS.some((v) => v === s);
 }

@@ -23,7 +23,7 @@ import { packetChildren, sendDocEvent, syncPacket } from "./docStatus";
 import { childFilename, childKey, missingRanges, rerunnableChildren } from "../src/lib/packet";
 import { blocksOfPages, findEvidenceBox, layoutPage } from "../src/lib/pageLayout";
 import { reprocessJob } from "./reprocess";
-import { vBlock, vPageRange, vTable } from "./schema";
+import { vBlock, vFormVariant, vPageRange, vTable } from "./schema";
 import { startProcessing } from "./workflow";
 import { NO_WORKFLOW, beginStep, endStep, failRunningSteps } from "./progress";
 import { readModelSettings } from "./modelConfig";
@@ -184,6 +184,7 @@ export const savePages = tenantInternalMutation({
         height: v.optional(v.number()),
         blocks: v.optional(v.array(vBlock)),
         tables: v.optional(v.array(vTable)),
+        footers: v.optional(v.array(v.string())),
       }),
     ),
   },
@@ -266,8 +267,9 @@ export const store = tenantInternalMutation({
     issues: v.any(),
     status: v.union(v.literal("complete"), v.literal("needs_review")),
     validationRetries: v.number(),
+    formVariant: v.optional(vFormVariant),
   },
-  handler: (ctx, { jobId, validationRetries, ...result }) => mutationStep(ctx, "store", jobId, async (enrich, guards) => {
+  handler: (ctx, { jobId, validationRetries, formVariant, ...result }) => mutationStep(ctx, "store", jobId, async (enrich, guards) => {
     const job = await ctx.db.get(jobId);
     if (!job) throw new Error("Job not found.");
     const issues = parseIssues(result.issues);
@@ -299,6 +301,7 @@ export const store = tenantInternalMutation({
       usage: job.usage ?? ZERO_USAGE,
       validationRetries,
       ...(latencyMs === null ? {} : { latencyMs }),
+      ...(formVariant ? { formVariant } : {}),
     });
     const evidenceRows = await insertFieldEvidence(ctx, { runId, jobId, fields: result.fields, issues });
     await ctx.db.patch(jobId, {
@@ -309,6 +312,7 @@ export const store = tenantInternalMutation({
       stage: "store",
       latestRunId: runId,
       error: undefined,
+      formVariant,
     });
     const usage = job.usage ?? ZERO_USAGE;
     const schemaVersion = schemaVersionOf(result.docType);
@@ -324,7 +328,7 @@ export const store = tenantInternalMutation({
       {
         job: { id: jobId, parent_id: job.parentDocumentId ?? null },
         run: { id: runId },
-        doc: { type: result.docType, page_count: job.pageCount ?? 0 },
+        doc: { type: result.docType, page_count: job.pageCount ?? 0, form_variant: formVariant ?? null },
         status: result.status,
         auto_approved: result.status === "complete",
         schema_version: schemaVersion,

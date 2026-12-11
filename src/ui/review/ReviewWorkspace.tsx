@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "convex/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type { ReviewItem } from "../../lib/reviewQueue";
+import { variantIssue, type ReviewItem } from "../../lib/reviewQueue";
 import { boxFor, sheetOf } from "../../lib/pageLayout";
 import { parseIssues, type Evidence, type EvidenceBox } from "../../lib/types";
 import { collectFields } from "../../lib/verify";
@@ -78,6 +78,17 @@ function PagePane({ path, evidence, pages, viewRef, markRef, box }: PagePaneProp
   return <PageView page={evidence.page} text={pageText} quote={evidence.quote} scrollRef={viewRef} markRef={markRef} sheet={sheet} />;
 }
 
+function DocumentChecks({ job }: { job: Doc<"jobs"> }) {
+  const issue = variantIssue(parseIssues(job.issues));
+  if (!job.formVariant && !issue) return null;
+  return (
+    <Panel title={COPY.review.document} tabWidth={TAB_WIDTH}>
+      {job.formVariant && <p>{COPY.review.formVariant}: <code>{job.formVariant}</code></p>}
+      {issue && <p role="note" className="error">{issue.message}</p>}
+    </Panel>
+  );
+}
+
 export function ReviewWorkspace({ job }: { job: Doc<"jobs"> }) {
   const items = useMemo(() => allItems(job), [job]);
   const first = items.find((i) => i.issues.length > 0) ?? items[0];
@@ -105,6 +116,7 @@ export function ReviewWorkspace({ job }: { job: Doc<"jobs"> }) {
 
   return (
     <div className="stack">
+      <DocumentChecks job={job} />
       <Panel title={COPY.review.fields} tabWidth={TAB_WIDTH} className="split">
         <div className="split-grid" ref={rootRef}>
           <div className="side">

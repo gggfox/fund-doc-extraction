@@ -2,7 +2,7 @@ import { CONFIG } from "../../config";
 import { DOC_TYPE_DEFS } from "../doctypes";
 import { collectFields } from "../verify";
 import type { PageRange, SplitPlan } from "../packet";
-import { detectVariant, type FormVariant } from "../lpaVariant";
+import { detectVariant, UNKNOWN_VARIANT_CODE, type FormVariant } from "../lpaVariant";
 import type { Classification, Issue, PageFooter, PipelineResult } from "../types";
 import { QuarantineError, type StageOps, type StoreIn } from "./types";
 
@@ -78,7 +78,7 @@ async function runDocument<J extends string, R extends string>(
 
 const UNKNOWN_VARIANT_ISSUE: Issue = {
   path: "form_variant",
-  code: "unknown_form_variant",
+  code: UNKNOWN_VARIANT_CODE,
   message: "The page footers do not match a known LPA form variant.",
 };
 
@@ -92,12 +92,12 @@ function notFoundAfterRetrieval(doc: unknown): Issue[] {
     }));
 }
 
-type Finish = Omit<StoreIn, "classification" | "status"> & { classification: Classification | null; formVariant?: FormVariant | undefined };
+type Finish = Omit<StoreIn, "classification" | "status" | "formVariant"> & { classification: Classification | null; formVariant?: FormVariant | undefined };
 
 async function finish<J extends string, R extends string>(ops: StageOps<J, R>, jobId: J, f: Finish): Promise<RunOutcome> {
   const { classification, docType, fields, issues, validationRetries, formVariant } = f;
   const { status } = await ops.review(jobId, issues);
-  const { runId } = await ops.store(jobId, { docType, classification, fields, issues, status, validationRetries });
+  const { runId } = await ops.store(jobId, { docType, classification, fields, issues, status, validationRetries, ...(formVariant ? { formVariant } : {}) });
   await ops.evaluate(jobId, runId);
   return {
     runId,

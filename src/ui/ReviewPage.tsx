@@ -1,7 +1,6 @@
 import { useQuery } from "convex/react";
 import { useState } from "react";
-import { reviewItems } from "../lib/reviewQueue";
-import { parseIssues } from "../lib/types";
+import { inReviewQueue } from "../lib/reviewQueue";
 import { api } from "../../convex/_generated/api";
 import { COPY } from "./copy";
 import { Panel } from "./kit/Panel";
@@ -12,7 +11,7 @@ export function ReviewPage() {
   const jobs = useQuery(api.jobs.list);
   const [selected, setSelected] = useState<string | null>(null);
   if (jobs === undefined) return <p role="status">{COPY.review.loading}</p>;
-  const queue = jobs.filter((j) => j.status === "needs_review" && reviewItems(j.fields, parseIssues(j.issues)).length > 0);
+  const queue = jobs.filter(inReviewQueue);
   const chosen = queue.find((j) => j._id === selected) ?? queue[0];
   return (
     <>

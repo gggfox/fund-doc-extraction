@@ -1,5 +1,5 @@
 import { CONFIG } from "../config";
-import type { Bbox, Block, BlockKind, Cell, Evidence, EvidenceBox, Page, ParsedDoc, Table } from "./types";
+import type { Bbox, Block, BlockKind, Cell, Evidence, EvidenceBox, Page, PageFooter, ParsedDoc, Table } from "./types";
 
 export type StoredBlock = { kind: BlockKind; text: string; bbox: Bbox; endPage?: number };
 
@@ -11,7 +11,7 @@ export type StoredTable = {
   bbox?: Bbox;
 };
 
-export type StoredPage = Page & { blocks?: StoredBlock[]; tables?: StoredTable[] };
+export type StoredPage = Page & { blocks?: StoredBlock[]; tables?: StoredTable[]; footers?: string[] };
 
 const byPosition = (a: Block, b: Block): number => a.bbox.t - b.bbox.t || a.bbox.l - b.bbox.l;
 
@@ -37,12 +37,18 @@ export function storedPages(doc: ParsedDoc): StoredPage[] {
       room -= kept.cells.length;
       tables.push(kept);
     }
-    return { ...p, blocks: blocks.map(storedBlock), tables };
+    const footers = doc.footers?.filter((f) => f.page === p.page).map((f) => f.text);
+    return { ...p, blocks: blocks.map(storedBlock), tables, ...(footers ? { footers } : {}) };
   });
 }
 
+export function footersOfPages(pages: readonly { page: number; footers?: readonly string[] | undefined }[]): PageFooter[] | undefined {
+  if (!pages.some((p) => p.footers)) return undefined;
+  return pages.flatMap((p) => (p.footers ?? []).map((text) => ({ page: p.page, text })));
+}
+
 export function layoutPage(p: StoredPage): StoredPage {
-  const { page, text, width, height, blocks, tables } = p;
+  const { page, text, width, height, blocks, tables, footers } = p;
   return {
     page,
     text,
@@ -50,6 +56,7 @@ export function layoutPage(p: StoredPage): StoredPage {
     ...(height !== undefined ? { height } : {}),
     ...(blocks ? { blocks } : {}),
     ...(tables ? { tables } : {}),
+    ...(footers ? { footers } : {}),
   };
 }
 

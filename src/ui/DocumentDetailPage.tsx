@@ -114,6 +114,7 @@ function Summary({ job, confidence }: { job: Doc<"jobs">; confidence: string | n
       <Tile label={COPY.detail.status} value={<Badge value={job.status} />} />
       <Tile label={COPY.detail.type} value={job.docType ?? "-"}>
         {confidence && <span className="sub">{COPY.detail.confidence} {confidence}</span>}
+        {job.formVariant && <span className="sub">{COPY.detail.formVariant} {job.formVariant}</span>}
       </Tile>
       <Tile label={COPY.detail.pages} value={job.pageCount ?? "-"} />
       <Tile label={COPY.detail.cost} value={cost == null ? COPY.detail.unknown : `$${cost.toFixed(4)}`} />

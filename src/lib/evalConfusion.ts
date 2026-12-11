@@ -23,7 +23,7 @@ export function confusionAccuracy(cells: ConfusionCell[]): number | null {
 
 export type CellKind = "correct" | "wrong" | "none";
 
-export function cellKind(c: ConfusionCell): CellKind {
+export function cellKind(c: { expected: string; predicted: string; count: number }): CellKind {
   if (c.count === 0) return "none";
   return c.expected === c.predicted ? "correct" : "wrong";
 }

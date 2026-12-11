@@ -7,7 +7,7 @@ import { parseWithDocling } from "../src/lib/docling";
 import { cleanLayout, nullCellIssues } from "../src/lib/layout";
 import { findHiddenText, parseStageIssues } from "../src/lib/hiddenText";
 import { parsePdf } from "../src/lib/parse";
-import { storedPages } from "../src/lib/pageLayout";
+import { footersOfPages, storedPages } from "../src/lib/pageLayout";
 import { pagesIn, planSplit } from "../src/lib/packet";
 import { buildEvidence } from "../src/lib/stages/evidence";
 import { classifyStage, extractStage, verifyWithCrossCheck } from "../src/lib/stages/logic";
@@ -26,10 +26,7 @@ import { internalAction, type ActionCtx } from "./_generated/server";
 import { convexEnv } from "./env";
 import { fromWire } from "../src/lib/modelConfig";
 import { isRecord } from "../src/lib/isRecord";
-import { ALL_VARIANTS } from "../src/lib/lpaVariant";
-import { vExtractableDocType } from "./schema";
-
-const vFormVariant = v.union(...ALL_VARIANTS.map((t) => v.literal(t)));
+import { vExtractableDocType, vFormVariant } from "./schema";
 
 type Rec = { guards: GuardResult[]; model?: string; promptVersion?: string; contextPath?: string; usage?: LlmUsage };
 
@@ -139,8 +136,9 @@ export const parse = internalAction({
       const parentPages = await ctx.runQuery(internal.stages.getLayoutPages, { tenantId, jobId: job.parentDocumentId });
       const pages = pagesIn(parentPages, job.pageRange);
       await ctx.runMutation(internal.stages.savePages, { tenantId, jobId, pages });
+      const footers = footersOfPages(pages);
       enrich({ doc: { page_count: pages.length }, parser: "parent_pages", packet: { parent_id: job.parentDocumentId, start: job.pageRange.start, end: job.pageRange.end } });
-      return { pageCount: pages.length, split: { kind: "single" } };
+      return { pageCount: pages.length, split: { kind: "single" }, ...(footers ? { footers } : {}) };
     }
     const blob = await ctx.storage.get(job.storageId);
     if (!blob) throw new Error("Stored file is missing.");
@@ -157,7 +155,7 @@ export const parse = internalAction({
       parser: docling ? "docling" : "text_layer",
       split: { kind: split.kind, documents: split.kind === "packet" ? split.ranges.length : null },
     });
-    return { pageCount: pages.length, issues, split };
+    return { pageCount: pages.length, issues, split, ...(doc.footers ? { footers: doc.footers } : {}) };
   }),
 });
 

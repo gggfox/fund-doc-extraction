@@ -1,5 +1,6 @@
 import { confusionAccuracy, type ConfusionCell } from "./evalConfusion";
 import type { FieldRow } from "./evalReport";
+import { variantAccuracy, type VariantCell } from "./evalVariant";
 import type { StoredModelSet } from "./modelConfig";
 import type { ScoreMetrics, LabelScore } from "./evalScore";
 
@@ -20,6 +21,7 @@ export type OverviewRun<Id extends string = string> = {
   maxLatencyMs: number;
   gate: { passed: boolean; problems: string[] };
   confusion?: ConfusionCell[] | undefined;
+  variantConfusion?: VariantCell[] | undefined;
 };
 
 export type FieldView = FieldRow & { wrong: number };
@@ -47,6 +49,7 @@ export type EvalOverview = {
   labels: number;
   fields: FieldView[];
   confusion: { cells: ConfusionCell[]; accuracy: number | null } | null;
+  variants: { cells: VariantCell[]; accuracy: number | null } | null;
   trend: TrendPoint[];
 };
 
@@ -92,6 +95,7 @@ export function buildOverview(latest: OverviewRun, sameKindNewestFirst: Overview
     labels: latest.total.labels,
     fields: fieldViews(latest.perField),
     confusion: latest.confusion && latest.confusion.length > 0 ? { cells: latest.confusion, accuracy: confusionAccuracy(latest.confusion) } : null,
+    variants: latest.variantConfusion && latest.variantConfusion.length > 0 ? { cells: latest.variantConfusion, accuracy: variantAccuracy(latest.variantConfusion) } : null,
     trend: recent.map(point).reverse(),
   };
 }
