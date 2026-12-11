@@ -19,10 +19,12 @@ export type ExtractResult = { doc: unknown; usage: LlmUsage; validationRetries: 
 export type ExtractDef = { schema: z.ZodType; instructions: string; model?: string };
 
 export function extractRequest(context: string, def: ExtractDef, name: string) {
+  const cacheable = `Document:\n${context}`;
   return {
     model: def.model ?? CONFIG.models.extract,
     system: EXTRACT_SYSTEM,
-    user: `Document:\n${context}\n\n${def.instructions}`,
+    user: `${cacheable}\n\n${def.instructions}`,
+    cacheable,
     schemaName: name,
     jsonSchema: z.toJSONSchema(def.schema),
   };

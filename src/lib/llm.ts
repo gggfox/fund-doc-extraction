@@ -7,6 +7,7 @@ export type LlmRequest = {
   user: string;
   schemaName: string;
   jsonSchema: Record<string, unknown>;
+  cacheable?: string;
 };
 
 export type LlmUsage = { promptTokens: number; completionTokens: number; cachedTokens: number; costUsd: number | null; costNote?: string };
@@ -69,6 +70,16 @@ function readCompletion(body: CompletionBody, model: string) {
   };
 }
 
+type ContentPart = { type: "text"; text: string; cache_control?: { type: "ephemeral" } };
+
+export function userContent(req: Pick<LlmRequest, "user" | "cacheable">): string | ContentPart[] {
+  const { user, cacheable } = req;
+  if (!cacheable || !user.startsWith(cacheable)) return user;
+  const rest = user.slice(cacheable.length);
+  const parts: ContentPart[] = [{ type: "text", text: cacheable, cache_control: { type: "ephemeral" } }];
+  return rest === "" ? parts : [...parts, { type: "text", text: rest }];
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function openRouterClient(
@@ -92,7 +103,7 @@ export function openRouterClient(
             temperature: 0,
             messages: [
               { role: "system", content: req.system },
-              { role: "user", content: req.user },
+              { role: "user", content: userContent(req) },
             ],
             response_format: {
               type: "json_schema",

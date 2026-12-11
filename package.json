@@ -19,6 +19,7 @@
     "comment-ratchet": "tsx scripts/comment-ratchet.ts",
     "audit": "npm audit --audit-level=high",
     "eval": "tsx scripts/eval.ts",
+    "cache-check": "tsx scripts/cache-check.ts",
     "import-labels": "tsx scripts/labels.ts import",
     "export-labels": "tsx scripts/labels.ts export",
     "fetch-samples": "tsx scripts/fetch-samples.ts",
