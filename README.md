@@ -304,7 +304,7 @@ Each run deploys the Convex functions and then fast-forwards the branch. The wor
 
 Staging, production and previews use one shared Docling service in the Dokploy project `shared-tools` ([ADR 0004](docs/adr/0004-shared-docling-service.md)). To update its image, start `.github/workflows/docling-image.yml` by hand from `main` and approve it. The workflow deploys the image by digest and waits for `/health`.
 
-Owner setup, once: `bash /Users/gerardogalan/Code/fund-doc-extraction/scripts/owner-setup-promote.sh`.
+Owner setup: run `bash scripts/owner-setup-promote.sh` from a worktree of `origin/main`. The wizard reads the live state from `gh` and the Convex CLI and skips each stage that is already done. It creates the Convex deploy keys itself and copies the shared Convex values from production to staging. Add `--from <stage>` to start at a stage. `--help` lists the stages.
 
 ## Design decisions and trade-offs
 
