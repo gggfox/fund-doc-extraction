@@ -11,6 +11,7 @@ class Settings:
     token: str
     max_file_bytes: int = 50 * 1024 * 1024
     max_pages: int = 150
+    max_ocr_pages: int = 50
     timeout_s: float = 540
     max_queued: int = 3
     ocr: bool = True
@@ -30,6 +31,7 @@ class Settings:
             token=token,
             max_file_bytes=_int("DOCLING_MAX_FILE_BYTES", 50 * 1024 * 1024),
             max_pages=_int("DOCLING_MAX_PAGES", 150),
+            max_ocr_pages=_int("DOCLING_MAX_OCR_PAGES", 50),
             timeout_s=_int("DOCLING_TIMEOUT_S", 540),
             max_queued=_int("DOCLING_MAX_QUEUED", 3),
             ocr=os.environ.get("DOCLING_OCR", "true").lower() != "false",

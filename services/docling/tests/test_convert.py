@@ -1,4 +1,6 @@
-from app.convert import section_number, to_response
+from pathlib import Path
+
+from app.convert import needs_ocr, ocr_scores_of, scanned_pages, section_number, to_response
 
 from .conftest import sample_doc
 
@@ -97,3 +99,24 @@ def test_tables_are_limited(monkeypatch):
     monkeypatch.setattr(convert, "MAX_TABLES", 0)
     items = to_response(sample_doc())["pages"][1]["items"]
     assert [i["type"] for i in items] == []
+
+
+HERE = Path(__file__).parent
+
+
+def test_scanned_pages_finds_pages_without_a_text_layer():
+    assert scanned_pages((HERE / "scanned.pdf").read_bytes()) == [1]
+    assert scanned_pages((HERE / "fw9.pdf").read_bytes()) == []
+    assert needs_ocr((HERE / "scanned.pdf").read_bytes())
+
+
+def test_ocr_scores_drop_nan_and_clamp():
+    class Page:
+        def __init__(self, score):
+            self.ocr_score = score
+
+    class Report:
+        pages = {1: Page(float("nan")), 2: Page(0.9), 3: Page(1.4)}
+
+    assert ocr_scores_of(Report()) == {2: 0.9, 3: 1.0}
+    assert ocr_scores_of(object()) == {}

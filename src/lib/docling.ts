@@ -29,6 +29,8 @@ const ResponseSchema = z.object({
       text: z.string(),
       width: z.number().positive().optional(),
       height: z.number().positive().optional(),
+      scanned: z.boolean().default(false),
+      ocr_confidence: z.number().min(0).max(1).nullish(),
       items: z.array(ItemSchema).default([]),
     }),
   ),
@@ -87,7 +89,8 @@ function footersOf(p: ParsedPage): PageFooter[] {
 
 function pageOf(p: ParsedPage) {
   const size = p.width !== undefined && p.height !== undefined ? { width: p.width, height: p.height } : {};
-  return { page: p.page, text: p.text.slice(0, CONFIG.limits.maxPageChars), ...size };
+  const ocr = p.scanned ? { scanned: true, ...(typeof p.ocr_confidence === "number" ? { ocrConfidence: p.ocr_confidence } : {}) } : {};
+  return { page: p.page, text: p.text.slice(0, CONFIG.limits.maxPageChars), ...size, ...ocr };
 }
 
 export type DoclingConfig = { url: string; token: string };
@@ -99,7 +102,7 @@ export async function parseWithDocling(
   cfg: DoclingConfig,
   fetchFn: typeof fetch = fetch,
 ): Promise<ParsedDoc> {
-  const { doclingHttpRetries, doclingRetryBaseMs, doclingTimeoutMs, maxPages, maxTables } = CONFIG.limits;
+  const { doclingHttpRetries, doclingRetryBaseMs, doclingTimeoutMs, maxPages, maxOcrPages, maxTables } = CONFIG.limits;
   let lastError = "";
   for (let attempt = 0; attempt <= doclingHttpRetries; attempt++) {
     if (attempt > 0) await sleep(doclingRetryBaseMs * 2 ** (attempt - 1));
@@ -122,6 +125,10 @@ export async function parseWithDocling(
       if (!parsed.success) throw new Error("Docling service returned an unexpected response.");
       if (parsed.data.pages.length > maxPages) {
         throw new Error(`PDF has ${parsed.data.pages.length} pages. Limit is ${maxPages}.`);
+      }
+      const scanned = parsed.data.pages.filter((p) => p.scanned).length;
+      if (scanned > maxOcrPages) {
+        throw new Error(`PDF has ${scanned} scanned pages. OCR limit is ${maxOcrPages}.`);
       }
       return {
         pages: parsed.data.pages.map(pageOf),

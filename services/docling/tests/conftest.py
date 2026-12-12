@@ -13,6 +13,7 @@ from docling_core.types.doc import (
 )
 from fastapi.testclient import TestClient
 
+from app.convert import Converted
 from app.main import create_app
 from app.settings import Settings
 
@@ -74,7 +75,7 @@ def settings() -> Settings:
 
 @pytest.fixture
 def client(settings: Settings):
-    app = create_app(settings, converter=lambda _data: sample_doc())
+    app = create_app(settings, converter=lambda _data: Converted(sample_doc()))
     with TestClient(app) as c:
         yield c
 

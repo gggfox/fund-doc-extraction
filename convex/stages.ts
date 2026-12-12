@@ -185,6 +185,8 @@ export const savePages = tenantInternalMutation({
         blocks: v.optional(v.array(vBlock)),
         tables: v.optional(v.array(vTable)),
         footers: v.optional(v.array(v.string())),
+        scanned: v.optional(v.boolean()),
+        ocrConfidence: v.optional(v.number()),
       }),
     ),
   },

@@ -36,7 +36,7 @@ flowchart LR
 | Stage | Where | Job | Retry limit |
 | --- | --- | --- | --- |
 | 1 ingest | `convex/stages.ts` | Check type and size. `jobs.register` dedupes by SHA-256 before the workflow starts. | none (mutation) |
-| 2 parse | `src/lib/parse.ts`, `src/lib/docling.ts` | Text for each page. When `DOCLING_URL` is set, the step calls the Docling service (`services/docling`) for layout, tables and OCR. Otherwise it reads the text layer. Stores pages in the `pages` table. | 2 |
+| 2 parse | `src/lib/parse.ts`, `src/lib/docling.ts` | Text for each page. When `DOCLING_URL` is set, the step calls the Docling service (`services/docling`) for layout, tables and OCR. Otherwise it reads the text layer. A page with no text layer is a scanned page. The service reads it with OCR. The step stores the OCR confidence of each page in the `pages` table. A scanned page below `thresholds.minOcrConfidence` in `src/config.ts` gets an issue, so the document goes to `needs_review`. | 2 |
 | 3 classify | `src/lib/classify.ts` | `w9`, `lpa` or `other`, with confidence. | 3 |
 | 4 evidence | `src/lib/stages/evidence.ts` | Whole document in the context. Stub hook for section chunks, hybrid search and rerank. Adds referenced sections from the reference graph. | 2 |
 | 5 extract | `src/lib/extract.ts` | Zod schema. `null` with `found`, `not_found` or `ambiguous`. One retry with the validation error. Numbers are normalized in code. | 3 |
@@ -331,7 +331,7 @@ The LPA schema in `src/lib/schemas/lpa.ts` is a stub: management fee schedule (r
 2. Build the image: `docker build -t docling-service services/docling`.
 3. Set `DOCLING_URL` and `DOCLING_TOKEN` in the Convex environment with `npx convex env set`.
 
-Limits (environment variables): `DOCLING_MAX_FILE_BYTES` (50 MB), `DOCLING_MAX_PAGES` (150), `DOCLING_TIMEOUT_S` (540), `DOCLING_MAX_QUEUED` (3, including the running parse), `DOCLING_OCR` (true: OCR runs only when a page has no text layer). The service runs one worker and one parse at a time. Extra requests wait in the queue. Beyond the queue limit the service returns 503 with `Retry-After`.
+Limits (environment variables): `DOCLING_MAX_FILE_BYTES` (50 MB), `DOCLING_MAX_PAGES` (150), `DOCLING_TIMEOUT_S` (540), `DOCLING_MAX_QUEUED` (3, including the running parse), `DOCLING_OCR` (true: OCR runs only when a page has no text layer), `DOCLING_MAX_OCR_PAGES` (50, scanned pages for each file; more gives HTTP 413). The service runs one worker and one parse at a time. Extra requests wait in the queue. Beyond the queue limit the service returns 503 with `Retry-After`.
 
 ## Malware scan
 

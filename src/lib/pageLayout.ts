@@ -48,7 +48,7 @@ export function footersOfPages(pages: readonly { page: number; footers?: readonl
 }
 
 export function layoutPage(p: StoredPage): StoredPage {
-  const { page, text, width, height, blocks, tables, footers } = p;
+  const { page, text, width, height, blocks, tables, footers, scanned, ocrConfidence } = p;
   return {
     page,
     text,
@@ -57,6 +57,8 @@ export function layoutPage(p: StoredPage): StoredPage {
     ...(blocks ? { blocks } : {}),
     ...(tables ? { tables } : {}),
     ...(footers ? { footers } : {}),
+    ...(scanned ? { scanned } : {}),
+    ...(ocrConfidence !== undefined ? { ocrConfidence } : {}),
   };
 }
 
