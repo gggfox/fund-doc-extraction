@@ -126,6 +126,8 @@ export const COPY = {
     loading: "Loading",
     noFields: "No fields extracted.",
     listHelp: "Use the up and down arrow keys to move between fields.",
+    document: "Document checks",
+    formVariant: "LPA form variant",
   },
   golden: {
     panel: "Golden set",
@@ -168,6 +170,7 @@ export const COPY = {
     cost: "Cost",
     unknown: "unknown",
     confidence: "confidence",
+    formVariant: "form variant",
     issues: "Issues",
     fields: "Fields",
     evidence: "Evidence for",
@@ -384,6 +387,14 @@ export const COPY = {
       accuracy: "Classify accuracy",
       absent: "This run has no classify counts. Run npm run eval again to store them.",
       types: { w9: "W-9", lpa: "LPA", other: "Other" },
+    },
+    variants: {
+      title: "LPA form variant confusion matrix",
+      caption: "Form variant results of the last run. Each row is the expected variant. Each column is the detected variant.",
+      corner: "Expected variant, detected variant",
+      accuracy: "Variant accuracy",
+      absent: "This run has no form variant counts. Run npm run eval again to store them.",
+      types: { form_a: "Form A", form_b: "Form B", form_c: "Form C", form_d: "Form D", unknown: "Unknown" },
     },
     trend: {
       title: "Trend",

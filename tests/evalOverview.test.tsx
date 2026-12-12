@@ -5,7 +5,8 @@ import { compareModels, modelSetCount } from "../src/lib/evalModels";
 import { buildOverview, fieldViews, type OverviewRun } from "../src/lib/evalOverview";
 import type { FieldRow } from "../src/lib/evalReport";
 import { formatPercent } from "../src/lib/percent";
-import { ConfusionMatrix } from "../src/ui/evals/ConfusionMatrix";
+import { buildVariantConfusion } from "../src/lib/evalVariant";
+import { ConfusionMatrix, VariantMatrix } from "../src/ui/evals/ConfusionMatrix";
 import { EmptyState } from "../src/ui/evals/EvalsPage";
 import { FieldsPanel } from "../src/ui/evals/FieldsPanel";
 import { ModelsPanel } from "../src/ui/evals/ModelsPanel";
@@ -102,6 +103,16 @@ describe("evals page parts", () => {
 
   it("explains a run without classify counts", () => {
     expect(renderToStaticMarkup(<ConfusionMatrix confusion={null} />)).toContain("no classify counts");
+  });
+
+  it("renders the form variant matrix with a row and a column for each variant", () => {
+    const cells = buildVariantConfusion([{ expected: "form_a", predicted: "form_a" }, { expected: "form_b", predicted: "unknown" }]);
+    const html = renderToStaticMarkup(<VariantMatrix variants={{ cells, accuracy: 0.5 }} />);
+    expect(html).toContain("Expected: Form B");
+    expect(html).toContain("Predicted: Unknown");
+    expect(html).toContain("50");
+    expect(html.match(/<td/g)).toHaveLength(25);
+    expect(renderToStaticMarkup(<VariantMatrix variants={null} />)).toContain("no form variant counts");
   });
 
   it("renders a wrong-value pill with text", () => {

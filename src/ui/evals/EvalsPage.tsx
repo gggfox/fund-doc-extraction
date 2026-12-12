@@ -8,7 +8,7 @@ import { formatDuration, formatTime } from "../format";
 import { Panel } from "../kit/Panel";
 import { Pill } from "../kit/Pill";
 import { Tile } from "../kit/Tile";
-import { ConfusionMatrix } from "./ConfusionMatrix";
+import { ConfusionMatrix, VariantMatrix } from "./ConfusionMatrix";
 import { FieldsPanel } from "./FieldsPanel";
 import { GoldenSlot } from "./GoldenSlot";
 import { ModelsPanel } from "./ModelsPanel";
@@ -59,6 +59,7 @@ function Body({ run }: { run: EvalOverview }) {
       <Tiles run={run} />
       <div className="stack">
         <ConfusionMatrix confusion={run.confusion} />
+        <VariantMatrix variants={run.variants} />
         <FieldsPanel fields={run.fields} />
         <TrendPanel trend={run.trend} />
         <ModelsSlot />

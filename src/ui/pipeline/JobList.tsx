@@ -3,7 +3,7 @@ import { Badge } from "../Badge";
 import { formatTime } from "../format";
 import { shapeClass } from "../kit/Shape";
 
-export type JobItem = { _id: string; filename: string; status: string; docType?: string | undefined; _creationTime: number };
+export type JobItem = { _id: string; filename: string; status: string; docType?: string | undefined; formVariant?: string | undefined; _creationTime: number };
 
 export function JobList({ jobs, selected, onSelect }: { jobs: JobItem[]; selected: string | null; onSelect: (id: string) => void }) {
   return (
@@ -20,6 +20,7 @@ export function JobList({ jobs, selected, onSelect }: { jobs: JobItem[]; selecte
             <span className="meta">
               <Badge value={j.status} />
               {j.docType && <span>{j.docType}</span>}
+              {j.formVariant && <span>{j.formVariant}</span>}
               <span>{formatTime(j._creationTime)}</span>
             </span>
           </button>

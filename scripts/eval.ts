@@ -145,6 +145,7 @@ async function store(report: RunReport, gate: { passed: boolean; problems: strin
     avgLatencyMs: report.avgLatencyMs,
     maxLatencyMs: report.maxLatencyMs,
     confusion: report.confusion,
+    variantConfusion: report.variants.confusion,
     gate,
   });
   console.log(`\nStored eval run ${res.runId} in Convex (${res.diffCount} differences from the last run).`);

@@ -1,12 +1,13 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
 import { CONFUSION_CELLS } from "../src/lib/evalConfusion";
+import { VARIANT_CELLS } from "../src/lib/evalVariant";
 import { compareModels } from "../src/lib/evalModels";
 import { buildOverview } from "../src/lib/evalOverview";
 import { diffReports } from "../src/lib/evalReport";
 import { StoredModelSetSchema } from "../src/lib/modelConfig";
 import { memberQuery, serviceMutation } from "./lib/guard";
-import { vEvalCase, vEvalConfusion, vEvalField, vEvalLayer, vEvalMode, vEvalTotal, vModelSet } from "./schema";
+import { vEvalCase, vEvalConfusion, vEvalField, vEvalLayer, vEvalMode, vEvalTotal, vModelSet, vVariantCell } from "./schema";
 
 export const record = serviceMutation({
   args: {
@@ -25,6 +26,7 @@ export const record = serviceMutation({
     avgLatencyMs: v.number(),
     maxLatencyMs: v.number(),
     confusion: v.optional(v.array(vEvalConfusion)),
+    variantConfusion: v.optional(v.array(vVariantCell)),
     gate: v.object({ passed: v.boolean(), problems: v.array(v.string()) }),
   },
   handler: async (ctx, run) => {
@@ -32,6 +34,7 @@ export const record = serviceMutation({
     if (run.perField.length > CONFIG.limits.maxEvalFields) throw new Error("Too many fields in the eval run.");
     if (run.cases.length > CONFIG.limits.maxEvalCases) throw new Error("Too many cases in the eval run.");
     if ((run.confusion?.length ?? 0) > CONFUSION_CELLS) throw new Error("Too many confusion cells in the eval run.");
+    if ((run.variantConfusion?.length ?? 0) > VARIANT_CELLS) throw new Error("Too many variant cells in the eval run.");
     const previous = await ctx.db
       .query("evalRuns")
       .withIndex("by_tenant_layer_mode", (q) => q.eq("tenantId", ctx.tenantId).eq("layer", run.layer).eq("mode", run.mode))
