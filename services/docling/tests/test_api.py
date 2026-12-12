@@ -7,13 +7,24 @@ from app.convert import Converted
 from app.main import create_app
 from app.settings import Settings
 
-from .conftest import sample_doc
+from .conftest import TOKEN, sample_doc
 
 
 def test_health_needs_no_token(client):
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "ready": True}
+    assert r.json() == {"status": "ok", "ready": True, "commit": "", "env": ""}
+
+
+def test_health_reports_the_commit_and_the_environment():
+    sha = "a" * 40
+    app = create_app(
+        Settings(token=TOKEN, commit=sha, app_env="staging"), converter=lambda _d: Converted(sample_doc())
+    )
+    with TestClient(app) as c:
+        body = c.get("/health").json()
+    assert body["commit"] == sha
+    assert body["env"] == "staging"
 
 
 def test_parse_requires_token(client, pdf_bytes):

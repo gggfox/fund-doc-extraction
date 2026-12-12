@@ -15,6 +15,8 @@ ENV DOCLING_ARTIFACTS_PATH=/models/docling
 COPY app ./app
 RUN useradd -r -u 10001 app && chown -R app /models
 USER app
+ARG SOURCE_COMMIT=""
+ENV SOURCE_COMMIT=${SOURCE_COMMIT}
 
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \

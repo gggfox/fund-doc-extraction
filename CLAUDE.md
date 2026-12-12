@@ -34,11 +34,12 @@ Each layer imports only the layers below it. `eslint.config.js` enforces this wi
 
 1. Create a worktree only under `.claude/worktrees/<name>`.
 2. Do not push to `main`. See "Merging" for the merge rule.
-3. Each pull request closes one issue (`Closes #<n>`).
-4. After you open a pull request, watch it. Fix each failed check. Read the `AI review` comment and each review comment after every push. Fix each finding or reply with the reason.
-5. A bug-fix pull request adds a test that fails before the fix.
-6. Run tests for the files you change: `nice -n 10 npx vitest run --maxWorkers=2 <file>`.
-7. Other agents work in this repo at the same time. If `main` changes, rebase your branch.
+3. Never push to `staging` or `production`; only CI promotes. See `docs/adr/0003-staging-and-production-promotion.md`.
+4. Each pull request closes one issue (`Closes #<n>`).
+5. After you open a pull request, watch it. Fix each failed check. Read the `AI review` comment and each review comment after every push. Fix each finding or reply with the reason.
+6. A bug-fix pull request adds a test that fails before the fix.
+7. Run tests for the files you change: `nice -n 10 npx vitest run --maxWorkers=2 <file>`.
+8. Other agents work in this repo at the same time. If `main` changes, rebase your branch.
 
 ## Merging
 

@@ -237,7 +237,7 @@ Skipped, with the reason:
 | Secret scan, AI review, PR evidence gate | Not set up yet. They need a workflow decision from the owner. |
 | Authorization test, table owner map | No authentication yet. Many functions write to the `jobs` table. |
 | Date ban, branded types, comment ratchet, cast ban | Not done. They need a larger change. |
-| Health gate, rollback runbook, flags, error tracking | The app has no production deploy. |
+| Rollback runbook, flags, error tracking | Not done. The health gate is in the promote workflows (ADR 0003). |
 | Accessibility gate, i18n, privacy, design files, performance budget | Not a product app yet. |
 
 ## Checks
@@ -290,6 +290,19 @@ Owner steps (once):
 4. In the Convex dashboard, open Settings, then Environment Variables. Set `DOCLING_URL`, `DOCLING_TOKEN` and `OPENROUTER_API_KEY` as **default variables for preview deployments**. A new preview copies them. The workflow does not pass them.
 
 LLM cost plan: the `OPENROUTER_API_KEY` for previews must be a separate OpenRouter key with a hard credit limit (for example 5 USD). When the limit is gone, calls fail and the job shows `failed`. The e2e tests (#36) should use recorded output where they can. A recorded mode in the backend is not part of this change.
+
+## Staging and production
+
+`staging` and `production` are release branches. Only CI moves them. See [ADR 0003](docs/adr/0003-staging-and-production-promotion.md).
+
+| Step | Workflow | Trigger |
+| --- | --- | --- |
+| `main` to `staging` | `.github/workflows/promote-staging.yml` | CI passes on a push to `main` |
+| `staging` to `production` | `.github/workflows/release.yml` | Run by hand from `main`, approved by the owner |
+
+Each run deploys the Convex functions, deploys the Docling image on Dokploy, waits for `/health` to report the commit, and then fast-forwards the branch. A failed run opens a `deploy-failure` issue. Ruleset 29343475 (`docs/ruleset-release-branches.json`) blocks every other push, a pull request merge and a deletion.
+
+Owner setup, once: `bash /Users/gerardogalan/Code/fund-doc-extraction/scripts/owner-setup-promote.sh`.
 
 ## Design decisions and trade-offs
 

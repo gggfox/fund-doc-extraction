@@ -8,3 +8,4 @@
 /.env.example @gggfox
 /convex/schema.ts @gggfox
 /convex/convex.config.ts @gggfox
+/.github/scripts/ @gggfox
