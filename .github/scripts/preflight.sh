@@ -3,8 +3,9 @@
 set -euo pipefail
 
 : "${DEPLOY_ENV:?DEPLOY_ENV is required}"
+[ "$#" -gt 0 ] || { echo "::error title=Preflight::Give the names of the required values."; exit 1; }
 missing=()
-for name in PROMOTER_APP_ID PROMOTER_APP_PRIVATE_KEY CONVEX_DEPLOY_KEY DOKPLOY_API_KEY DOKPLOY_APP_ID DOCLING_HEALTH_URL; do
+for name in "$@"; do
   [ -n "${!name:-}" ] || missing+=("$name")
 done
 if [ "${#missing[@]}" -gt 0 ]; then
@@ -12,14 +13,14 @@ if [ "${#missing[@]}" -gt 0 ]; then
   exit 1
 fi
 
-case "$CONVEX_DEPLOY_KEY" in
+case "${CONVEX_DEPLOY_KEY:-}" in
   preview:* | dev:*)
     echo "::error title=Preflight::CONVEX_DEPLOY_KEY of $DEPLOY_ENV is a preview or dev key. Use the deploy key of the $DEPLOY_ENV deployment. Nothing was deployed."
     exit 1
     ;;
 esac
 
-if ! [[ "$DOCLING_HEALTH_URL" =~ ^https://[^/]+/health$ ]]; then
+if [ -n "${DOCLING_HEALTH_URL:-}" ] && ! [[ "$DOCLING_HEALTH_URL" =~ ^https://[^/]+/health$ ]]; then
   echo "::error title=Preflight::DOCLING_HEALTH_URL must look like https://<host>/health. Nothing was deployed."
   exit 1
 fi

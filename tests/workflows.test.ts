@@ -81,20 +81,41 @@ describe("promote workflows", () => {
     expect(text).toMatch(new RegExp(`^ {4}environment: ${env}$`, "m"));
     expect(text).toMatch(/actions\/create-github-app-token@/);
     expect(text).not.toMatch(/^\s+contents: write/m);
-    const gate = text.indexOf("health-gate.sh");
-    const push = text.indexOf(`push-as-app.sh ${env}`);
-    expect(gate).toBeGreaterThan(text.indexOf("convex deploy"));
-    expect(push).toBeGreaterThan(gate);
+    expect(text.indexOf(`push-as-app.sh ${env}`)).toBeGreaterThan(text.indexOf("convex deploy"));
     expect(text).toMatch(/if: failure\(\) \|\| cancelled\(\)\n[\s\S]*deploy-alert\.sh/);
   });
 
-  it("releases the image that staging built, never a new build", () => {
-    expect(release).not.toMatch(/build-push-action/);
-    expect(release).toMatch(/sha-\$DEPLOY_SHA/);
+  it.each([
+    ["promote-staging.yml", staging],
+    ["release.yml", release],
+  ])("%s never builds or deploys the shared Docling service", (_file, text) => {
+    expect(text).not.toMatch(/build-push-action|dokploy-deploy\.sh|health-gate\.sh|DOKPLOY_|packages: write/);
   });
 
   it("protects both release branches in the saved ruleset", () => {
     expect(ruleset.conditions.ref_name.include.sort()).toEqual(["refs/heads/production", "refs/heads/staging"]);
     expect(ruleset.rules.map((r) => r.type).sort()).toEqual(["creation", "deletion", "non_fast_forward", "update"]);
+  });
+});
+
+describe("shared Docling service workflow", () => {
+  const text = read("docling-image.yml");
+
+  it("runs only by hand from main, with the owner approval of production", () => {
+    expect(text).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
+    expect(text).toMatch(/if: github\.ref == 'refs\/heads\/main'/);
+    expect(text).toMatch(/^ {4}environment: production$/m);
+    expect(text).toMatch(/group: docling-shared\n\s+cancel-in-progress: false/);
+  });
+
+  it("deploys the image by digest, then waits for the shared service", () => {
+    const pin = text.indexOf("^sha256:[0-9a-f]{64}$");
+    const deploy = text.indexOf("dokploy-deploy.sh");
+    const gate = text.indexOf("health-gate.sh");
+    expect(pin).toBeGreaterThan(text.indexOf("build-push-action"));
+    expect(deploy).toBeGreaterThan(pin);
+    expect(gate).toBeGreaterThan(deploy);
+    expect(text).toMatch(/EXPECTED_ENV: shared/);
+    expect(text).not.toMatch(/convex deploy|push-as-app/);
   });
 });

@@ -20,11 +20,8 @@ jobs:
     permissions:
       contents: read
       issues: write
-      packages: read
     env:
       DEPLOY_ENV: production
-      IMAGE_REPO: ghcr.io/gggfox/fund-doc-extraction-docling
-      DOCLING_HEALTH_URL: ${{ vars.DOCLING_HEALTH_URL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,9 +69,7 @@ jobs:
           PROMOTER_APP_ID: ${{ vars.PROMOTER_APP_ID }}
           PROMOTER_APP_PRIVATE_KEY: ${{ secrets.PROMOTER_APP_PRIVATE_KEY }}
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
-          DOKPLOY_APP_ID: ${{ vars.DOKPLOY_APP_ID }}
-        run: bash .workflow/.github/scripts/preflight.sh
+        run: bash .workflow/.github/scripts/preflight.sh PROMOTER_APP_ID PROMOTER_APP_PRIVATE_KEY CONVEX_DEPLOY_KEY
 
       - name: Create the promoter App token
         id: promoter-token
@@ -84,27 +79,6 @@ jobs:
           app-id: ${{ vars.PROMOTER_APP_ID }}
           private-key: ${{ secrets.PROMOTER_APP_PRIVATE_KEY }}
           permission-contents: write
-
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        if: steps.pick.outputs.skip == 'false'
-
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: steps.pick.outputs.skip == 'false'
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-
-      - name: Use the image that staging tested
-        id: image
-        if: steps.pick.outputs.skip == 'false'
-        run: |
-          digest="$(docker buildx imagetools inspect "$IMAGE_REPO:sha-$DEPLOY_SHA" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty' || true)"
-          if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "::error title=Image::No image sha-$DEPLOY_SHA in GHCR. Production deploys only an image that staging built. Nothing was deployed."
-            exit 1
-          fi
-          echo "ref=$IMAGE_REPO@$digest" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.pick.outputs.skip == 'false'
@@ -121,20 +95,6 @@ jobs:
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
         run: npx convex deploy
-
-      - name: Deploy the Docling image to Dokploy
-        if: steps.pick.outputs.skip == 'false'
-        env:
-          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
-          DOKPLOY_APP_ID: ${{ vars.DOKPLOY_APP_ID }}
-          IMAGE: ${{ steps.image.outputs.ref }}
-        run: bash .workflow/.github/scripts/dokploy-deploy.sh
-
-      - name: Wait for production to serve this commit
-        if: steps.pick.outputs.skip == 'false'
-        env:
-          EXPECTED_ENV: production
-        run: EXPECTED_SHA="$DEPLOY_SHA" bash .workflow/.github/scripts/health-gate.sh
 
       - name: Fast-forward production to staging
         if: steps.pick.outputs.skip == 'false'
