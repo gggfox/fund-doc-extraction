@@ -321,7 +321,7 @@ The LPA schema in `src/lib/schemas/lpa.ts` is a stub: management fee schedule (r
 3. Finish the LPA extractor and the section retrieval stub in `evidence.ts` with the reference graph and chunking for long documents.
 4. Store an audit trail for human review actions. The UI can already approve and correct.
 5. Grow the golden set. Record real model output and track accuracy for each model.
-6. Make `tenantId` required in the schema after the backfill runs on each deployment (step 2 of ADR 0002).
+6. Remove `convex/migrations.ts` one release after `tenantId` became required (step 3 of ADR 0002).
 
 ## Docling parse service
 

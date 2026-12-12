@@ -71,8 +71,9 @@ export const onDone = internalMutation({
   handler: async (ctx, { result, context }): Promise<void> => {
     if (result.kind === "success") return;
     const error = result.kind === "failed" ? result.error : "Workflow was canceled.";
-    const tenantId = (await ctx.db.get(context.jobId))?.tenantId;
-    if (tenantId === undefined) return;
+    const job = await ctx.db.get(context.jobId);
+    if (!job) return;
+    const { tenantId } = job;
     await ctx.runMutation(internal.stages.markFailed, { jobId: context.jobId, tenantId, error });
   },
 });

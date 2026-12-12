@@ -4,7 +4,6 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "../convex/_generated/api";
 import { TENANT_RULES } from "../convex/lib/guard";
-import { TENANT_TABLES } from "../convex/migrations";
 import schema from "../convex/schema";
 import { CONFIG } from "../src/config";
 
@@ -63,9 +62,8 @@ describe("tenant coverage", () => {
     expect(global.sort()).toEqual(["jobs.by_storage", "tenants.by_slug", "users.by_github_id", "users.by_login"]);
   });
 
-  it("has a row rule and a backfill step for each table", () => {
+  it("has a row rule for each table", () => {
     expect(Object.keys(TENANT_RULES).sort()).toEqual(tableNames);
-    expect([...TENANT_TABLES].sort()).toEqual(tableNames.filter((t) => t !== "tenants"));
   });
 
   it("reads each tenant table through a tenant index with the caller tenant", () => {
@@ -91,53 +89,41 @@ describe("tenant backfill", () => {
     vi.useRealTimers();
   });
 
-  async function seedUntagged() {
+  const USERS = CONFIG.limits.tenantBackfillBatch + 5;
+
+  async function seedUsers() {
     const t = convexTest(schema, modules);
     const other = await t.mutation(internal.tenants.create, { slug: "fund-b", name: "Fund B" });
-    const jobCount = CONFIG.limits.tenantBackfillBatch + 5;
     await t.run(async (ctx) => {
-      const storageId = await ctx.storage.store(new Blob(["%PDF"], { type: "application/pdf" }));
-      for (let i = 0; i < jobCount; i++) {
-        const jobId = await ctx.db.insert("jobs", { storageId, filename: `f${i}.pdf`, sha256: `s${i}`, status: "uploaded" });
-        await ctx.db.insert("pages", { jobId, page: 1, text: "t" });
-      }
-      await ctx.db.insert("users", { name: "old user", role: "admin" });
-      await ctx.db.insert("modelConfig", { step: "extract", model: "vendor/m", contextTokens: 1, updatedAt: 1 });
-      await ctx.db.insert("goldenLabels", { sample: "s", docType: "lpa", path: "p", status: "found", value: 1, verified: true, createdBy: "x", createdAt: 1 });
-      await ctx.db.insert("jobs", { tenantId: other, storageId, filename: "b.pdf", sha256: "b", status: "uploaded" });
+      for (let i = 0; i < USERS; i++) await ctx.db.insert("users", { name: `old ${i}`, role: "admin" });
+      await ctx.db.insert("users", { tenantId: other, name: "tagged", role: "member" });
     });
-    return { t, other, rows: jobCount * 2 + 4 };
+    return { t, other };
   }
 
-  const countRows = (t: ReturnType<typeof convexTest>) =>
-    t.run(async (ctx) => {
-      let n = 0;
-      for (const table of TENANT_TABLES) n += (await ctx.db.query(table).collect()).length;
-      return n;
-    });
+  const allUsers = (t: ReturnType<typeof convexTest>) => t.run(async (ctx) => ctx.db.query("users").collect());
 
-  it("puts every untagged row in the default tenant and keeps every row", async () => {
-    const { t, other, rows } = await seedUntagged();
+  it("puts every untagged user in the default tenant and keeps every user", async () => {
+    const { t, other } = await seedUsers();
     expect((await t.query(internal.migrations.backfillStatus, {})).done).toBe(false);
     const first = await t.mutation(internal.migrations.backfillTenants, {});
     expect(first).toMatchObject({ patched: CONFIG.limits.tenantBackfillBatch, more: true });
     await t.finishAllScheduledFunctions(() => vi.runAllTimers());
     expect(await t.query(internal.migrations.backfillStatus, {})).toMatchObject({ done: true });
-    expect(await countRows(t)).toBe(rows);
-    const tenants = await t.query(internal.tenants.list, {});
-    const fallback = tenants.find((x) => x.slug === "default")?.id;
-    const jobs = await t.run(async (ctx) => ctx.db.query("jobs").collect());
-    expect(jobs.filter((j) => j.tenantId === other).map((j) => j.filename)).toEqual(["b.pdf"]);
-    expect(jobs.filter((j) => j.tenantId === fallback)).toHaveLength(rows / 2 - 2);
+    const users = await allUsers(t);
+    expect(users).toHaveLength(USERS + 1);
+    const fallback = (await t.query(internal.tenants.list, {})).find((x) => x.slug === "default")?.id;
+    expect(users.filter((u) => u.tenantId === fallback)).toHaveLength(USERS);
+    expect(users.filter((u) => u.tenantId === other).map((u) => u.name)).toEqual(["tagged"]);
   });
 
   it("does nothing on a second run", async () => {
-    const { t, rows } = await seedUntagged();
+    const { t } = await seedUsers();
     await t.mutation(internal.migrations.backfillTenants, {});
     await t.finishAllScheduledFunctions(() => vi.runAllTimers());
     const again = await t.mutation(internal.migrations.backfillTenants, {});
     expect(again).toMatchObject({ patched: 0, more: false });
-    expect(await countRows(t)).toBe(rows);
+    expect(await allUsers(t)).toHaveLength(USERS + 1);
     expect((await t.query(internal.tenants.list, {})).map((x) => x.slug).sort()).toEqual(["default", "fund-b"]);
   });
 });

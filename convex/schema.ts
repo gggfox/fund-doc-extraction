@@ -123,7 +123,8 @@ export const vRole = v.union(...ROLES.map((r) => v.literal(r)));
 
 export const vStepState = v.union(v.literal("running"), v.literal("succeeded"), v.literal("failed"));
 
-const tenantId = v.optional(v.id("tenants"));
+const tenantId = v.id("tenants");
+const optionalTenantId = v.optional(tenantId);
 
 export const vRefEdge = v.object({
   type: v.union(v.literal("defines"), v.literal("uses"), v.literal("subject-to"), v.literal("overrides")),
@@ -143,7 +144,7 @@ export default defineSchema({
   }).index("by_slug", ["slug"]),
 
   users: defineTable({
-    tenantId,
+    tenantId: optionalTenantId,
     name: v.optional(v.string()),
     login: v.optional(v.string()),
     githubId: v.optional(v.string()),
