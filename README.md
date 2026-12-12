@@ -302,6 +302,17 @@ LLM cost plan: the `OPENROUTER_API_KEY` for previews must be a separate OpenRout
 
 Each run deploys the Convex functions and then fast-forwards the branch. The workflows do not deploy Docling. A failed run opens a `deploy-failure` issue. Ruleset 29343475 (`docs/ruleset-release-branches.json`) blocks every other push, a pull request merge and a deletion.
 
+### Web front end
+
+Dokploy builds the web front end from the `Dockerfile` in the repo root. The image holds nginx and the static files of `npm run build`. Dokploy project: `fund-doc-extraction`.
+
+| Environment | URL | Dokploy app | Branch | Convex deployment |
+| --- | --- | --- | --- | --- |
+| staging | <https://staging.fundoc.gggfox.com> | `fde-web-staging` | `staging` | `fine-hound-846` |
+| production | <https://fundoc.gggfox.com> | `fde-web-production` | `production` | `clean-mule-21` |
+
+Each Dokploy app has auto deploy on. A push of the promoter App to `staging` or `production` starts a build. The build argument `VITE_CONVEX_URL` is the public URL of the Convex deployment. It is not a secret. The Convex variable `SITE_URL` is the origin of the same environment.
+
 Staging, production and previews use one shared Docling service in the Dokploy project `shared-tools` ([ADR 0004](docs/adr/0004-shared-docling-service.md)). To update its image, start `.github/workflows/docling-image.yml` by hand from `main` and approve it. The workflow deploys the image by digest and waits for `/health`.
 
 Owner setup: run `bash scripts/owner-setup-promote.sh` from a worktree of `origin/main`. The wizard reads the live state from `gh` and the Convex CLI and skips each stage that is already done. It creates the Convex deploy keys itself and copies the shared Convex values from production to staging. Add `--from <stage>` to start at a stage. `--help` lists the stages.
