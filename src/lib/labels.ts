@@ -62,6 +62,7 @@ export const LabelFileSchema = z.object({
   sample: z.string().min(1),
   docType: z.enum(DOC_TYPES),
   note: z.string().optional(),
+  formVariant: z.enum(ALL_VARIANTS).optional(),
   labels: z.array(LabelSchema).min(1),
 });
 export type LabelFile = z.infer<typeof LabelFileSchema>;

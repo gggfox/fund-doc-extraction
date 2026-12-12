@@ -195,6 +195,7 @@ export function exportLabelFiles(rows: GoldenRow[], existing: LabelFile[]): Labe
       sample,
       docType: base?.docType ?? first.docType,
       ...(base?.note === undefined ? {} : { note: base.note }),
+      ...(base?.formVariant === undefined ? {} : { formVariant: base.formVariant }),
       labels: [...labels.values()],
     };
     LabelFileSchema.parse(file);

@@ -1,0 +1,58 @@
+{
+  "samples": [
+    {
+      "name": "edgar-0026067916-ea029372701ex3-2",
+      "url": "https://www.sec.gov/Archives/edgar/data/2062936/000121390026067916/ea029372701ex3-2.htm",
+      "docType": "lpa",
+      "notes": "Macquarie Energy Transition Infrastructure Fund, L.P.. EX-3.2, filing 0001213900-26-067916, filed 2026-06-11. 73 PDF pages. Form variant: unknown. sha256 f0cc1af5faeb69d8."
+    },
+    {
+      "name": "edgar-0025107090-ea026412901ex3-1_macquarie",
+      "url": "https://www.sec.gov/Archives/edgar/data/2079966/000121390025107090/ea026412901ex3-1_macquarie.htm",
+      "docType": "lpa",
+      "notes": "Macquarie Infrastructure Fund, L.P.. EX-3.1, filing 0001213900-25-107090, filed 2025-11-06. 69 PDF pages. Form variant: unknown. sha256 f14613d34889649f."
+    },
+    {
+      "name": "edgar-4015000046-m13487004c",
+      "url": "https://www.sec.gov/Archives/edgar/data/1057051/000089914015000046/m13487004c.htm",
+      "docType": "lpa",
+      "notes": "AAA CAPITAL ENERGY FUND L.P.. EX-3.1, filing 0000899140-15-000046, filed 2015-01-07. 17 PDF pages. Form variant: unknown. sha256 d5435c807be540fa."
+    },
+    {
+      "name": "edgar-4010000430-f5553958c",
+      "url": "https://www.sec.gov/Archives/edgar/data/1276262/000089914010000430/f5553958c.htm",
+      "docType": "lpa",
+      "notes": "FAIRFIELD FUTURES FUND LP II. EX-3.1, filing 0000899140-10-000430, filed 2010-05-24. 17 PDF pages. Form variant: unknown. sha256 2e1eae17e78c00da."
+    },
+    {
+      "name": "edgar-0020009271-f10k2019ex10-1_millburn",
+      "url": "https://www.sec.gov/Archives/edgar/data/1468910/000121390020009271/f10k2019ex10-1_millburn.htm",
+      "docType": "lpa",
+      "notes": "Millburn Multi-Markets Fund L.P.. EX-10.1, filing 0001213900-20-009271, filed 2020-04-15. 17 PDF pages. Form variant: unknown. sha256 ea70a56432eb2d35."
+    },
+    {
+      "name": "edgar-7115000058-exhibit2",
+      "url": "https://www.sec.gov/Archives/edgar/data/96021/000134547115000058/exhibit2.htm",
+      "docType": "lpa",
+      "notes": "SYSCO CORP  (SYY). EX-2, filing 0001345471-15-000058, filed 2015-08-14. 27 PDF pages. Form variant: unknown. sha256 43e802f4b23e83e3."
+    },
+    {
+      "name": "edgar-0025045048-ea024257601ex99-4_garden",
+      "url": "https://www.sec.gov/Archives/edgar/data/769520/000121390025045048/ea024257601ex99-4_garden.htm",
+      "docType": "lpa",
+      "notes": "MIDDLEBY Corp  (MIDD). EX-99.4, filing 0001213900-25-045048, filed 2025-05-16. 67 PDF pages. Form variant: unknown. sha256 23d6a350315c00ff."
+    },
+    {
+      "name": "edgar-1326000098-a3rdarlpaforsolasglasinves",
+      "url": "https://www.sec.gov/Archives/edgar/data/1385613/000138561326000098/a3rdarlpaforsolasglasinves.htm",
+      "docType": "lpa",
+      "notes": "GREENLIGHT CAPITAL RE, LTD.  (GLRE). EX-10.1, filing 0001385613-26-000098, filed 2026-08-04. 86 PDF pages. Form variant: unknown. sha256 4022f5ecc78abeb7."
+    },
+    {
+      "name": "edgar-2511310324-d246580dex103",
+      "url": "https://www.sec.gov/Archives/edgar/data/1476204/000119312511310324/d246580dex103.htm",
+      "docType": "lpa",
+      "notes": "Phillips Edison - ARC Shopping Center REIT Inc.  (PECO). EX-10.3, filing 0001193125-11-310324, filed 2011-11-14. 108 PDF pages. Form variant: unknown. sha256 4f23c72a1751c595."
+    }
+  ]
+}
