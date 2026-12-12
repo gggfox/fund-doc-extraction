@@ -135,3 +135,29 @@ html[data-motion="off"] .react-flow__edge-path.trace.run { animation: none; }
   .node.running,
   .react-flow__node:focus-visible .node { outline: 2px solid Highlight; }
 }
+
+.refcanvas { border: 1px solid var(--line-strong); background: var(--bg); --xy-edge-stroke: var(--edge); }
+.refcanvas .react-flow { --xy-background-color: transparent; --xy-background-pattern-color: var(--line); }
+.refnode.react-flow__node-default {
+  padding: 6px 8px;
+  font: 500 0.75rem/1.3 var(--font-m);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  overflow: hidden;
+  cursor: pointer;
+}
+.refnode.on { border-color: var(--accent); border-width: 2px; }
+.refnode:focus-visible { outline: 3px solid var(--focus); }
+.refedge .react-flow__edge-path { stroke-width: 2; }
+.refedge.defines .react-flow__edge-path { stroke: var(--ok); }
+.refedge.uses .react-flow__edge-path { stroke: var(--edge-done); stroke-dasharray: 4 4; }
+.refedge.subject-to .react-flow__edge-path { stroke: var(--accent); }
+.refedge.overrides .react-flow__edge-path { stroke: var(--bad); stroke-width: 3; }
+.reflegend { display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; padding: 0; margin: 0 0 10px; font: 500 0.75rem var(--font-m); }
+.refkey::before { content: ""; display: inline-block; width: 22px; height: 0; margin-right: 6px; vertical-align: middle; border-top: 3px solid var(--edge-done); }
+.refkey.defines::before { border-color: var(--ok); }
+.refkey.uses::before { border-top-style: dashed; }
+.refkey.subject-to::before { border-color: var(--accent); }
+.refkey.overrides::before { border-color: var(--bad); }
+.reftext { white-space: pre-wrap; max-height: 280px; overflow: auto; }
