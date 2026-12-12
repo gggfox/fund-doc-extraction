@@ -13,6 +13,8 @@ export const CONFIG = {
     maxOpenRouterModels: 5_000,
     maxFileBytes: 20 * 1024 * 1024,
     maxPages: 150,
+    maxOcrPages: 50,
+    maxOcrIssuePages: 20,
     maxPacketDocuments: 10,
     pageMarkerChars: 120,
     maxPageChars: 20_000,
@@ -113,6 +115,9 @@ export const CONFIG = {
   versions: {
     schema: { w9: 1, lpa: 1 },
   },
+  ocr: {
+    minTextChars: 5,
+  },
   layout: {
     minPagesForRepeats: 3,
     repeatShare: 0.6,
@@ -136,6 +141,7 @@ export const CONFIG = {
   thresholds: {
     minClassifyConfidence: 0.7,
     minFieldConfidence: 0.6,
+    minOcrConfidence: 0.8,
     minQuoteSimilarity: 0.9,
     evalMinPrecision: 1,
     evalMinRecall: 0.8,

@@ -11,7 +11,7 @@ import pypdfium2
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from .convert import Converter, build_converter, to_response
+from .convert import Converter, build_converter, scanned_pages, to_response
 from .settings import Settings
 
 log = logging.getLogger("docling")
@@ -85,6 +85,11 @@ def create_app(settings: Settings | None = None, converter: Converter | None = N
         else:
             data = await _download(url or "", cfg)
         _check_pdf(data, cfg)
+        scanned = scanned_pages(data)
+        if cfg.ocr and len(scanned) > cfg.max_ocr_pages:
+            raise HTTPException(
+                413, f"PDF has {len(scanned)} scanned pages. OCR limit is {cfg.max_ocr_pages}."
+            )
         if waiting >= cfg.max_queued:
             raise HTTPException(503, "Service is busy.", headers={"Retry-After": "10"})
         waiting += 1
@@ -92,16 +97,21 @@ def create_app(settings: Settings | None = None, converter: Converter | None = N
         try:
             async with slots:
                 try:
-                    doc = await asyncio.wait_for(
+                    converted = await asyncio.wait_for(
                         asyncio.to_thread(state["convert"], data), timeout=cfg.timeout_s
                     )
                 except TimeoutError as e:
                     raise HTTPException(504, "Parse timed out.") from e
         finally:
             waiting -= 1
-        out = to_response(doc)
+        out = to_response(converted.doc, frozenset(scanned), converted.ocr_scores)
         log.info(
-            "parse pages=%d bytes=%d ms=%d", out["page_count"], len(data), (time.monotonic() - started) * 1000
+            "parse pages=%d scanned=%d ocr=%s bytes=%d ms=%d",
+            out["page_count"],
+            len(scanned),
+            cfg.ocr,
+            len(data),
+            (time.monotonic() - started) * 1000,
         )
         return out
 

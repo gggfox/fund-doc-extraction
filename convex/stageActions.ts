@@ -7,6 +7,7 @@ import { parseWithDocling } from "../src/lib/docling";
 import { cleanLayout, nullCellIssues } from "../src/lib/layout";
 import { findHiddenText, parseStageIssues } from "../src/lib/hiddenText";
 import { parsePdf } from "../src/lib/parse";
+import { ocrIssues, ocrSummary } from "../src/lib/ocr";
 import { footersOfPages, storedPages } from "../src/lib/pageLayout";
 import { pagesIn, planSplit } from "../src/lib/packet";
 import { buildEvidence, refGraphOfPages } from "../src/lib/stages/evidence";
@@ -133,27 +134,29 @@ export const parse = internalAction({
   handler: (ctx, { tenantId, jobId }): Promise<ParseOut> => step(ctx, "parse", { tenantId, jobId }, async (enrich) => {
     const job = await ctx.runQuery(internal.stages.getJob, { tenantId, jobId });
     if (!job) throw new Error("Job not found.");
+    const docling = doclingConfig(convexEnv());
     if (job.parentDocumentId && job.pageRange) {
       const parentPages = await ctx.runQuery(internal.stages.getLayoutPages, { tenantId, jobId: job.parentDocumentId });
       const pages = pagesIn(parentPages, job.pageRange);
       await ctx.runMutation(internal.stages.savePages, { tenantId, jobId, pages });
       const footers = footersOfPages(pages);
-      enrich({ doc: { page_count: pages.length }, parser: "parent_pages", packet: { parent_id: job.parentDocumentId, start: job.pageRange.start, end: job.pageRange.end } });
-      return { pageCount: pages.length, split: { kind: "single" }, ...(footers ? { footers } : {}) };
+      const childIssues = ocrIssues(pages, docling !== null);
+      enrich({ doc: { page_count: pages.length }, parser: "parent_pages", ocr: ocrSummary(pages, docling !== null), packet: { parent_id: job.parentDocumentId, start: job.pageRange.start, end: job.pageRange.end } });
+      return { pageCount: pages.length, ...(childIssues.length > 0 ? { issues: childIssues } : {}), split: { kind: "single" }, ...(footers ? { footers } : {}) };
     }
     const blob = await ctx.storage.get(job.storageId);
     if (!blob) throw new Error("Stored file is missing.");
-    const docling = doclingConfig(convexEnv());
     const data = new Uint8Array(await blob.arrayBuffer());
     const hidden = await findHiddenText(data.slice());
     const doc = docling ? cleanLayout(await parseWithDocling(data, docling)) : { pages: await parsePdf(data), tables: [], blocks: [] };
     const { pages, tables } = doc;
     await ctx.runMutation(internal.stages.savePages, { tenantId, jobId, pages: storedPages(doc) });
-    const issues = [...parseStageIssues(hidden, pages), ...nullCellIssues(tables)];
+    const issues = [...parseStageIssues(hidden, pages), ...nullCellIssues(tables), ...ocrIssues(pages, docling !== null)];
     const split = planSplit(pages);
     enrich({
       doc: { page_count: pages.length, hidden_text_items: hidden.length, parse_issue_count: issues.length, table_count: tables.length, block_count: doc.blocks.length },
       parser: docling ? "docling" : "text_layer",
+      ocr: ocrSummary(pages, docling !== null),
       split: { kind: split.kind, documents: split.kind === "packet" ? split.ranges.length : null },
     });
     return { pageCount: pages.length, issues, split, ...(doc.footers ? { footers: doc.footers } : {}) };

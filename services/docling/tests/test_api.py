@@ -1,7 +1,9 @@
 import time
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.convert import Converted
 from app.main import create_app
 from app.settings import Settings
 
@@ -39,7 +41,7 @@ def test_rejects_big_file(client, auth, pdf_bytes):
 
 def test_rejects_too_many_pages(pdf_bytes, auth):
     cfg = Settings(token="t" * 32, max_pages=1)
-    with TestClient(create_app(cfg, converter=lambda _d: sample_doc())) as c:
+    with TestClient(create_app(cfg, converter=lambda _d: Converted(sample_doc()))) as c:
         r = c.post("/parse", files={"file": ("a.pdf", pdf_bytes, "application/pdf")}, headers=auth)
     assert r.status_code == 413
     assert "Limit is 1" in r.json()["detail"]
@@ -96,7 +98,7 @@ def test_one_parse_runs_at_a_time_and_extra_requests_get_503(pdf_bytes, auth):
         time.sleep(0.4)
         with lock:
             state["now"] -= 1
-        return sample_doc()
+        return Converted(sample_doc())
 
     cfg = Settings(token="t" * 32, max_queued=2, timeout_s=10)
     codes: list[int] = []
@@ -117,3 +119,39 @@ def test_one_parse_runs_at_a_time_and_extra_requests_get_503(pdf_bytes, auth):
     assert state["peak"] == 1
     assert 503 in codes
     assert codes.count(200) >= 2
+
+
+SCANNED = Path(__file__).parent / "scanned.pdf"
+
+
+def post_scanned(cfg, converter, auth):
+    with TestClient(create_app(cfg, converter=converter)) as c:
+        return c.post(
+            "/parse", files={"file": ("s.pdf", SCANNED.read_bytes(), "application/pdf")}, headers=auth
+        )
+
+
+def test_scanned_page_is_flagged_with_its_ocr_confidence(auth):
+    cfg = Settings(token="t" * 32)
+    r = post_scanned(cfg, lambda _d: Converted(sample_doc(), {1: 0.82, 2: 0.1}), auth)
+    assert r.status_code == 200
+    first, second = r.json()["pages"]
+    assert (first["scanned"], first["ocr_confidence"]) == (True, 0.82)
+    assert (second["scanned"], second["ocr_confidence"]) == (False, None)
+
+
+def test_scanned_page_without_a_score_has_a_null_confidence(auth):
+    r = post_scanned(Settings(token="t" * 32), lambda _d: Converted(sample_doc()), auth)
+    assert r.json()["pages"][0]["ocr_confidence"] is None
+
+
+def test_rejects_more_scanned_pages_than_the_ocr_limit(auth):
+    cfg = Settings(token="t" * 32, max_ocr_pages=0)
+    r = post_scanned(cfg, lambda _d: Converted(sample_doc()), auth)
+    assert r.status_code == 413
+    assert "OCR limit is 0" in r.json()["detail"]
+
+
+def test_ocr_limit_does_not_apply_when_ocr_is_off(auth):
+    cfg = Settings(token="t" * 32, max_ocr_pages=0, ocr=False)
+    assert post_scanned(cfg, lambda _d: Converted(sample_doc()), auth).status_code == 200

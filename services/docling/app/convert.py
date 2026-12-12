@@ -1,5 +1,7 @@
+import math
 import re
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from io import BytesIO
 from typing import Any
 
@@ -20,7 +22,16 @@ SECTION_NUMBER_STRICT = re.compile(
 MAX_TABLES = 100
 MAX_TABLE_CELLS = 5000
 
-Converter = Callable[[bytes], DoclingDocument]
+MIN_TEXT_CHARS = 5
+
+
+@dataclass(frozen=True)
+class Converted:
+    doc: DoclingDocument
+    ocr_scores: dict[int, float] = field(default_factory=dict)
+
+
+Converter = Callable[[bytes], Converted]
 
 
 def section_number(text: str) -> str | None:
@@ -30,21 +41,35 @@ def section_number(text: str) -> str | None:
     return (m.group(1) or m.group(2)).rstrip(".)")
 
 
-def needs_ocr(data: bytes, min_chars: int = 5) -> bool:
+def scanned_pages(data: bytes, min_chars: int = MIN_TEXT_CHARS) -> list[int]:
     import pypdfium2
 
     pdf = pypdfium2.PdfDocument(data)
     try:
+        found: list[int] = []
         for i in range(len(pdf)):
             page = pdf[i]
             try:
                 if len(page.get_textpage().get_text_range().strip()) < min_chars:
-                    return True
+                    found.append(i + 1)
             finally:
                 page.close()
-        return False
+        return found
     finally:
         pdf.close()
+
+
+def needs_ocr(data: bytes, min_chars: int = MIN_TEXT_CHARS) -> bool:
+    return bool(scanned_pages(data, min_chars))
+
+
+def ocr_scores_of(confidence: Any) -> dict[int, float]:
+    scores: dict[int, float] = {}
+    for no, page in getattr(confidence, "pages", {}).items():
+        score = float(page.ocr_score)
+        if not math.isnan(score):
+            scores[no] = min(1.0, max(0.0, score))
+    return scores
 
 
 def build_converter(ocr: bool) -> Converter:
@@ -64,9 +89,10 @@ def build_converter(ocr: bool) -> Converter:
             )
         return cache[use_ocr]
 
-    def run(data: bytes) -> DoclingDocument:
+    def run(data: bytes) -> Converted:
         converter = converter_for(ocr and needs_ocr(data))
-        return converter.convert(DocumentStream(name="input.pdf", stream=BytesIO(data))).document
+        result = converter.convert(DocumentStream(name="input.pdf", stream=BytesIO(data)))
+        return Converted(result.document, ocr_scores_of(result.confidence))
 
     return run
 
@@ -114,9 +140,22 @@ def _item_text(kind: str, item: Any, level: int | None, doc: DoclingDocument) ->
     return item.text
 
 
-def to_response(doc: DoclingDocument) -> dict[str, Any]:
+def to_response(
+    doc: DoclingDocument,
+    scanned: frozenset[int] = frozenset(),
+    ocr_scores: dict[int, float] | None = None,
+) -> dict[str, Any]:
+    scores = ocr_scores or {}
     pages: dict[int, dict[str, Any]] = {
-        no: {"page": no, "width": p.size.width, "height": p.size.height, "text": "", "items": []}
+        no: {
+            "page": no,
+            "width": p.size.width,
+            "height": p.size.height,
+            "text": "",
+            "items": [],
+            "scanned": no in scanned,
+            "ocr_confidence": scores.get(no) if no in scanned else None,
+        }
         for no, p in sorted(doc.pages.items())
     }
     order = 0

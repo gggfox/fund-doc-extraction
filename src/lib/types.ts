@@ -38,7 +38,14 @@ export type ExtractedField = {
   confidence: number;
 };
 
-export type Page = { page: number; text: string; width?: number; height?: number };
+export type Page = {
+  page: number;
+  text: string;
+  width?: number;
+  height?: number;
+  scanned?: boolean;
+  ocrConfidence?: number;
+};
 
 export type Bbox = { l: number; t: number; r: number; b: number };
 
