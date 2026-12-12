@@ -98,6 +98,15 @@ describe("variant verify rules", () => {
     expect(codes(lpaDoc(), "unknown")).toEqual([]);
   });
 
+  it("gives the same issues for unknown as for no variant", () => {
+    const docs = [
+      lpaDoc({ mfn_clause_present: f(false) }),
+      lpaDoc({ management_fee_schedule: [step("nav", "Initial Closing", "Termination")] }),
+      lpaDoc({ management_fee_schedule: Array.from({ length: 6 }, (_, i) => step("other", `P${i}`, `P${i + 1}`)) }),
+    ];
+    for (const doc of docs) expect(codes(doc, "unknown")).toEqual(codes(doc));
+  });
+
   it("flags a fee basis that the variant does not use", () => {
     const doc = lpaDoc({ management_fee_schedule: [step("nav", "Initial Closing", "Termination")] });
     expect(codes(doc, "form_b")).toEqual(["rule_variant_basis"]);

@@ -12,7 +12,7 @@ import { buildReport, formatEvalCost, gateReport, parseBaseline, toBaseline, typ
 import { injectionPassed, loadInjectionCases, runInjectionGroup } from "../src/lib/evalInjection";
 import { mergeEvalLabels } from "../src/lib/golden";
 import { PROMPT_VERSIONS } from "../src/lib/versions";
-import { checkLabelQuotes, loadGoldenCases, loadLabelFiles } from "../src/lib/goldenLoad";
+import { loadGoldenCases, loadLocalCases, localSources } from "../src/lib/goldenLoad";
 import type { Label } from "../src/lib/labels";
 import { openRouterBaseUrl } from "../src/lib/env";
 import { openRouterClient, type LlmClient } from "../src/lib/llm";
@@ -62,19 +62,10 @@ async function modelSettings(): Promise<ModelSettings> {
 }
 
 async function localCases(): Promise<GoldenCase[]> {
-  const out: GoldenCase[] = [];
-  for (const f of loadLabelFiles(join(root, "fixtures", "labels"))) {
-    const pdf = join(root, "fixtures", "local", `${f.sample}.pdf`);
-    if (!existsSync(pdf)) {
-      console.log(`SKIP ${f.sample}: run npm run fetch-samples first.`);
-      continue;
-    }
-    const pages = await parsePdf(new Uint8Array(readFileSync(pdf)));
-    const labels = await labelsFor(f.sample, f.labels);
-    for (const p of checkLabelQuotes(labels, pages)) console.log(`LABEL WARNING ${f.sample} ${p}`);
-    out.push({ name: f.sample, docType: f.docType, pages, llm: {}, labels });
-  }
-  return out;
+  const { cases, skipped, warnings } = await loadLocalCases(localSources(root), parsePdf, labelsFor);
+  for (const s of skipped) console.log(`SKIP ${s.sample}: ${s.reason}`);
+  for (const w of warnings) console.log(`LABEL WARNING ${w}`);
+  return cases;
 }
 
 function printResult(r: CaseResult): void {
