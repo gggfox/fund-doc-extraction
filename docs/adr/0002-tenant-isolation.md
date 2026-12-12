@@ -41,7 +41,8 @@ flowchart LR
 A Convex deploy fails when a stored row does not match the schema. Thus the change has two steps.
 
 1. This change adds `tenantId` as an optional field. Rows without `tenantId` match no rule, so no user can read them. This fails closed.
-2. After the backfill on each deployment, a later change makes `tenantId` required.
+2. After the backfill on each deployment, a later change makes `tenantId` required (#109). Only `users.tenantId` stays optional, because a new GitHub user has no tenant. The backfill then handles only `users`.
+3. One release later, remove `convex/migrations.ts`.
 
 The backfill `migrations:backfillTenants`:
 
