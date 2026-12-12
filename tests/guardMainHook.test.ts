@@ -51,4 +51,8 @@ describe("guard-main hook", () => {
     expect(blocked({ tool_input: { command: "git status" }, cwd: repo })).toBe(false);
     expect(blocked({ tool_input: { command: "git push origin feature:main" }, cwd: repo })).toBe(true);
   });
+
+  it.each(["git push origin feature:staging", "git push origin HEAD:production", "git push origin staging"])("blocks %j to a release branch", (command) => {
+    expect(blocked({ tool_input: { command }, cwd: repo })).toBe(true);
+  });
 });

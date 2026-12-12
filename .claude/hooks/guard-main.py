@@ -6,10 +6,11 @@ import shlex
 import subprocess
 import sys
 
-PROTECTED = {"main", "master"}
+PROTECTED = {"main", "master", "staging", "production"}
 
 MESSAGE = """BLOCKED: {reason}
 This repo accepts changes to `main` only through a pull request (see CLAUDE.md).
+Only CI promotes `main` to `staging` and `staging` to `production`.
 1. Create a branch. If other sessions use this checkout, use a worktree:
    git worktree add .claude/worktrees/<name> -b <branch> origin/main
 2. Commit on that branch and push that branch.
@@ -194,7 +195,7 @@ def main():
     except ValueError:
         reason = None
         if re.search(r"\bgit\b[^\n;|&]*\b(commit|push)\b", command):
-            if branch_of(cwd) in PROTECTED or re.search(r"\bpush\b[^\n;|&]*\bmain\b", command):
+            if branch_of(cwd) in PROTECTED or re.search(r"\bpush\b[^\n;|&]*\b(main|staging|production)\b", command):
                 reason = "this command can write to `main`, and the hook could not read it fully."
     if reason:
         sys.stderr.write(MESSAGE.format(reason=reason) + "\n")

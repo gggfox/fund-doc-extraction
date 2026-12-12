@@ -70,7 +70,7 @@ def create_app(settings: Settings | None = None, converter: Converter | None = N
 
     @app.get("/health")
     async def health() -> dict[str, object]:
-        return {"status": "ok", "ready": "convert" in state}
+        return {"status": "ok", "ready": "convert" in state, "commit": cfg.commit, "env": cfg.app_env}
 
     @app.post("/parse", dependencies=[Depends(auth)])
     async def parse(

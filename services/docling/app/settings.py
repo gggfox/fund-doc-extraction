@@ -16,6 +16,8 @@ class Settings:
     max_queued: int = 3
     ocr: bool = True
     url_host_suffixes: tuple[str, ...] = (".convex.cloud",)
+    commit: str = ""
+    app_env: str = ""
 
     @staticmethod
     def from_env() -> "Settings":
@@ -36,4 +38,6 @@ class Settings:
             max_queued=_int("DOCLING_MAX_QUEUED", 3),
             ocr=os.environ.get("DOCLING_OCR", "true").lower() != "false",
             url_host_suffixes=suffixes,
+            commit=os.environ.get("SOURCE_COMMIT", ""),
+            app_env=os.environ.get("APP_ENV", ""),
         )

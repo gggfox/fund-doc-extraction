@@ -55,3 +55,46 @@ describe("convex preview workflow", () => {
   });
 });
 
+
+describe("promote workflows", () => {
+  const staging = read("promote-staging.yml");
+  const release = read("release.yml");
+  const ruleset: { bypass_actors: unknown[]; conditions: { ref_name: { include: string[] } }; rules: { type: string }[] } = JSON.parse(
+    readFileSync("docs/ruleset-release-branches.json", "utf8"),
+  );
+
+  it("promotes to staging only after CI passes on a push to main", () => {
+    expect(staging).toMatch(/workflow_run:\n\s+workflows: \[CI\]/);
+    expect(staging).toMatch(/workflow_run\.conclusion == 'success'/);
+    expect(staging).toMatch(/workflow_run\.head_branch == 'main'/);
+  });
+
+  it("releases to production only by hand from main", () => {
+    expect(release).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
+    expect(release).toMatch(/if: github\.ref == 'refs\/heads\/main'/);
+  });
+
+  it.each([
+    ["promote-staging.yml", staging, "staging"],
+    ["release.yml", release, "production"],
+  ])("%s runs in its Environment and moves its branch last, with the App", (_file, text, env) => {
+    expect(text).toMatch(new RegExp(`^ {4}environment: ${env}$`, "m"));
+    expect(text).toMatch(/actions\/create-github-app-token@/);
+    expect(text).not.toMatch(/^\s+contents: write/m);
+    const gate = text.indexOf("health-gate.sh");
+    const push = text.indexOf(`push-as-app.sh ${env}`);
+    expect(gate).toBeGreaterThan(text.indexOf("convex deploy"));
+    expect(push).toBeGreaterThan(gate);
+    expect(text).toMatch(/if: failure\(\) \|\| cancelled\(\)\n[\s\S]*deploy-alert\.sh/);
+  });
+
+  it("releases the image that staging built, never a new build", () => {
+    expect(release).not.toMatch(/build-push-action/);
+    expect(release).toMatch(/sha-\$DEPLOY_SHA/);
+  });
+
+  it("protects both release branches in the saved ruleset", () => {
+    expect(ruleset.conditions.ref_name.include.sort()).toEqual(["refs/heads/production", "refs/heads/staging"]);
+    expect(ruleset.rules.map((r) => r.type).sort()).toEqual(["creation", "deletion", "non_fast_forward", "update"]);
+  });
+});
