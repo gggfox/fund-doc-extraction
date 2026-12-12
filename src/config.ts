@@ -51,6 +51,8 @@ export const CONFIG = {
     maxFooterChars: 300,
     maxRefNodes: 500,
     maxRefEdges: 2000,
+    refDepth: 2,
+    refMaxSections: 8,
     maxVariantSections: 8,
     maxVariantHintChars: 1_500,
     maxFootersPerPage: 5,

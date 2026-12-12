@@ -125,6 +125,16 @@ export const vStepState = v.union(v.literal("running"), v.literal("succeeded"), 
 
 const tenantId = v.optional(v.id("tenants"));
 
+export const vRefEdge = v.object({
+  type: v.union(v.literal("defines"), v.literal("uses"), v.literal("subject-to"), v.literal("overrides")),
+  from: v.string(),
+  to: v.string(),
+  scope: v.optional(v.union(v.literal("one_lp"), v.literal("all_lps"))),
+  precedence: v.optional(v.number()),
+});
+
+export const vRefNode = v.object({ sectionId: v.string(), title: v.string(), start: v.number(), end: v.number() });
+
 export default defineSchema({
   tenants: defineTable({
     slug: v.string(),
@@ -244,6 +254,18 @@ export default defineSchema({
     usage: v.optional(vUsage),
     error: v.optional(v.string()),
   }).index("by_tenant_job_step", ["tenantId", "jobId", "workflowId", "step"]),
+
+  referenceNodes: defineTable({
+    tenantId,
+    jobId: v.id("jobs"),
+    ...vRefNode.fields,
+  }).index("by_tenant_job", ["tenantId", "jobId"]),
+
+  referenceEdges: defineTable({
+    tenantId,
+    jobId: v.id("jobs"),
+    ...vRefEdge.fields,
+  }).index("by_tenant_job", ["tenantId", "jobId"]),
 
   fieldEvidence: defineTable({
     tenantId,
