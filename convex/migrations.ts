@@ -13,6 +13,8 @@ export const TENANT_TABLES = [
   "pages",
   "extractionRuns",
   "stepRuns",
+  "referenceNodes",
+  "referenceEdges",
   "fieldEvidence",
   "evalRuns",
   "evalCases",
@@ -39,6 +41,10 @@ async function untagged(ctx: QueryCtx, table: TenantTable, limit: number): Promi
       return ctx.db.query("extractionRuns").withIndex("by_tenant", (q) => q.eq("tenantId", none)).take(limit);
     case "stepRuns":
       return ctx.db.query("stepRuns").withIndex("by_tenant_job_step", (q) => q.eq("tenantId", none)).take(limit);
+    case "referenceNodes":
+      return ctx.db.query("referenceNodes").withIndex("by_tenant_job", (q) => q.eq("tenantId", none)).take(limit);
+    case "referenceEdges":
+      return ctx.db.query("referenceEdges").withIndex("by_tenant_job", (q) => q.eq("tenantId", none)).take(limit);
     case "fieldEvidence":
       return ctx.db.query("fieldEvidence").withIndex("by_tenant_run", (q) => q.eq("tenantId", none)).take(limit);
     case "evalRuns":
