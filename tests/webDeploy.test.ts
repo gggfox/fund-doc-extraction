@@ -26,7 +26,7 @@ function run(env: Record<string, string>) {
   return spawnSync("bash", [script], {
     encoding: "utf8",
     env: {
-      PATH: `${dir}:${process.env.PATH ?? ""}`,
+      PATH: `${dir}:${process.env["PATH"] ?? ""}`,
       FAKE_DIR: dir,
       RUNNER_TEMP: dir,
       DOKPLOY_API_KEY: "test-key",
