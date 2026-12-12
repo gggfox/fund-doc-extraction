@@ -21,16 +21,21 @@ export const correct = memberMutation({
       .query("evalCases")
       .withIndex("by_tenant_sha256", (q) => q.eq("tenantId", ctx.tenantId).eq("sha256", job.sha256))
       .take(CONFIG.limits.maxEvalCasesPerDoc);
-    if (open.length >= CONFIG.limits.maxEvalCasesPerDoc) throw new Error("Eval case limit reached.");
-    await ctx.db.insert("evalCases", {
-      tenantId: ctx.tenantId,
-      sha256: job.sha256,
-      jobId,
-      docType: job.docType,
-      path: `${path}`,
-      expected: value,
-      original,
-    });
+    const known = open.find((c) => c.path === path);
+    if (known) {
+      await ctx.db.patch(known._id, { expected: value });
+    } else {
+      if (open.length >= CONFIG.limits.maxEvalCasesPerDoc) throw new Error("Eval case limit reached.");
+      await ctx.db.insert("evalCases", {
+        tenantId: ctx.tenantId,
+        sha256: job.sha256,
+        jobId,
+        docType: job.docType,
+        path: `${path}`,
+        expected: value,
+        original,
+      });
+    }
     await sendDocEvent(ctx, jobId, { type: "CORRECTED", issueCount: issues.length });
     await ctx.db.patch(jobId, { fields, issues });
   },
