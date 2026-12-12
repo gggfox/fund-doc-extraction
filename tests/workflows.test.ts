@@ -89,7 +89,18 @@ describe("promote workflows", () => {
     ["promote-staging.yml", staging],
     ["release.yml", release],
   ])("%s never builds or deploys the shared Docling service", (_file, text) => {
-    expect(text).not.toMatch(/build-push-action|dokploy-deploy\.sh|health-gate\.sh|DOKPLOY_|packages: write/);
+    expect(text).not.toMatch(/build-push-action|dokploy-deploy\.sh|health-gate\.sh|DOKPLOY_APP_ID|DOCLING_HEALTH_URL|packages: write/);
+  });
+
+  it.each([
+    ["promote-staging.yml", staging, "staging"],
+    ["release.yml", release, "production"],
+  ])("%s deploys the web app after it moves the branch, then waits for /healthz", (_file, text, env) => {
+    const push = text.indexOf(`push-as-app.sh ${env}`);
+    const deploy = text.indexOf("dokploy-web-deploy.sh");
+    expect(deploy).toBeGreaterThan(push);
+    expect(text.indexOf("deploy-alert.sh")).toBeGreaterThan(deploy);
+    expect(text).toMatch(/preflight\.sh .*DOKPLOY_API_KEY DOKPLOY_WEB_APP_ID WEB_HEALTH_URL/);
   });
 
   it("protects both release branches in the saved ruleset", () => {

@@ -23,9 +23,9 @@ flowchart LR
 2. Dokploy runs the image by digest: `ghcr.io/gggfox/fund-doc-extraction-docling@sha256:<digest>`.
 3. Each Convex deployment has its own `DOCLING_URL` and `DOCLING_TOKEN`. All of them point at the shared service and use the same token.
 4. One token, because the service reads one `DOCLING_TOKEN` (`services/docling/app/settings.py`). A token list needs a code change and a new image. #134 adds one token for each caller.
-5. `promote-staging.yml` and `release.yml` deploy only Convex. They do not build, deploy or check Docling.
+5. `promote-staging.yml` and `release.yml` deploy Convex and the web app (ADR 0003). They do not build, deploy or check Docling. `dokploy-web-deploy.sh` refuses the Docling app.
 6. `.github/workflows/docling-image.yml` updates the service. The owner starts it by hand from `main`. It runs in the Environment `production`, so the owner approves it. It builds the image (or reuses `sha-<commit>`), pins the digest, deploys it and waits until `/health` reports the commit, `env: shared` and `ready: true`.
-7. `DOKPLOY_API_KEY`, `DOKPLOY_APP_ID` and `DOCLING_HEALTH_URL` are in the Environment `production` only.
+7. `DOKPLOY_APP_ID` and `DOCLING_HEALTH_URL` are in the Environment `production` only. `DOKPLOY_API_KEY` is also in `staging`, for the web deploy.
 
 ### Limits
 

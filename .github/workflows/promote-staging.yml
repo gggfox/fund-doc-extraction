@@ -74,7 +74,10 @@ jobs:
           PROMOTER_APP_ID: ${{ vars.PROMOTER_APP_ID }}
           PROMOTER_APP_PRIVATE_KEY: ${{ secrets.PROMOTER_APP_PRIVATE_KEY }}
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-        run: bash .github/scripts/preflight.sh PROMOTER_APP_ID PROMOTER_APP_PRIVATE_KEY CONVEX_DEPLOY_KEY
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          DOKPLOY_WEB_APP_ID: ${{ vars.DOKPLOY_WEB_APP_ID }}
+          WEB_HEALTH_URL: ${{ vars.WEB_HEALTH_URL }}
+        run: bash .github/scripts/preflight.sh PROMOTER_APP_ID PROMOTER_APP_PRIVATE_KEY CONVEX_DEPLOY_KEY DOKPLOY_API_KEY DOKPLOY_WEB_APP_ID WEB_HEALTH_URL
 
       - name: Create the promoter App token
         id: promoter-token
@@ -106,6 +109,14 @@ jobs:
         env:
           PROMOTER_TOKEN: ${{ steps.promoter-token.outputs.token }}
         run: bash .github/scripts/push-as-app.sh staging "$DEPLOY_SHA"
+
+      - name: Deploy the web app of staging, then wait for /healthz
+        if: steps.pick.outputs.skip == 'false'
+        env:
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          DOKPLOY_WEB_APP_ID: ${{ vars.DOKPLOY_WEB_APP_ID }}
+          WEB_HEALTH_URL: ${{ vars.WEB_HEALTH_URL }}
+        run: bash .github/scripts/dokploy-web-deploy.sh
 
       - name: Record the release
         if: steps.pick.outputs.skip == 'false'
