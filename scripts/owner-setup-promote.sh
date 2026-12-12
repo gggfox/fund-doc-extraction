@@ -204,6 +204,8 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RULESET_ID=29343475
 OWNER_LOGIN="gggfox"
 ENVS=(staging production)
+DOCLING_APP_ID_DEFAULT="0-Mcn2T2X25jU52ByLVCE"
+export GH_PAGER=cat
 
 # feedback VALUE prints the length and the part before the first "|" (at most 24 characters), never the secret part.
 feedback() {
@@ -258,13 +260,15 @@ step "Where can this GitHub App be installed: Only on this account."
 step "Click Create GitHub App."
 ask APP_SLUG "App slug from the page URL (Enter for fund-doc-extraction-promoter):"
 APP_SLUG="${APP_SLUG:-fund-doc-extraction-promoter}"
-APP_ID="$(gh api "apps/$APP_SLUG" --jq .id)"
+APP_ID="$(gh api "apps/$APP_SLUG" --jq .id 2>/dev/null)" || ask APP_ID "App ID (the number on the app page, under About):"
+[[ "$APP_ID" =~ ^[0-9]+$ ]] || { warn "The App ID must be a number."; exit 1; }
 note "App id: $APP_ID"
 pause
 
 stage "Make the App private key"
-open_url "https://github.com/settings/apps/$APP_SLUG"
-step "Scroll to Private keys. Click Generate a private key. The browser saves a .pem file."
+open_url "https://github.com/settings/apps/$APP_SLUG/key_pairs"
+note "GitHub shows the private keys on the Key pairs page of the App."
+step "Click New key. The browser saves a .pem file."
 ask PEM_PATH "Full path of the .pem file (for example $HOME/Downloads/$APP_SLUG.2026-12-12.private-key.pem):"
 [[ -f "$PEM_PATH" ]] || { warn "No file at $PEM_PATH."; exit 1; }
 head -n 1 "$PEM_PATH" | grep -q -- '-----BEGIN .*PRIVATE KEY-----' || { warn "That file is not a private key."; exit 1; }
@@ -310,21 +314,27 @@ if confirm "Add App $APP_ID as the bypass actor of ruleset $RULESET_ID?"; then
 fi
 pause
 
-stage "Dokploy apps for the Docling service"
+stage "Shared Docling service in Dokploy"
 open_url "https://dokploy.gggfox.com/dashboard/projects"
-say "Make one app for each Environment: docling-staging and docling-production."
-say "You can turn the existing app docling (0-Mcn2T2X25jU52ByLVCE) into docling-production."
-step "Provider: Docker. Image: ghcr.io/gggfox/fund-doc-extraction-docling:latest for now. CI sets the digest."
-step "Environment: APP_ENV=staging or APP_ENV=production, and DOCLING_TOKEN. Use a new token for each Environment. Give Convex the same token in the next stages."
+say "Staging and production use ONE Docling app in the project shared-tools. See docs/adr/0004-shared-docling-service.md."
+step "Move the app docling ($DOCLING_APP_ID_DEFAULT) to the project shared-tools. Do not make a second Docling app."
+step "Provider: Docker. Image: ghcr.io/gggfox/fund-doc-extraction-docling:latest for now. The workflow docling-image.yml sets the digest."
+step "Environment: APP_ENV=shared and DOCLING_TOKEN. Use one token. Give the same token to both Convex deployments in the next stages."
 step "Domain: port 8000, HTTPS on. Auto deploy: off."
 note "A new token: openssl rand -hex 32 | pbcopy"
-for env in "${ENVS[@]}"; do
-  ask APP_ID_INPUT "Dokploy applicationId of docling-$env (from the app URL):"
-  env_var "$env" DOKPLOY_APP_ID "$APP_ID_INPUT"
-  ask HEALTH_INPUT "Health URL of docling-$env (https://<host>/health):"
-  [[ "$HEALTH_INPUT" =~ ^https://[^/]+/health$ ]] || warn "The workflow refuses this URL. It must be https://<host>/health."
-  env_var "$env" DOCLING_HEALTH_URL "$HEALTH_INPUT"
-done
+ask DOCLING_APP_ID "Dokploy applicationId of docling (Enter for $DOCLING_APP_ID_DEFAULT):"
+DOCLING_APP_ID="${DOCLING_APP_ID:-$DOCLING_APP_ID_DEFAULT}"
+env_var production DOKPLOY_APP_ID "$DOCLING_APP_ID"
+ask DOCLING_HEALTH "Health URL of docling (https://<host>/health):"
+[[ "$DOCLING_HEALTH" =~ ^https://[^/]+/health$ ]] || warn "The workflow refuses this URL. It must be https://<host>/health."
+env_var production DOCLING_HEALTH_URL "$DOCLING_HEALTH"
+note "DOCLING_URL for both Convex deployments: ${DOCLING_HEALTH%/health}"
+if confirm "Delete DOKPLOY_APP_ID, DOCLING_HEALTH_URL and DOKPLOY_API_KEY from the Environment staging, if they exist?"; then
+  gh variable delete DOKPLOY_APP_ID --env staging -R "$REPO" >/dev/null 2>&1 || true
+  gh variable delete DOCLING_HEALTH_URL --env staging -R "$REPO" >/dev/null 2>&1 || true
+  gh secret delete DOKPLOY_API_KEY --env staging -R "$REPO" >/dev/null 2>&1 || true
+  note "Staging needs no Dokploy value now."
+fi
 pause
 
 for env in "${ENVS[@]}"; do
@@ -345,7 +355,7 @@ for env in "${ENVS[@]}"; do
   feedback "$CONVEX_KEY"
   env_secret "$env" CONVEX_DEPLOY_KEY "$CONVEX_KEY"
   say "The first deploy fails without these variables. Set each one in the $env deployment now."
-  note "Values: README.md, sections Sign-in and roles, Docling, Malware scan. SITE_URL is the app origin of $env. DOCLING_URL is the docling-$env origin, with no /health."
+  note "Values: README.md, sections Sign-in and roles, Docling, Malware scan. SITE_URL is the app origin of $env. DOCLING_URL is the shared docling origin, with no /health. DOCLING_TOKEN is the one shared token. Both are the same in staging and production."
   for name in AUTH_GITHUB_CLIENT_ID AUTH_GITHUB_CLIENT_SECRET SITE_URL OPENROUTER_API_KEY DOCLING_URL DOCLING_TOKEN MALWARE_SCANNER_API_KEY; do
     if confirm "Set $name in $env now (the Convex CLI asks for the value)?"; then
       (cd "$REPO_DIR" && CONVEX_DEPLOY_KEY="$CONVEX_KEY" npx convex env set "$name") || warn "$name was not set."
@@ -362,21 +372,25 @@ step "Under API/CLI, click Generate. Name: fund-doc-extraction-ci. Copy the key.
 ask_secret DOKPLOY_KEY "Paste the Dokploy API key (hidden):"
 [[ -n "$DOKPLOY_KEY" ]] || { warn "Empty key."; exit 1; }
 feedback "$DOKPLOY_KEY"
-for env in "${ENVS[@]}"; do env_secret "$env" DOKPLOY_API_KEY "$DOKPLOY_KEY"; done
+env_secret production DOKPLOY_API_KEY "$DOKPLOY_KEY"
 unset DOKPLOY_KEY
 pause
 
-stage "First staging run and the image package"
-say "The first run builds the image ghcr.io/gggfox/fund-doc-extraction-docling. A new package is private."
-if confirm "Start the staging promotion now?"; then
-  gh workflow run promote-staging.yml -R "$REPO" --ref main && note "Started. Watch: https://github.com/$REPO/actions/workflows/promote-staging.yml"
+stage "First Docling image, then the first staging run"
+say "docling-image.yml builds ghcr.io/gggfox/fund-doc-extraction-docling and deploys it to the shared app. A new package is private."
+if confirm "Start the Docling image update now? It waits for your approval in the Environment production."; then
+  gh workflow run docling-image.yml -R "$REPO" --ref main && note "Started. Approve it: https://github.com/$REPO/actions/workflows/docling-image.yml"
 fi
 step "When the step Build and push the Docling image is green, open the package settings."
 pause "Press Enter to open them."
 open_url "https://github.com/users/$OWNER_LOGIN/packages/container/fund-doc-extraction-docling/settings"
 step "Danger Zone: Change visibility to Public. The image holds no secret."
 step "If the run failed at the health gate, click Re-run failed jobs."
+if confirm "Start the staging promotion now?"; then
+  gh workflow run promote-staging.yml -R "$REPO" --ref main && note "Started. Watch: https://github.com/$REPO/actions/workflows/promote-staging.yml"
+fi
 step "To release to production later: Actions, Release to production, Run workflow, then approve."
+step "To update Docling later: Actions, Update the shared Docling service, Run workflow, then approve."
 pause
 
 finish

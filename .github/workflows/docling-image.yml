@@ -1,0 +1,115 @@
+name: Update the shared Docling service
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: docling-shared
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Build the Docling image, then deploy it by digest
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    permissions:
+      contents: read
+      issues: write
+      packages: write
+    env:
+      DEPLOY_ENV: production
+      DEPLOY_SHA: ${{ github.sha }}
+      IMAGE_REPO: ghcr.io/gggfox/fund-doc-extraction-docling
+      DOCLING_HEALTH_URL: ${{ vars.DOCLING_HEALTH_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preflight
+        env:
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          DOKPLOY_APP_ID: ${{ vars.DOKPLOY_APP_ID }}
+        run: bash .github/scripts/preflight.sh DOKPLOY_API_KEY DOKPLOY_APP_ID DOCLING_HEALTH_URL
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Find an image of this commit
+        id: existing
+        run: |
+          digest="$(docker buildx imagetools inspect "$IMAGE_REPO:sha-$DEPLOY_SHA" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty' || true)"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push the Docling image
+        id: build
+        if: steps.existing.outputs.digest == ''
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: services/docling
+          push: true
+          platforms: linux/amd64
+          provenance: false
+          tags: ${{ env.IMAGE_REPO }}:sha-${{ env.DEPLOY_SHA }}
+          build-args: |
+            SOURCE_COMMIT=${{ env.DEPLOY_SHA }}
+          cache-from: type=gha,scope=docling
+          cache-to: type=gha,mode=max,scope=docling
+
+      - name: Pin the image by digest
+        id: image
+        env:
+          EXISTING: ${{ steps.existing.outputs.digest }}
+          BUILT: ${{ steps.build.outputs.digest }}
+        run: |
+          digest="${EXISTING:-$BUILT}"
+          if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error title=Image::No valid digest for sha-$DEPLOY_SHA. Nothing was deployed."
+            exit 1
+          fi
+          echo "ref=$IMAGE_REPO@$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy the Docling image to Dokploy
+        env:
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          DOKPLOY_APP_ID: ${{ vars.DOKPLOY_APP_ID }}
+          IMAGE: ${{ steps.image.outputs.ref }}
+        run: bash .github/scripts/dokploy-deploy.sh
+
+      - name: Wait for the shared service to serve this commit
+        env:
+          EXPECTED_SHA: ${{ env.DEPLOY_SHA }}
+          EXPECTED_ENV: shared
+        run: bash .github/scripts/health-gate.sh
+
+      - name: Record the image
+        env:
+          IMAGE: ${{ steps.image.outputs.ref }}
+        run: |
+          {
+            echo "### Shared Docling service"
+            echo "| Commit | Image |"
+            echo "| --- | --- |"
+            echo "| $DEPLOY_SHA | $IMAGE |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open a deploy-failure issue
+        if: failure() || cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENV_NAME: docling
+          COMMIT_SHA: ${{ env.DEPLOY_SHA }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash .github/scripts/deploy-alert.sh

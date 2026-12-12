@@ -237,7 +237,7 @@ Skipped, with the reason:
 | Secret scan, AI review, PR evidence gate | Not set up yet. They need a workflow decision from the owner. |
 | Authorization test, table owner map | No authentication yet. Many functions write to the `jobs` table. |
 | Date ban, branded types, comment ratchet, cast ban | Not done. They need a larger change. |
-| Rollback runbook, flags, error tracking | Not done. The health gate is in the promote workflows (ADR 0003). |
+| Rollback runbook, flags, error tracking | Not done. The Docling health gate is in `docling-image.yml` (ADR 0004). |
 | Accessibility gate, i18n, privacy, design files, performance budget | Not a product app yet. |
 
 ## Checks
@@ -300,7 +300,9 @@ LLM cost plan: the `OPENROUTER_API_KEY` for previews must be a separate OpenRout
 | `main` to `staging` | `.github/workflows/promote-staging.yml` | CI passes on a push to `main` |
 | `staging` to `production` | `.github/workflows/release.yml` | Run by hand from `main`, approved by the owner |
 
-Each run deploys the Convex functions, deploys the Docling image on Dokploy, waits for `/health` to report the commit, and then fast-forwards the branch. A failed run opens a `deploy-failure` issue. Ruleset 29343475 (`docs/ruleset-release-branches.json`) blocks every other push, a pull request merge and a deletion.
+Each run deploys the Convex functions and then fast-forwards the branch. The workflows do not deploy Docling. A failed run opens a `deploy-failure` issue. Ruleset 29343475 (`docs/ruleset-release-branches.json`) blocks every other push, a pull request merge and a deletion.
+
+Staging, production and previews use one shared Docling service in the Dokploy project `shared-tools` ([ADR 0004](docs/adr/0004-shared-docling-service.md)). To update its image, start `.github/workflows/docling-image.yml` by hand from `main` and approve it. The workflow deploys the image by digest and waits for `/health`.
 
 Owner setup, once: `bash /Users/gerardogalan/Code/fund-doc-extraction/scripts/owner-setup-promote.sh`.
 
