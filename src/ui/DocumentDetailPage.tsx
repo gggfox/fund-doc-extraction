@@ -14,6 +14,7 @@ import { shapeClass } from "./kit/Shape";
 import { TableBox } from "./kit/TableBox";
 import { Tile } from "./kit/Tile";
 import { PageView } from "./PageView";
+import { ReferenceGraph } from "./ReferenceGraph";
 import { RunHistory } from "./RunHistory";
 
 function classificationOf(raw: unknown) {
@@ -64,6 +65,7 @@ export function DocumentDetailPage({ jobId }: { jobId: Id<"jobs"> }) {
             <EvidencePanel path={selected} evidence={evidence} pages={pages} />
           </Panel>
         )}
+        <ReferenceGraph jobId={jobId} pages={pages} />
         <RunHistory jobId={jobId} />
       </div>
     </>

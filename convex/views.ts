@@ -102,3 +102,27 @@ export const evidenceBoxes = memberQuery({
     return rows.flatMap((r) => (r.bbox ? [{ path: r.path, bbox: r.bbox }] : []));
   },
 });
+
+export const referenceGraph = memberQuery({
+  args: { jobId: v.id("jobs") },
+  handler: async (ctx, { jobId }) => {
+    const nodes = await ctx.db
+      .query("referenceNodes")
+      .withIndex("by_tenant_job", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", jobId))
+      .take(CONFIG.limits.maxRefNodes);
+    const edges = await ctx.db
+      .query("referenceEdges")
+      .withIndex("by_tenant_job", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", jobId))
+      .take(CONFIG.limits.maxRefEdges);
+    return {
+      nodes: nodes.map(({ sectionId, title, start, end }) => ({ sectionId, title, start, end })),
+      edges: edges.map(({ type, from, to, scope, precedence }) => ({
+        type,
+        from,
+        to,
+        ...(scope ? { scope } : {}),
+        ...(precedence === undefined ? {} : { precedence }),
+      })),
+    };
+  },
+});
