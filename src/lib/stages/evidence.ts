@@ -2,7 +2,7 @@ import { CONFIG } from "../../config";
 import { DOC_TYPE_DEFS } from "../doctypes";
 import { guard, type GuardResult } from "../guards";
 import { pagesToPrompt } from "../parse";
-import { buildRefGraph, contextForSection, type Section } from "../refgraph";
+import { buildRefGraph, contextForSection, type RefGraph, type Section } from "../refgraph";
 import { DEFAULT_MODEL_SETTINGS, type ModelSettings } from "../modelConfig";
 import { contextBudgetTokens, estimateTokens } from "../tokens";
 import type { DocType, Issue, Page } from "../types";
@@ -42,9 +42,14 @@ export function expandWithReferences(fullText: string, selected: Section[]): Sec
   const graph = buildRefGraph(fullText);
   const out = new Map(selected.map((s) => [s.id, s]));
   for (const s of selected) {
-    for (const r of contextForSection(graph, s.id)?.referenced ?? []) if (!out.has(r.id)) out.set(r.id, r);
+    const opts = { depth: CONFIG.limits.refDepth, maxSections: CONFIG.limits.refMaxSections };
+    for (const r of contextForSection(graph, s.id, opts)?.referenced ?? []) if (!out.has(r.id)) out.set(r.id, r);
   }
   return [...out.values()];
+}
+
+export function refGraphOfPages(pages: Page[]): RefGraph {
+  return buildRefGraph(layout(pages).fullText);
 }
 
 type Layout = { fullText: string; starts: number[]; pages: Page[] };

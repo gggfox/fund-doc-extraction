@@ -77,6 +77,8 @@ export const TENANT_RULES: Required<Rules<Scope, DataModel>> = {
   pages: owned,
   extractionRuns: owned,
   stepRuns: owned,
+  referenceNodes: owned,
+  referenceEdges: owned,
   fieldEvidence: owned,
   evalRuns: owned,
   evalCases: owned,

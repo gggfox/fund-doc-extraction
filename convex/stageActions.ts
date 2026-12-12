@@ -9,7 +9,7 @@ import { findHiddenText, parseStageIssues } from "../src/lib/hiddenText";
 import { parsePdf } from "../src/lib/parse";
 import { footersOfPages, storedPages } from "../src/lib/pageLayout";
 import { pagesIn, planSplit } from "../src/lib/packet";
-import { buildEvidence } from "../src/lib/stages/evidence";
+import { buildEvidence, refGraphOfPages } from "../src/lib/stages/evidence";
 import { classifyStage, extractStage, verifyWithCrossCheck } from "../src/lib/stages/logic";
 import type { ClassifyOut, EvidenceOut, ExtractOut, ParseOut, ScanOut, VerifyOut } from "../src/lib/stages/types";
 import { guardSummary, type GuardResult } from "../src/lib/guards";
@@ -20,6 +20,7 @@ import { CLASSIFY_PROMPT_VERSION } from "../src/lib/schemas/classify";
 import { promptVersionOf } from "../src/lib/versions";
 import type { Stage } from "../src/lib/stages/types";
 import type { LlmUsage } from "../src/lib/llm";
+import { graphRows } from "../src/lib/refgraphRows";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, type ActionCtx } from "./_generated/server";
@@ -184,11 +185,14 @@ export const evidence = internalAction({
     const pages = await ctx.runQuery(internal.stages.getPages, { tenantId, jobId });
     const settings = fromWire(await ctx.runQuery(internal.modelConfig.get, { tenantId }));
     const e = await buildEvidence(pages, docType, undefined, settings);
+    const refs = graphRows(refGraphOfPages(pages));
+    await ctx.runMutation(internal.references.replaceGraph, { tenantId, jobId, nodes: refs.nodes, edges: refs.edges });
     await ctx.runMutation(internal.stages.setStage, { tenantId, jobId, stage: "evidence" });
     rec.guards.push(...e.guards);
     rec.contextPath = e.strategy;
     enrich({
       doc: { type: docType },
+      refs: { nodes: refs.nodes.length, edges: refs.edges.length, truncated: refs.truncated },
       evidence: { strategy: e.strategy, chars: e.text.length, issue_count: e.issues.length },
       context: {
         path: e.strategy,

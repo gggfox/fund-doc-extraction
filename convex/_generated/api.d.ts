@@ -22,6 +22,7 @@ import type * as migrations from "../migrations.js";
 import type * as modelConfig from "../modelConfig.js";
 import type * as progress from "../progress.js";
 import type * as queue from "../queue.js";
+import type * as references from "../references.js";
 import type * as reprocess from "../reprocess.js";
 import type * as review from "../review.js";
 import type * as stageActions from "../stageActions.js";
@@ -52,6 +53,7 @@ declare const fullApi: ApiFromModules<{
   modelConfig: typeof modelConfig;
   progress: typeof progress;
   queue: typeof queue;
+  references: typeof references;
   reprocess: typeof reprocess;
   review: typeof review;
   stageActions: typeof stageActions;
