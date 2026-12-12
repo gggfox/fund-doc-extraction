@@ -198,20 +198,106 @@ finish() {
 # the whole file before the first prompt, so an edit mid-run can't break it.
 # ──────────────────────────────────────────────────────────────────────────
 
-
 REPO="gggfox/fund-doc-extraction"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RULESET_ID=29343475
 OWNER_LOGIN="gggfox"
 ENVS=(staging production)
+APP_SLUG_DEFAULT="fund-doc-extraction-promoter"
 DOCLING_APP_ID_DEFAULT="0-Mcn2T2X25jU52ByLVCE"
+STAGING_REF="staging"
+REQUIRED_SHARED=(OPENROUTER_API_KEY DOCLING_URL DOCLING_TOKEN MALWARE_SCANNER_API_KEY)
+NOT_COPIED=(OPENROUTER_BASE_URL CONVEX_URL CONVEX_CLOUD_URL ENVIRONMENT COMMIT_HASH CHROME_PATH)
+STAGE_KEYS=(tools environments app app-key install ruleset docling staging-cleanup convex-key-staging convex-key-production convex-values-production convex-values-staging dokploy-key first-run)
 export GH_PAGER=cat
+FROM=""
+DONE_BEFORE=()
+
+usage() {
+  printf 'Usage: bash %s [--from <stage>]\n' "$0"
+  printf 'The wizard skips each stage that is already done. --from also skips the stages before <stage>.\n'
+  printf 'Stages: %s\n' "${STAGE_KEYS[*]}"
+}
+
+parse_args() {
+  while (( $# )); do
+    case "$1" in
+      --from) [[ $# -ge 2 ]] || { usage; exit 2; }; FROM="$2"; shift 2 ;;
+      -h | --help) usage; exit 0 ;;
+      *) usage; exit 2 ;;
+    esac
+  done
+  [[ -z "$FROM" ]] && return 0
+  local key
+  for key in "${STAGE_KEYS[@]}"; do [[ "$key" == "$FROM" ]] && return 0; done
+  printf 'Unknown stage: %s\n' "$FROM"; usage; exit 2
+}
 
 # feedback VALUE prints the length and the part before the first "|" (at most 24 characters), never the secret part.
 feedback() {
   local value="$1" prefix="${1%%|*}"
   [[ "$prefix" == "$value" ]] && prefix="${value:0:4}"
   note "Received ${#value} characters, starts with ${prefix:0:24}"
+}
+
+already_done() {
+  _STAGE_INDEX=$((_STAGE_INDEX + 1))
+  DONE_BEFORE+=("$1")
+  printf '  %s✓ Stage %s/%s · %s: already done (%s)%s\n' "$GREEN" "$_STAGE_INDEX" "$TOTAL_STAGES" "$1" "$2" "$RESET"
+}
+
+in_list() { grep -qxF -- "$2" <<<"$1"; }
+
+gh_var_names() { gh variable list --env "$1" -R "$REPO" --json name --jq '.[].name'; }
+gh_secret_names() { gh secret list --env "$1" -R "$REPO" --json name --jq '.[].name'; }
+gh_env_var() { gh variable get "$2" --env "$1" -R "$REPO" 2>/dev/null; }
+
+has_secret_in_all() {
+  local env
+  for env in "${ENVS[@]}"; do in_list "$(gh_secret_names "$env")" "$1" || return 1; done
+}
+
+has_var_in_all() {
+  local env
+  for env in "${ENVS[@]}"; do in_list "$(gh_var_names "$env")" "$1" || return 1; done
+}
+
+convex() { (cd "$REPO_DIR" && npx convex "$@"); }
+
+convex_target() {
+  if [[ "$1" == production ]]; then printf '%s\n' --prod; else printf '%s\n' --deployment "$STAGING_REF"; fi
+}
+
+convex_names() {
+  local target=()
+  while IFS= read -r arg; do target+=("$arg"); done < <(convex_target "$1")
+  convex env list --names-only "${target[@]}" 2>/dev/null
+}
+
+convex_set_stdin() {
+  local target=()
+  while IFS= read -r arg; do target+=("$arg"); done < <(convex_target "$1")
+  convex env set "$2" "${target[@]}" >/dev/null
+}
+
+staging_exists() { convex env list --names-only --deployment "$STAGING_REF" >/dev/null 2>&1; }
+
+config_names() {
+  awk '/env: \{$/ { inside = 1; next } inside && /\}/ { exit } inside' "$REPO_DIR/convex/convex.config.ts" |
+    grep -oE '^[[:space:]]+[A-Z_]+:' | tr -d ' :'
+}
+
+shared_names() {
+  local name
+  awk '/const EnvSchema = z.object\(\{/ { inside = 1; next } inside && /^\}\);/ { exit } inside' "$REPO_DIR/src/lib/env.ts" |
+    grep -oE '^[[:space:]]+[A-Z_]+' | tr -d ' ' |
+    while IFS= read -r name; do in_list "$(printf '%s\n' "${NOT_COPIED[@]}")" "$name" || printf '%s\n' "$name"; done
+}
+
+load_app_id() {
+  [[ -n "${APP_ID:-}" ]] && return 0
+  APP_ID="$(gh_env_var production PROMOTER_APP_ID || true)"
+  [[ "$APP_ID" =~ ^[0-9]+$ ]] || { warn "No PROMOTER_APP_ID. Run: bash $0 --from app"; exit 1; }
 }
 
 env_secret() {
@@ -235,56 +321,36 @@ env_var() {
   fi
 }
 
-run_wizard() {
+env_rules_ok() {
+  local rules
+  rules="$(gh api "repos/$REPO/environments/$1" --jq '[.protection_rules[].type] | join(",")' 2>/dev/null)" || return 1
+  [[ "$rules" == *branch_policy* ]] || return 1
+  [[ "$1" != production || "$rules" == *required_reviewers* ]]
+}
 
-TOTAL_STAGES=11
-ENV_FILE="/nonexistent/owner-setup-promote"
+stage_tools() {
+  stage "Check the tools"
+  local tool main_dir
+  for tool in gh jq npx perl; do
+    command -v "$tool" >/dev/null || { warn "Install $tool first."; exit 1; }
+  done
+  gh auth status >/dev/null 2>&1 || { warn "Run: gh auth login"; exit 1; }
+  if [[ ! -f "$REPO_DIR/.env.local" ]]; then
+    main_dir="$(dirname "$(git -C "$REPO_DIR" rev-parse --path-format=absolute --git-common-dir)")"
+    [[ -f "$main_dir/.env.local" ]] || { warn "No .env.local. Run: cd $REPO_DIR && npx convex dev --once"; exit 1; }
+    cp "$main_dir/.env.local" "$REPO_DIR/.env.local"
+    note "Copied .env.local from $main_dir. The Convex CLI uses it to find the project."
+  fi
+  convex env list --names-only --prod >/dev/null 2>&1 || { warn "The Convex CLI cannot read the project. Run: cd $REPO_DIR && npx convex login"; exit 1; }
+  say "gh and the Convex CLI are signed in. The repo is $REPO. The repo folder is $REPO_DIR."
+}
 
-banner "fund-doc-extraction: staging and production promotion"
-
-stage "Check the tools"
-for tool in gh jq npx openssl; do
-  command -v "$tool" >/dev/null || { warn "Install $tool first."; exit 1; }
-done
-gh auth status >/dev/null 2>&1 || { warn "Run: gh auth login"; exit 1; }
-say "gh is signed in. The repo is $REPO. The repo folder is $REPO_DIR."
-say "Do not reuse xuntas-promoter: it belongs to Garzafox and to a client. This repo gets its own App."
-pause
-
-stage "Create the promoter GitHub App"
-open_url "https://github.com/settings/apps/new"
-step "GitHub App name: fund-doc-extraction-promoter. Homepage URL: https://github.com/$REPO"
-step "Webhook: clear the Active box."
-step "Repository permissions: Contents = Read and write. Metadata = Read-only. Nothing else."
-step "Where can this GitHub App be installed: Only on this account."
-step "Click Create GitHub App."
-ask APP_SLUG "App slug from the page URL (Enter for fund-doc-extraction-promoter):"
-APP_SLUG="${APP_SLUG:-fund-doc-extraction-promoter}"
-APP_ID="$(gh api "apps/$APP_SLUG" --jq .id 2>/dev/null)" || ask APP_ID "App ID (the number on the app page, under About):"
-[[ "$APP_ID" =~ ^[0-9]+$ ]] || { warn "The App ID must be a number."; exit 1; }
-note "App id: $APP_ID"
-pause
-
-stage "Make the App private key"
-open_url "https://github.com/settings/apps/$APP_SLUG/key_pairs"
-note "GitHub shows the private keys on the Key pairs page of the App."
-step "Click New key. The browser saves a .pem file."
-ask PEM_PATH "Full path of the .pem file (for example $HOME/Downloads/$APP_SLUG.2026-12-12.private-key.pem):"
-[[ -f "$PEM_PATH" ]] || { warn "No file at $PEM_PATH."; exit 1; }
-head -n 1 "$PEM_PATH" | grep -q -- '-----BEGIN .*PRIVATE KEY-----' || { warn "That file is not a private key."; exit 1; }
-note "Received $(wc -c <"$PEM_PATH" | tr -d ' ') bytes, starts with $(head -n 1 "$PEM_PATH")"
-pause
-
-stage "Install the App on this repo only"
-open_url "https://github.com/settings/apps/$APP_SLUG/installations"
-step "Click Install next to $OWNER_LOGIN."
-step "Choose Only select repositories, then $REPO. Click Install."
-pause "Press Enter when the App is installed."
-
-stage "Create the Environments staging and production"
-owner_id="$(gh api "users/$OWNER_LOGIN" --jq .id)"
-say "Both Environments accept deployments from main only. production waits for your approval."
-if confirm "Create or update the two Environments now?"; then
+stage_environments() {
+  local title="Create the Environments staging and production" env owner_id
+  if env_rules_ok staging && env_rules_ok production; then already_done "$title" "both have their rules"; return; fi
+  stage "$title"
+  owner_id="$(gh api "users/$OWNER_LOGIN" --jq .id)"
+  say "Both Environments accept deployments from main only. production waits for your approval."
   for env in "${ENVS[@]}"; do
     if [[ "$env" == production ]]; then
       jq -n --argjson id "$owner_id" '{reviewers: [{type: "User", id: $id}], prevent_self_review: false, deployment_branch_policy: {protected_branches: false, custom_branch_policies: true}}'
@@ -292,108 +358,309 @@ if confirm "Create or update the two Environments now?"; then
       jq -n '{deployment_branch_policy: {protected_branches: false, custom_branch_policies: true}}'
     fi | gh api "repos/$REPO/environments/$env" --method PUT --input - >/dev/null
     gh api "repos/$REPO/environments/$env/deployment-branch-policies" --method POST -f name=main -f type=branch >/dev/null 2>&1 || true
-    env_var "$env" PROMOTER_APP_ID "$APP_ID"
+    printf '  %s✓ set%s Environment %s\n' "$GREEN" "$RESET" "$env"
+  done
+}
+
+stage_app() {
+  local title="Create the promoter GitHub App" env
+  if has_var_in_all PROMOTER_APP_ID; then already_done "$title" "PROMOTER_APP_ID is in both Environments"; return; fi
+  stage "$title"
+  say "Do not reuse xuntas-promoter: it belongs to Garzafox and to a client. This repo gets its own App."
+  open_url "https://github.com/settings/apps/new"
+  step "GitHub App name: $APP_SLUG_DEFAULT. Homepage URL: https://github.com/$REPO"
+  step "Webhook: clear the Active box."
+  step "Repository permissions: Contents = Read and write. Metadata = Read-only. Nothing else."
+  step "Where can this GitHub App be installed: Only on this account."
+  step "Click Create GitHub App."
+  ask APP_SLUG "App slug from the page URL (Enter for $APP_SLUG_DEFAULT):"
+  APP_SLUG="${APP_SLUG:-$APP_SLUG_DEFAULT}"
+  APP_ID="$(gh api "apps/$APP_SLUG" --jq .id 2>/dev/null)" || ask APP_ID "App ID (the number on the app page, under About):"
+  [[ "$APP_ID" =~ ^[0-9]+$ ]] || { warn "The App ID must be a number."; exit 1; }
+  for env in "${ENVS[@]}"; do env_var "$env" PROMOTER_APP_ID "$APP_ID"; done
+}
+
+stage_app_key() {
+  local title="Make the App private key" env slug="${APP_SLUG:-$APP_SLUG_DEFAULT}"
+  if has_secret_in_all PROMOTER_APP_PRIVATE_KEY; then already_done "$title" "PROMOTER_APP_PRIVATE_KEY is in both Environments"; return; fi
+  stage "$title"
+  open_url "https://github.com/settings/apps/$slug"
+  step "Under Private keys, click Generate a private key. The browser saves a .pem file."
+  ask PEM_PATH "Full path of the .pem file (for example $HOME/Downloads/$slug.2026-12-12.private-key.pem):"
+  [[ -f "$PEM_PATH" ]] || { warn "No file at $PEM_PATH."; exit 1; }
+  head -n 1 "$PEM_PATH" | grep -q -- '-----BEGIN .*PRIVATE KEY-----' || { warn "That file is not a private key."; exit 1; }
+  note "Received $(wc -c <"$PEM_PATH" | tr -d ' ') bytes, starts with $(head -n 1 "$PEM_PATH")"
+  for env in "${ENVS[@]}"; do
+    in_list "$(gh_secret_names "$env")" PROMOTER_APP_PRIVATE_KEY && continue
     if gh secret set PROMOTER_APP_PRIVATE_KEY --env "$env" -R "$REPO" <"$PEM_PATH" >/dev/null; then
       WRITTEN_SECRET+=("$env/PROMOTER_APP_PRIVATE_KEY")
       printf '  %s✓ set%s secret PROMOTER_APP_PRIVATE_KEY in Environment %s\n' "$GREEN" "$RESET" "$env"
     fi
   done
-fi
-if confirm "Delete $PEM_PATH now? GitHub keeps the key. You can make a new one at any time."; then
-  rm -f "$PEM_PATH" && note "Deleted $PEM_PATH"
-fi
-pause
-
-stage "Let only the App push staging and production"
-say "Ruleset $RULESET_ID blocks every push to staging and production now. This adds the App as the only bypass."
-if confirm "Add App $APP_ID as the bypass actor of ruleset $RULESET_ID?"; then
-  jq --argjson id "$APP_ID" '.bypass_actors = [{actor_id: $id, actor_type: "Integration", bypass_mode: "always"}]' \
-    "$REPO_DIR/docs/ruleset-release-branches.json" |
-    gh api "repos/$REPO/rulesets/$RULESET_ID" --method PUT --input - --jq '"bypass: " + (.bypass_actors | tostring)'
-  note "Tell an agent: save the new bypass in docs/ruleset-release-branches.json."
-fi
-pause
-
-stage "Shared Docling service in Dokploy"
-open_url "https://dokploy.gggfox.com/dashboard/projects"
-say "Staging and production use ONE Docling app in the project shared-tools. See docs/adr/0004-shared-docling-service.md."
-step "Move the app docling ($DOCLING_APP_ID_DEFAULT) to the project shared-tools. Do not make a second Docling app."
-step "Provider: Docker. Image: ghcr.io/gggfox/fund-doc-extraction-docling:latest for now. The workflow docling-image.yml sets the digest."
-step "Environment: APP_ENV=shared and DOCLING_TOKEN. Use one token. Give the same token to both Convex deployments in the next stages."
-step "Domain: port 8000, HTTPS on. Auto deploy: off."
-note "A new token: openssl rand -hex 32 | pbcopy"
-ask DOCLING_APP_ID "Dokploy applicationId of docling (Enter for $DOCLING_APP_ID_DEFAULT):"
-DOCLING_APP_ID="${DOCLING_APP_ID:-$DOCLING_APP_ID_DEFAULT}"
-env_var production DOKPLOY_APP_ID "$DOCLING_APP_ID"
-ask DOCLING_HEALTH "Health URL of docling (https://<host>/health):"
-[[ "$DOCLING_HEALTH" =~ ^https://[^/]+/health$ ]] || warn "The workflow refuses this URL. It must be https://<host>/health."
-env_var production DOCLING_HEALTH_URL "$DOCLING_HEALTH"
-note "DOCLING_URL for both Convex deployments: ${DOCLING_HEALTH%/health}"
-if confirm "Delete DOKPLOY_APP_ID, DOCLING_HEALTH_URL and DOKPLOY_API_KEY from the Environment staging, if they exist?"; then
-  gh variable delete DOKPLOY_APP_ID --env staging -R "$REPO" >/dev/null 2>&1 || true
-  gh variable delete DOCLING_HEALTH_URL --env staging -R "$REPO" >/dev/null 2>&1 || true
-  gh secret delete DOKPLOY_API_KEY --env staging -R "$REPO" >/dev/null 2>&1 || true
-  note "Staging needs no Dokploy value now."
-fi
-pause
-
-for env in "${ENVS[@]}"; do
-  stage "Convex deploy key: $env"
-  if [[ "$env" == staging ]]; then
-    say "Staging is a deployment in the SAME Convex project. Do not make a second project."
-    step "If the project has no staging deployment yet, run in a second terminal:"
-    note "  cd $REPO_DIR && npx convex deployment create staging --type prod"
-    step "Then make its deploy key:"
-    note "  cd $REPO_DIR && npx convex deployment token create github-actions --deployment staging"
-  else
-    open_url "https://dashboard.convex.dev"
-    step "Open the project, then the Production deployment, then Settings, then URL and Deploy Key."
-    step "Click Generate Production Deploy Key. Copy it."
+  if confirm "Delete $PEM_PATH now? GitHub keeps the key. You can make a new one at any time."; then
+    rm -f "$PEM_PATH" && note "Deleted $PEM_PATH"
   fi
-  ask_secret CONVEX_KEY "Paste the $env deploy key (hidden):"
-  case "$CONVEX_KEY" in preview:* | dev:* | "") warn "That is not a deploy key of a production-type deployment."; exit 1 ;; esac
-  feedback "$CONVEX_KEY"
-  env_secret "$env" CONVEX_DEPLOY_KEY "$CONVEX_KEY"
-  say "The first deploy fails without these variables. Set each one in the $env deployment now."
-  note "Values: README.md, sections Sign-in and roles, Docling, Malware scan. SITE_URL is the app origin of $env. DOCLING_URL is the shared docling origin, with no /health. DOCLING_TOKEN is the one shared token. Both are the same in staging and production."
-  for name in AUTH_GITHUB_CLIENT_ID AUTH_GITHUB_CLIENT_SECRET SITE_URL OPENROUTER_API_KEY DOCLING_URL DOCLING_TOKEN MALWARE_SCANNER_API_KEY; do
-    if confirm "Set $name in $env now (the Convex CLI asks for the value)?"; then
-      (cd "$REPO_DIR" && CONVEX_DEPLOY_KEY="$CONVEX_KEY" npx convex env set "$name") || warn "$name was not set."
-    fi
+}
+
+stage_install() {
+  local title="Install the App on this repo only" slug="${APP_SLUG:-$APP_SLUG_DEFAULT}" ok
+  ok="$(gh run list -R "$REPO" -w promote-staging.yml --status success --limit 1 --json databaseId --jq length 2>/dev/null || echo 0)"
+  if [[ "$ok" == 1 ]]; then already_done "$title" "a staging promotion passed with the App token"; return; fi
+  stage "$title"
+  note "GitHub shows App installations only to the App itself, so the wizard cannot check this."
+  if confirm "Is $slug already installed on $REPO?"; then return; fi
+  open_url "https://github.com/settings/apps/$slug/installations"
+  step "Click Install next to $OWNER_LOGIN."
+  step "Choose Only select repositories, then $REPO. Click Install."
+  pause "Press Enter when the App is installed."
+}
+
+stage_ruleset() {
+  local title="Let only the App push staging and production" has
+  load_app_id
+  has="$(gh api "repos/$REPO/rulesets/$RULESET_ID" --jq "[.bypass_actors[] | select(.actor_id == $APP_ID and .actor_type == \"Integration\")] | length")"
+  if [[ "$has" != 0 ]]; then already_done "$title" "App $APP_ID is the bypass of ruleset $RULESET_ID"; return; fi
+  stage "$title"
+  say "Ruleset $RULESET_ID blocks every push to staging and production now. This adds the App as the only bypass."
+  if confirm "Add App $APP_ID as the bypass actor of ruleset $RULESET_ID?"; then
+    jq --argjson id "$APP_ID" '.bypass_actors = [{actor_id: $id, actor_type: "Integration", bypass_mode: "always"}]' \
+      "$REPO_DIR/docs/ruleset-release-branches.json" |
+      gh api "repos/$REPO/rulesets/$RULESET_ID" --method PUT --input - --jq '"bypass: " + (.bypass_actors | tostring)'
+    note "Tell an agent: save the new bypass in docs/ruleset-release-branches.json."
+  fi
+}
+
+stage_docling() {
+  local title="Shared Docling service in Dokploy" vars
+  vars="$(gh_var_names production)"
+  if in_list "$vars" DOKPLOY_APP_ID && in_list "$vars" DOCLING_HEALTH_URL; then
+    already_done "$title" "DOKPLOY_APP_ID and DOCLING_HEALTH_URL are in production"; return
+  fi
+  stage "$title"
+  open_url "https://dokploy.gggfox.com/dashboard/projects"
+  say "Staging and production use ONE Docling app in the project shared-tools. See docs/adr/0004-shared-docling-service.md."
+  step "Move the app docling ($DOCLING_APP_ID_DEFAULT) to the project shared-tools. Do not make a second Docling app."
+  step "Provider: Docker. Image: ghcr.io/gggfox/fund-doc-extraction-docling:latest for now. The workflow docling-image.yml sets the digest."
+  step "Environment: APP_ENV=shared and DOCLING_TOKEN. Use one token. The wizard asks for it again in the Convex stage."
+  step "Domain: port 8000, HTTPS on. Auto deploy: off."
+  note "A new token: openssl rand -hex 32 | pbcopy"
+  ask DOCLING_APP_ID "Dokploy applicationId of docling (Enter for $DOCLING_APP_ID_DEFAULT):"
+  env_var production DOKPLOY_APP_ID "${DOCLING_APP_ID:-$DOCLING_APP_ID_DEFAULT}"
+  ask DOCLING_HEALTH "Health URL of docling (https://<host>/health):"
+  [[ "$DOCLING_HEALTH" =~ ^https://[^/]+/health$ ]] || warn "The workflow refuses this URL. It must be https://<host>/health."
+  env_var production DOCLING_HEALTH_URL "$DOCLING_HEALTH"
+}
+
+stage_staging_cleanup() {
+  local title="Remove the old Docling values from staging" vars secrets name found=0
+  vars="$(gh_var_names staging)"; secrets="$(gh_secret_names staging)"
+  for name in DOKPLOY_APP_ID DOCLING_HEALTH_URL; do in_list "$vars" "$name" && found=1; done
+  in_list "$secrets" DOKPLOY_API_KEY && found=1
+  if (( ! found )); then already_done "$title" "staging has no Dokploy values"; return; fi
+  stage "$title"
+  say "ADR 0004: only the Environment production holds Dokploy values."
+  for name in DOKPLOY_APP_ID DOCLING_HEALTH_URL; do
+    in_list "$vars" "$name" || continue
+    gh variable delete "$name" --env staging -R "$REPO" >/dev/null && note "Deleted variable $name from staging"
   done
-  (cd "$REPO_DIR" && CONVEX_DEPLOY_KEY="$CONVEX_KEY" npx convex env set ENVIRONMENT "$env") || warn "ENVIRONMENT was not set."
-  unset CONVEX_KEY
+  if in_list "$secrets" DOKPLOY_API_KEY; then
+    gh secret delete DOKPLOY_API_KEY --env staging -R "$REPO" >/dev/null && note "Deleted secret DOKPLOY_API_KEY from staging"
+  fi
+}
+
+stage_convex_key() {
+  local env="$1" title="Convex deploy key: $1" key target=()
+  if in_list "$(gh_secret_names "$env")" CONVEX_DEPLOY_KEY; then already_done "$title" "CONVEX_DEPLOY_KEY is in $env"; return; fi
+  stage "$title"
+  if [[ "$env" == staging ]] && ! staging_exists; then
+    say "Staging is a deployment in the SAME Convex project. The wizard creates it now."
+    convex deployment create "$STAGING_REF" --type prod >/dev/null || { warn "Could not create the staging deployment."; exit 1; }
+    note "Created the Convex deployment $STAGING_REF."
+  fi
+  while IFS= read -r arg; do target+=("$arg"); done < <(convex_target "$env")
+  key="$(convex deployment token create "github-actions-$env-$(date +%Y%m%d%H%M)" "${target[@]}" | tr -d '[:space:]')" ||
+    { warn "The Convex CLI could not create the $env deploy key."; exit 1; }
+  case "$key" in *"|"*) ;; *) warn "The Convex CLI gave no deploy key."; exit 1 ;; esac
+  case "$key" in preview:* | dev:*) warn "That is not a deploy key of a production-type deployment."; exit 1 ;; esac
+  feedback "$key"
+  env_secret "$env" CONVEX_DEPLOY_KEY "$key"
+  unset key
+}
+
+ask_hidden() {
+  local name="$1" _input rc=0
+  printf '  %s%s%s ' "$BOLD" "$2" "$RESET"
+  read -rs _input || rc=1
+  printf '\n'
+  (( rc )) && [[ -z "$_input" ]] && return 1
+  [[ -n "$_input" ]] && feedback "$_input"
+  printf -v "$name" '%s' "$_input"
+}
+
+set_environment_name() {
+  local env="$1" current target=()
+  while IFS= read -r arg; do target+=("$arg"); done < <(convex_target "$env")
+  current="$(convex env get ENVIRONMENT "${target[@]}" 2>/dev/null || true)"
+  [[ "$current" == "$env" ]] && return 0
+  convex env set ENVIRONMENT "$env" "${target[@]}" >/dev/null && note "Set ENVIRONMENT=$env in $env"
+}
+
+missing_names() {
+  local env="$1" have name; shift
+  have="$(convex_names "$env" || true)"
+  for name in "$@"; do in_list "$have" "$name" || printf '%s\n' "$name"; done
+}
+
+prompt_and_set() {
+  local env="$1" name="$2" hint="$3" value=""
+  ask_hidden value "$name for $env$hint (hidden):" || return 0
+  if [[ -z "$value" ]]; then SKIPPED+=("Convex $env: $name"); warn "$name was not set."; return 0; fi
+  printf '%s' "$value" | convex_set_stdin "$env" "$name" && note "Set $name in $env"
+  unset value
+}
+
+site_url_hint() { [[ "$1" == production ]] && printf ' (the app origin of production)' || printf ' (the app origin of staging)'; }
+
+stage_convex_values_production() {
+  local title="Convex values: production" missing=() name hint health
+  local wanted=("${REQUIRED_SHARED[@]}")
+  while IFS= read -r name; do wanted+=("$name"); done < <(config_names)
+  while IFS= read -r name; do if [[ -n "$name" ]]; then missing+=("$name"); fi; done < <(missing_names production "${wanted[@]}")
+  if (( ${#missing[@]} == 0 )) && [[ "$(convex env get ENVIRONMENT --prod 2>/dev/null || true)" == production ]]; then
+    already_done "$title" "each required name is set"; return
+  fi
+  stage "$title"
+  say "The first deploy fails without these values. Enter skips a value."
+  health="$(gh_env_var production DOCLING_HEALTH_URL || true)"
+  for name in ${missing[@]+"${missing[@]}"}; do
+    hint=""
+    case "$name" in
+      SITE_URL) hint="$(site_url_hint production)" ;;
+      DOCLING_URL) [[ -n "$health" ]] && hint=" (${health%/health})" ;;
+      DOCLING_TOKEN) hint=" (the one shared token in Dokploy)" ;;
+    esac
+    prompt_and_set production "$name" "$hint"
+  done
+  set_environment_name production
+}
+
+stage_convex_values_staging() {
+  local title="Convex values: staging" have prod_have copy=() ask_names=() name
+  staging_exists || { warn "No staging deployment. Run: bash $0 --from convex-key-staging"; exit 1; }
+  have="$(convex_names staging || true)"; prod_have="$(convex_names production || true)"
+  while IFS= read -r name; do
+    if in_list "$prod_have" "$name" && ! in_list "$have" "$name"; then copy+=("$name"); fi
+  done < <(shared_names)
+  local wanted=()
+  while IFS= read -r name; do wanted+=("$name"); done < <(config_names)
+  while IFS= read -r name; do if [[ -n "$name" ]]; then ask_names+=("$name"); fi; done < <(missing_names staging "${wanted[@]}")
+  if (( ${#copy[@]} == 0 && ${#ask_names[@]} == 0 )) && [[ "$(convex env get ENVIRONMENT --deployment "$STAGING_REF" 2>/dev/null || true)" == staging ]]; then
+    already_done "$title" "staging has each value that production has"; return
+  fi
+  stage "$title"
+  if (( ${#copy[@]} )); then
+    say "Copies the shared values from production to staging. The values go through a pipe and do not show."
+    for name in "${copy[@]}"; do
+      if convex env get "$name" --prod | perl -pe 'chomp if eof' | convex_set_stdin staging "$name"; then
+        note "Copied $name"
+      else
+        SKIPPED+=("Convex staging: $name"); warn "Could not copy $name."
+      fi
+    done
+  fi
+  for name in ${ask_names[@]+"${ask_names[@]}"}; do
+    case "$name" in
+      SITE_URL) prompt_and_set staging "$name" "$(site_url_hint staging)" ;;
+      AUTH_GITHUB_*) prompt_and_set staging "$name" " (from the staging GitHub OAuth app)" ;;
+      *) prompt_and_set staging "$name" "" ;;
+    esac
+  done
+  set_environment_name staging
+}
+
+stage_dokploy_key() {
+  local title="Dokploy API key"
+  if in_list "$(gh_secret_names production)" DOKPLOY_API_KEY; then already_done "$title" "DOKPLOY_API_KEY is in production"; return; fi
+  stage "$title"
+  open_url "https://dokploy.gggfox.com/dashboard/settings/profile"
+  step "Under API/CLI, click Generate. Name: fund-doc-extraction-ci. Copy the key."
+  ask_secret DOKPLOY_KEY "Paste the Dokploy API key (hidden):"
+  [[ -n "$DOKPLOY_KEY" ]] || { warn "Empty key."; exit 1; }
+  feedback "$DOKPLOY_KEY"
+  env_secret production DOKPLOY_API_KEY "$DOKPLOY_KEY"
+  unset DOKPLOY_KEY
+}
+
+passed_once() {
+  [[ "$(gh run list -R "$REPO" -w "$1" --status success --limit 1 --json databaseId --jq length 2>/dev/null || echo 0)" == 1 ]]
+}
+
+stage_first_run() {
+  local title="First Docling image, then the first staging run" docling_ok=0 staging_ok=0
+  passed_once docling-image.yml && docling_ok=1
+  passed_once promote-staging.yml && staging_ok=1
+  if (( docling_ok && staging_ok )); then already_done "$title" "both workflows passed once"; return; fi
+  stage "$title"
+  if (( ! docling_ok )); then
+    say "docling-image.yml builds ghcr.io/gggfox/fund-doc-extraction-docling and deploys it to the shared app. A new package is private."
+    if confirm "Start the Docling image update now? It waits for your approval in the Environment production."; then
+      gh workflow run docling-image.yml -R "$REPO" --ref main && note "Started. Approve it: https://github.com/$REPO/actions/workflows/docling-image.yml"
+    fi
+    step "When the step Build and push the Docling image is green, open the package settings."
+    pause "Press Enter to open them."
+    open_url "https://github.com/users/$OWNER_LOGIN/packages/container/fund-doc-extraction-docling/settings"
+    step "Danger Zone: Change visibility to Public. The image holds no secret."
+    step "If the run failed at the health gate, click Re-run failed jobs."
+  fi
+  if (( ! staging_ok )) && confirm "Start the staging promotion now?"; then
+    gh workflow run promote-staging.yml -R "$REPO" --ref main && note "Started. Watch: https://github.com/$REPO/actions/workflows/promote-staging.yml"
+  fi
+  step "To release to production later: Actions, Release to production, Run workflow, then approve."
+  step "To update Docling later: Actions, Update the shared Docling service, Run workflow, then approve."
   pause
-done
+}
 
-stage "Dokploy API key"
-open_url "https://dokploy.gggfox.com/dashboard/settings/profile"
-step "Under API/CLI, click Generate. Name: fund-doc-extraction-ci. Copy the key."
-ask_secret DOKPLOY_KEY "Paste the Dokploy API key (hidden):"
-[[ -n "$DOKPLOY_KEY" ]] || { warn "Empty key."; exit 1; }
-feedback "$DOKPLOY_KEY"
-env_secret production DOKPLOY_API_KEY "$DOKPLOY_KEY"
-unset DOKPLOY_KEY
-pause
+run_stage() {
+  case "$1" in
+    tools) stage_tools ;;
+    environments) stage_environments ;;
+    app) stage_app ;;
+    app-key) stage_app_key ;;
+    install) stage_install ;;
+    ruleset) stage_ruleset ;;
+    docling) stage_docling ;;
+    staging-cleanup) stage_staging_cleanup ;;
+    convex-key-staging) stage_convex_key staging ;;
+    convex-key-production) stage_convex_key production ;;
+    convex-values-production) stage_convex_values_production ;;
+    convex-values-staging) stage_convex_values_staging ;;
+    dokploy-key) stage_dokploy_key ;;
+    first-run) stage_first_run ;;
+  esac
+}
 
-stage "First Docling image, then the first staging run"
-say "docling-image.yml builds ghcr.io/gggfox/fund-doc-extraction-docling and deploys it to the shared app. A new package is private."
-if confirm "Start the Docling image update now? It waits for your approval in the Environment production."; then
-  gh workflow run docling-image.yml -R "$REPO" --ref main && note "Started. Approve it: https://github.com/$REPO/actions/workflows/docling-image.yml"
-fi
-step "When the step Build and push the Docling image is green, open the package settings."
-pause "Press Enter to open them."
-open_url "https://github.com/users/$OWNER_LOGIN/packages/container/fund-doc-extraction-docling/settings"
-step "Danger Zone: Change visibility to Public. The image holds no secret."
-step "If the run failed at the health gate, click Re-run failed jobs."
-if confirm "Start the staging promotion now?"; then
-  gh workflow run promote-staging.yml -R "$REPO" --ref main && note "Started. Watch: https://github.com/$REPO/actions/workflows/promote-staging.yml"
-fi
-step "To release to production later: Actions, Release to production, Run workflow, then approve."
-step "To update Docling later: Actions, Update the shared Docling service, Run workflow, then approve."
-pause
+run_wizard() {
+  parse_args "$@"
+  TOTAL_STAGES=${#STAGE_KEYS[@]}
+  ENV_FILE="/nonexistent/owner-setup-promote"
+  [[ "$GH_PAGER" == cat ]] || { warn "GH_PAGER must be cat."; exit 1; }
 
-finish
+  banner "fund-doc-extraction: staging and production promotion"
+
+  local key reached=0
+  [[ -z "$FROM" ]] && reached=1
+  for key in "${STAGE_KEYS[@]}"; do
+    [[ "$key" == "$FROM" ]] && reached=1
+    if (( ! reached )) && [[ "$key" != tools ]]; then _STAGE_INDEX=$((_STAGE_INDEX + 1)); continue; fi
+    run_stage "$key"
+  done
+
+  finish
+  if (( ${#DONE_BEFORE[@]} )); then
+    note "Already done before this run:"
+    for key in "${DONE_BEFORE[@]}"; do note "  - $key"; done
+    printf '\n'
+  fi
 }
 
 run_wizard "$@"; exit
