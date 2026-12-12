@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
-import { detectVariant, FORM_VARIANTS, isFormVariant, VARIANT_PATTERNS } from "../src/lib/lpaVariant";
+import { detectVariant, FORM_VARIANTS, isFormVariant, normalizeFooter, VARIANT_PATTERNS } from "../src/lib/lpaVariant";
 
 const footer = (text: string, page = 1) => ({ page, text });
 
@@ -16,6 +16,26 @@ describe("detectVariant", () => {
     ["form_d", "Fund Form D-17 / page 2"],
   ] as const)("finds %s from one footer", (variant, text) => {
     expect(detectVariant([footer(text)])).toEqual({ variant, pages: 1 });
+  });
+
+  it.each([
+    ["form_a", "Form LPA\u2013A (rev. 2019)"],
+    ["form_a", "Form\u00a0LPA\u2011A"],
+    ["form_a", "FORM  LPA-\u200bA"],
+    ["form_b", "B\u2013LPA 2021 | Confidential"],
+    ["form_b", "B-LPA\u00a02021"],
+    ["form_d", "Fund Form D\u201417"],
+    ["form_c", "LP Agreement\u2009Form\u00a0C"],
+  ] as const)("finds %s despite Unicode dashes and spaces in %j", (variant, text) => {
+    expect(detectVariant([footer(text)]).variant).toBe(variant);
+  });
+
+  it("normalizes dashes, invisible marks and spaces", () => {
+    expect(normalizeFooter("A\u2013B\u00adC\u00a0\u00a0D\n E")).toBe("A-BC D E");
+  });
+
+  it("does not match a page number footer such as a schedule label", () => {
+    expect(detectVariant([footer("Schedule A\u20131"), footer("Kansas City, MO 4-1 | B-1", 2)]).variant).toBe("unknown");
   });
 
   it("counts the pages that match", () => {

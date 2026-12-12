@@ -20,6 +20,13 @@ export const VARIANT_PATTERNS: Record<KnownVariant, RegExp> = {
   form_d: /\bfund\s+form\s+d-?\d+\b/i,
 };
 
+const DASHES = /[\u2010-\u2015\u2212]/g;
+const INVISIBLE = /[\u00ad\u200b-\u200d\u2060\ufeff]/g;
+
+export function normalizeFooter(text: string): string {
+  return text.normalize("NFKC").replace(INVISIBLE, "").replace(DASHES, "-").replace(/\s+/g, " ");
+}
+
 export type VariantDetection = { variant: FormVariant; pages: number };
 
 const UNKNOWN: VariantDetection = { variant: "unknown", pages: 0 };
@@ -28,7 +35,7 @@ export function detectVariant(footers: readonly PageFooter[]): VariantDetection 
   const { maxFooterChars, maxPages } = CONFIG.limits;
   const pagesBy = new Map<KnownVariant, number>();
   for (const f of footers.slice(0, maxPages)) {
-    const text = f.text.slice(0, maxFooterChars);
+    const text = normalizeFooter(f.text.slice(0, maxFooterChars));
     for (const v of FORM_VARIANTS) {
       if (VARIANT_PATTERNS[v].test(text)) pagesBy.set(v, (pagesBy.get(v) ?? 0) + 1);
     }
