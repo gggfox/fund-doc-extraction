@@ -72,6 +72,8 @@ describe("golden files", () => {
       "other-statement-synthetic",
       "packet-lpa-letter-synthetic",
       "packet-w9-lpa-synthetic",
+      "scanned-w9-form",
+      "scanned-w9-poor",
       "synthetic-lpa",
       "w9-filled-synthetic",
       "w9-second-synthetic",

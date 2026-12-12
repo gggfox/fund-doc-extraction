@@ -4,6 +4,7 @@ import type { LlmClient, LlmUsage } from "./llm";
 import { DEFAULT_MODEL_SETTINGS, type ModelSettings } from "./modelConfig";
 import { memoryOps } from "./stages/memory";
 import { documentRun, runStages } from "./stages/run";
+import { ocrSummary, type OcrSummary } from "./ocr";
 import { recordedLlm } from "./recorded";
 import { scoreLabels, scoreMetrics, sumScores, type LabelScore, type ScoreMetrics } from "./evalScore";
 import { type FormVariant } from "./lpaVariant";
@@ -21,6 +22,7 @@ export type GoldenCase = {
   packet?: PacketChildFile[];
   formVariant?: FormVariant;
   footers?: PageFooter[];
+  pdf?: string;
 };
 
 export type CaseResult = {
@@ -40,6 +42,7 @@ export type CaseResult = {
   latencyMs: number;
   unverifiedLabels: number;
   verifiedTotal: LabelScore & ScoreMetrics;
+  ocr?: OcrSummary;
 };
 
 export type EvalReport = CaseResult;
@@ -57,6 +60,7 @@ export async function evalCase(
   settings: ModelSettings = DEFAULT_MODEL_SETTINGS,
 ): Promise<CaseResult> {
   const labels = labelsOf(c);
+  const ocr = ocrSummary(c.pages, true);
   const ops = memoryOps(c.pages, llm, [], { parseIssues: c.parseIssues ?? [], settings, ...(c.footers ? { footers: c.footers } : {}) });
   const start = now();
   const result = documentRun(await runStages(ops, c.name));
@@ -80,6 +84,7 @@ export async function evalCase(
     latencyMs,
     unverifiedLabels: labels.length - verifiedPaths.length,
     verifiedTotal: withMetrics(sumScores(verifiedPaths.flatMap((p) => (scores[p] ? [scores[p]] : [])))),
+    ...(ocr.scanned_pages > 0 ? { ocr } : {}),
   };
 }
 

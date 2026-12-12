@@ -1,0 +1,96 @@
+{
+  "name": "scanned-w9-form",
+  "docType": "w9",
+  "pdf": "scanned/scanned-w9-form.pdf",
+  "expectedStatus": "needs_review",
+  "pages": [
+    {
+      "page": 1,
+      "text": "Form W-9 (Rev. March 2024)\nRequest for Taxpayer\nIdentification Number and Certification\nDepartment of the Treasury\nInternal Revenue Service Go to www.irs.gov/FormW9 for instructions and the latest information.\nGive form to the requester. Do not send to the IRS.\n1 Name of entity/individual. An entry is required.\n2 Business name/disregarded entity name, if different from above.\n3a Check the appropriate box for federal tax classification of the entity/individual whose name is entered on line 1.\nIndividual/sole proprietor C corporation S corporation Partnership Trust/estate\n5 Address (number, street, and apt. or suite no.)\nPart I Taxpayer Identification Number (TIN)\nSocial security number\nEmployer identification number\nPart II Certification\nSignature of U.S. person Date",
+      "scanned": true,
+      "ocrConfidence": 0.94
+    }
+  ],
+  "llm": {
+    "classification": {
+      "doc_type": "w9",
+      "confidence": 0.95
+    },
+    "w9": {
+      "name": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      },
+      "business_name": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      },
+      "tax_classification": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      },
+      "address": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      },
+      "tin_type": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      },
+      "signed": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      }
+    }
+  },
+  "labels": [
+    {
+      "path": "name",
+      "status": "not_found",
+      "value": null,
+      "note": "Blank IRS form. No entry to read."
+    },
+    {
+      "path": "business_name",
+      "status": "not_found",
+      "value": null,
+      "note": "Blank IRS form. No entry to read."
+    },
+    {
+      "path": "tax_classification",
+      "status": "not_found",
+      "value": null,
+      "note": "Blank IRS form. No entry to read."
+    },
+    {
+      "path": "address",
+      "status": "not_found",
+      "value": null,
+      "note": "Blank IRS form. No entry to read."
+    },
+    {
+      "path": "tin_type",
+      "status": "not_found",
+      "value": null,
+      "note": "Blank IRS form. No entry to read."
+    },
+    {
+      "path": "signed",
+      "status": "not_found",
+      "value": null,
+      "note": "Blank IRS form. No entry to read."
+    }
+  ]
+}
