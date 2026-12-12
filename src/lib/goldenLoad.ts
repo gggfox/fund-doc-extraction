@@ -5,6 +5,7 @@ import { GoldenCaseSchema, LabelFileSchema, splitPages, type Label, type LabelFi
 import type { Page } from "./types";
 import { quoteSimilarity } from "./verify";
 import { CONFIG } from "../config";
+import { ocrIssues } from "./ocr";
 
 const jsonFiles = (dir: string) => readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
 
@@ -12,10 +13,13 @@ export function loadGoldenCases(dir: string): GoldenCase[] {
   return jsonFiles(dir).map((f) => {
     const c = GoldenCaseSchema.parse(JSON.parse(readFileSync(join(dir, f), "utf8")));
     const pages = c.pages ?? splitPages(readFileSync(join(dir, c.pagesFrom ?? ""), "utf8"));
+    const parseIssues = ocrIssues(pages, true);
     return {
       name: c.name,
       pages,
       llm: c.llm,
+      ...(parseIssues.length > 0 ? { parseIssues } : {}),
+      ...(c.pdf ? { pdf: c.pdf } : {}),
       ...(c.docType ? { docType: c.docType } : {}),
       ...(c.labels ? { labels: c.labels } : {}),
       ...(c.expected ? { expected: c.expected } : {}),

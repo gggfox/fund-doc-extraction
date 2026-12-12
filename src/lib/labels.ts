@@ -32,7 +32,17 @@ export const GoldenCaseSchema = z
   .object({
     name: z.string().min(1),
     docType: z.enum(DOC_TYPES).optional(),
-    pages: z.array(z.object({ page: z.number().int().min(1), text: z.string() })).optional(),
+    pdf: z.string().min(1).optional(),
+    pages: z
+      .array(
+        z.object({
+          page: z.number().int().min(1),
+          text: z.string(),
+          scanned: z.boolean().optional(),
+          ocrConfidence: z.number().min(0).max(1).optional(),
+        }),
+      )
+      .optional(),
     pagesFrom: z.string().optional(),
     expectedStatus: z.enum(["complete", "needs_review"]).optional(),
     formVariant: z.enum(ALL_VARIANTS).optional(),

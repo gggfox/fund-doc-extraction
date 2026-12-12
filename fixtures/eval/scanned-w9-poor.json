@@ -1,0 +1,96 @@
+{
+  "name": "scanned-w9-poor",
+  "docType": "w9",
+  "pdf": "scanned/scanned-w9-poor.pdf",
+  "expectedStatus": "needs_review",
+  "pages": [
+    {
+      "page": 1,
+      "text": "Fonn W-9 (Rev. Marcb 2O24)\nRequest tor Taxpaycr\nldentificalion Numbcr and Certitication\nDepartmcnt of lhe Treasury\nlntemal Rcvenuc Servicc Go to www.irs.gov/FormW9\nGive torm to the requestcr. Do nol scnd to lhe IRS.\n1 Narne of enlily/individual. An entry is rcquircd.\n2 Businoss namo/disrcgarded entity namo, it different trom abovc.\n3a Chock tho approprialc box tor tederal tax classitication\nIndividual/solc proprietor C corporalion S corporation Parlnership Trust/cstale\n5 Addrcss (numbcr, strcct, and apt. or suilc no.)\nPart I Taxpayor Identilication Numbcr (TIN)\nSocial sccurity numbcr\nEmployor identification numbcr\nPart II Certitication",
+      "scanned": true,
+      "ocrConfidence": 0.52
+    }
+  ],
+  "llm": {
+    "classification": {
+      "doc_type": "w9",
+      "confidence": 0.8
+    },
+    "w9": {
+      "name": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      },
+      "business_name": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      },
+      "tax_classification": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      },
+      "address": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      },
+      "tin_type": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      },
+      "signed": {
+        "value": null,
+        "status": "not_found",
+        "evidence": null,
+        "confidence": 0.9
+      }
+    }
+  },
+  "labels": [
+    {
+      "path": "name",
+      "status": "not_found",
+      "value": null,
+      "note": "Blank IRS form. No entry to read."
+    },
+    {
+      "path": "business_name",
+      "status": "not_found",
+      "value": null,
+      "note": "Blank IRS form. No entry to read."
+    },
+    {
+      "path": "tax_classification",
+      "status": "not_found",
+      "value": null,
+      "note": "Blank IRS form. No entry to read."
+    },
+    {
+      "path": "address",
+      "status": "not_found",
+      "value": null,
+      "note": "Blank IRS form. No entry to read."
+    },
+    {
+      "path": "tin_type",
+      "status": "not_found",
+      "value": null,
+      "note": "Blank IRS form. No entry to read."
+    },
+    {
+      "path": "signed",
+      "status": "not_found",
+      "value": null,
+      "note": "Blank IRS form. No entry to read."
+    }
+  ]
+}

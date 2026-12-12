@@ -88,6 +88,14 @@ function printResult(r: CaseResult): void {
   }
 }
 
+function printScanned(results: CaseResult[]): void {
+  const scanned = results.flatMap((r) => (r.ocr ? [{ name: r.name, status: r.status, ocr: r.ocr, codes: r.issueCodes.filter((c) => c.includes("ocr")) }] : []));
+  console.log(`\nScanned samples: ${scanned.length}, minimum OCR confidence ${CONFIG.thresholds.minOcrConfidence}`);
+  for (const { name, status, ocr, codes } of scanned) {
+    console.log(`  ${name}: pages ${ocr.scanned_pages}, low confidence pages ${ocr.low_confidence_pages}, OCR confidence min ${pct(ocr.min_confidence)} mean ${pct(ocr.mean_confidence)}, status ${status} [${codes.join(", ")}]`);
+  }
+}
+
 function printConfusion(cells: ConfusionCell[]): void {
   const accuracy = confusionAccuracy(cells);
   console.log(`\nClassify confusion (rows expected, columns predicted), accuracy ${pct(accuracy)}`);
@@ -164,6 +172,7 @@ for (const c of cases) {
   splitProblems.push(...golden.problems);
 }
 const report = buildReport(results);
+printScanned(results);
 printConfusion(report.confusion);
 printClassifyStats(report);
 printVariants(report.variants);

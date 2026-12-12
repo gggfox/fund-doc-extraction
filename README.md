@@ -249,7 +249,7 @@ Skipped, with the reason:
 | `npm test` | Unit tests. No network. The LLM client is mocked. |
 | `npm run test:coverage` | Unit tests with coverage floors. CI runs this. |
 | `npm run audit` | `npm audit` for high severity issues. |
-| `npm run eval` | Golden set with recorded LLM output. Prints precision and recall for each field. Exits with an error when precision is below 100% or recall is below 80%. |
+| `npm run eval` | Golden set with recorded LLM output. Prints precision and recall for each field. Lists the scanned samples (`fixtures/eval/scanned/`, image-only PDFs rasterized from `fixtures/fw9.pdf`) with their OCR confidence. The recorded OCR text and confidence are fixed values in the case file, so CI needs no OCR engine. Exits with an error when precision is below 100% or recall is below 80%. |
 | `npm run eval -- --live` | Same golden set with the real model. Needs `OPENROUTER_API_KEY` in your shell. Costs money. |
 | `npm run eval -- --update-baseline` | Writes `fixtures/baseline/ci.json` from the recorded run. CI fails when the precision of a field drops below this file. |
 | `npm run eval:local -- --extract-model=vendor/model` | Runs the eval with other models. `--classify-model` and `--extract-model` need `--live` or `--local`. The script checks each id against the OpenRouter model list. The run stores its models, and the Evals page compares the model sets. |
