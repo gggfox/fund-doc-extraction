@@ -452,20 +452,16 @@ stage_docling() {
 }
 
 stage_staging_cleanup() {
-  local title="Remove the old Docling values from staging" vars secrets name found=0
-  vars="$(gh_var_names staging)"; secrets="$(gh_secret_names staging)"
+  local title="Remove the old Docling values from staging" vars name found=0
+  vars="$(gh_var_names staging)"
   for name in DOKPLOY_APP_ID DOCLING_HEALTH_URL; do in_list "$vars" "$name" && found=1; done
-  in_list "$secrets" DOKPLOY_API_KEY && found=1
-  if (( ! found )); then already_done "$title" "staging has no Dokploy values"; return; fi
+  if (( ! found )); then already_done "$title" "staging has no Docling values"; return; fi
   stage "$title"
-  say "ADR 0004: only the Environment production holds Dokploy values."
+  say "ADR 0004: only the Environment production holds the Docling values."
   for name in DOKPLOY_APP_ID DOCLING_HEALTH_URL; do
     in_list "$vars" "$name" || continue
     gh variable delete "$name" --env staging -R "$REPO" >/dev/null && note "Deleted variable $name from staging"
   done
-  if in_list "$secrets" DOKPLOY_API_KEY; then
-    gh secret delete DOKPLOY_API_KEY --env staging -R "$REPO" >/dev/null && note "Deleted secret DOKPLOY_API_KEY from staging"
-  fi
 }
 
 stage_convex_key() {
@@ -578,16 +574,25 @@ stage_convex_values_staging() {
   set_environment_name staging
 }
 
+web_app_id() { [[ "$1" == staging ]] && echo EHhOG4uG0hK1XgJ2G1sIt || echo G_DEUAIukBa6OpgU6UeSv; }
+web_health_url() { [[ "$1" == staging ]] && echo https://staging.fundoc.gggfox.com/healthz || echo https://fundoc.gggfox.com/healthz; }
+
 stage_dokploy_key() {
-  local title="Dokploy API key"
-  if in_list "$(gh_secret_names production)" DOKPLOY_API_KEY; then already_done "$title" "DOKPLOY_API_KEY is in production"; return; fi
+  local title="Dokploy API key and web app values" env missing=()
+  for env in staging production; do
+    in_list "$(gh_secret_names "$env")" DOKPLOY_API_KEY || missing+=("$env")
+    in_list "$(gh_var_names "$env")" DOKPLOY_WEB_APP_ID || env_var "$env" DOKPLOY_WEB_APP_ID "$(web_app_id "$env")"
+    in_list "$(gh_var_names "$env")" WEB_HEALTH_URL || env_var "$env" WEB_HEALTH_URL "$(web_health_url "$env")"
+  done
+  if (( ${#missing[@]} == 0 )); then already_done "$title" "DOKPLOY_API_KEY is in staging and production"; return; fi
   stage "$title"
+  say "promote-staging.yml and release.yml deploy the web app through the Dokploy API (ADR 0003)."
   open_url "https://dokploy.gggfox.com/dashboard/settings/profile"
   step "Under API/CLI, click Generate. Name: fund-doc-extraction-ci. Copy the key."
   ask_secret DOKPLOY_KEY "Paste the Dokploy API key (hidden):"
   [[ -n "$DOKPLOY_KEY" ]] || { warn "Empty key."; exit 1; }
   feedback "$DOKPLOY_KEY"
-  env_secret production DOKPLOY_API_KEY "$DOKPLOY_KEY"
+  for env in "${missing[@]}"; do env_secret "$env" DOKPLOY_API_KEY "$DOKPLOY_KEY"; done
   unset DOKPLOY_KEY
 }
 
