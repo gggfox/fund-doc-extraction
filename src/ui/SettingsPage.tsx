@@ -4,7 +4,7 @@ import { api } from "../../convex/_generated/api";
 import { MODEL_STEPS, type ModelStep } from "../lib/modelConfig";
 import { draftFromRows, formatPrice, reviewDraft, type DraftReview, type ModelDraft } from "../lib/modelForm";
 import { COPY } from "./copy";
-import { formatTime } from "./format";
+import { formatNumber, formatTime } from "./format";
 import { Panel } from "./kit/Panel";
 
 const S = COPY.settings;
@@ -34,7 +34,7 @@ export function ModelsTable({ rows }: { rows: StepModelRow[] }) {
                 <td>
                   <code>{r.model}</code>
                 </td>
-                <td>{r.contextTokens === null ? S.unknown : `${r.contextTokens.toLocaleString("en-US")} ${S.tokens}`}</td>
+                <td>{r.contextTokens === null ? S.unknown : `${formatNumber(r.contextTokens)} ${S.tokens}`}</td>
                 <td>{r.isDefault ? S.isDefault : S.saved}</td>
               </tr>
             ))}

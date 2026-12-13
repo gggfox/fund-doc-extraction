@@ -7,7 +7,6 @@ import { Panel } from "../kit/Panel";
 import { barWidth } from "./barWidth";
 
 const T = COPY.evals.trend;
-const NONE = COPY.evals.tiles.none;
 
 export function TrendPanel({ trend }: { trend: TrendPoint[] }) {
   return (
@@ -33,10 +32,10 @@ export function TrendPanel({ trend }: { trend: TrendPoint[] }) {
                 <td>
                   <span className="bar-cell">
                     <span className="bar" aria-hidden="true"><i style={{ width: barWidth(p.precision) }} /></span>
-                    {formatPercent(p.precision, NONE)}
+                    {formatPercent(p.precision, COPY.evals.tiles.none)}
                   </span>
                 </td>
-                <td>{formatPercent(p.recall, NONE)}</td>
+                <td>{formatPercent(p.recall, COPY.evals.tiles.none)}</td>
                 <td>{formatEvalCost(p.costUsd, p.costUnknownCases, COPY.runs.unknown)}</td>
               </tr>
             ))}

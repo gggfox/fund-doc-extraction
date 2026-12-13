@@ -8,6 +8,19 @@ const noCrossLayer = (patterns) => ({
   "no-restricted-imports": ["error", { patterns }],
 });
 
+const LITERAL_TEXT = /[A-Za-z\u00C0-\u024F]/.source;
+
+const LITERAL_UI_TEXT = [
+  { selector: `JSXText[value=/${LITERAL_TEXT}/]`, message: "Do not write UI text in JSX. Add a key to the catalogs and read it from COPY in src/ui/copy.ts." },
+  { selector: `JSXElement > JSXExpressionContainer > :matches(Literal[value=/${LITERAL_TEXT}/], TemplateLiteral[expressions.length=0])`, message: "Do not write UI text in JSX. Add a key to the catalogs and read it from COPY in src/ui/copy.ts." },
+  {
+    selector: `JSXAttribute[name.name=/^(aria-label|aria-description|title|alt|placeholder)$/] > Literal[value=/${LITERAL_TEXT}/]`,
+    message: "Do not write UI text in an attribute. Add a key to the catalogs and read it from COPY in src/ui/copy.ts.",
+  },
+];
+
+const HARD_CODED_TEXT_ALLOW_LIST = ["src/ui/DocumentsPage.tsx", "src/ui/RunHistory.tsx", "src/ui/evals/EvalsPage.tsx"];
+
 export default tseslint.config(
   { ignores: ["dist", "coverage", "convex/_generated", "node_modules", "src/routeTree.gen.ts", ".output"] },
   js.configs.recommended,
@@ -108,6 +121,11 @@ export default tseslint.config(
         { paths: [{ name: "@playwright/test", importNames: ["test"], message: "Import test from e2e/auth.ts. Its fixture signs in the test user." }] },
       ],
     },
+  },
+  {
+    files: ["src/ui/**/*.tsx", "src/routes/**/*.tsx"],
+    ignores: HARD_CODED_TEXT_ALLOW_LIST,
+    rules: { "no-restricted-syntax": ["error", ...LITERAL_UI_TEXT] },
   },
   {
     files: ["src/lib/wideEvent.ts", "scripts/**", "tests/**", "e2e/stub/main.ts"],

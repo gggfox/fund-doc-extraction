@@ -129,4 +129,16 @@ describe("lint canaries", { timeout: 30_000 }, () => {
     const code = 'export const f = (p: any, t: string) => p.getByText(t);\n';
     expect(await rules(code, "e2e/smoke.spec.ts")).not.toContain("no-restricted-syntax");
   });
+
+  it("rejects literal UI text in JSX", async () => {
+    expect(await rules("export const A = () => <p>Hello there</p>;\n", "src/ui/Badge.tsx")).toContain("no-restricted-syntax");
+    expect(await rules('export const A = () => <p>{"Hello there"}</p>;\n', "src/ui/Badge.tsx")).toContain("no-restricted-syntax");
+    expect(await rules('export const A = () => <input aria-label="Name" />;\n', "src/routes/review.tsx")).toContain("no-restricted-syntax");
+  });
+
+  it("allows copy keys, symbols and the allow list in JSX", async () => {
+    expect(await rules('export const A = (p: { t: string }) => <p>{p.t}</p>;\n', "src/ui/Badge.tsx")).not.toContain("no-restricted-syntax");
+    expect(await rules("export const A = () => <span>-</span>;\n", "src/ui/Badge.tsx")).not.toContain("no-restricted-syntax");
+    expect(await rules("export const A = () => <p>Hello there</p>;\n", "src/ui/DocumentsPage.tsx")).not.toContain("no-restricted-syntax");
+  });
 });

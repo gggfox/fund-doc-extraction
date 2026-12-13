@@ -1,4 +1,7 @@
-export const COPY = {
+import { createCopy } from "./i18n/copyProxy";
+import { ES } from "./i18n/es";
+
+export const EN = {
   nav: { label: "Main", documents: "Documents", pipeline: "Pipeline", review: "Review queue", runs: "Runs", costs: "Cost", evals: "Evals", queue: "Job queue", settings: "Settings" },
   shell: {
     brand: "Document extraction",
@@ -6,6 +9,8 @@ export const COPY = {
     display: "Display",
     lightMode: "Light review mode",
     pauseMotion: "Pause motion",
+    language: "Language",
+    pageNotFound: "Page not found.",
   },
   docs: { unclassified: "Not classified", tabDocuments: "Documents" },
   auth: {
@@ -510,3 +515,9 @@ export const COPY = {
     ambiguous: "Ambiguous",
   },
 } as const;
+
+type Widen<T> = T extends (...args: never[]) => unknown ? T : T extends string ? string : { -readonly [K in keyof T]: Widen<T[K]> };
+
+export type Catalog = Widen<typeof EN>;
+
+export const COPY: Catalog = createCopy<Catalog>({ en: EN, es: ES });

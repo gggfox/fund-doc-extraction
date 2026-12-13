@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
 import { AuthGate, SignOutButton } from "../ui/AuthGate";
 import { getConvexClient } from "../ui/convexClient";
+import { COPY } from "../ui/copy";
+import { useLocale } from "../ui/i18n/locale";
 import { AppShell } from "../ui/kit/AppShell";
 import appCss from "../ui/styles/app.css?url";
 
@@ -18,10 +20,11 @@ export const Route = createRootRoute({
     links: [{ rel: "stylesheet", href: appCss }],
   }),
   component: RootComponent,
-  notFoundComponent: () => <p>Page not found.</p>,
+  notFoundComponent: () => <p>{COPY.shell.pageNotFound}</p>,
 });
 
 function RootComponent() {
+  useLocale();
   return (
     <RootDocument>
       <ConvexGate>
@@ -47,8 +50,9 @@ function ConvexGate({ children }: { children: ReactNode }) {
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
+  const locale = useLocale();
   return (
-    <html lang="en" data-mode="dark" data-motion="on">
+    <html lang={locale} data-mode="dark" data-motion="on">
       <head>
         <HeadContent />
       </head>

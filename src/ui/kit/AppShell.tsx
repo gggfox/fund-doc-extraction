@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { COPY } from "../copy";
+import { initLocale, LOCALE_NAME, LOCALES, setLocale, useLocale } from "../i18n/locale";
 import { Icon } from "./Icons";
 import { initPrefs, toggleMode, togglePaused, useMode, usePaused } from "./prefs";
 
-const LINKS = [
+const links = () =>
+  [
   { to: "/", label: COPY.nav.documents, exact: true },
   { to: "/pipeline", label: COPY.nav.pipeline, exact: false },
   { to: "/review", label: COPY.nav.review, exact: false },
@@ -13,10 +15,12 @@ const LINKS = [
   { to: "/evals", label: COPY.nav.evals, exact: false },
   { to: "/queue", label: COPY.nav.queue, exact: false },
   { to: "/settings", label: COPY.nav.settings, exact: false },
-] as const;
+  ] as const;
 
 export function AppShell({ children, tools }: { children: ReactNode; tools?: ReactNode }) {
   useEffect(initPrefs, []);
+  useEffect(initLocale, []);
+  const locale = useLocale();
   const mode = useMode();
   const paused = usePaused();
   return (
@@ -29,7 +33,7 @@ export function AppShell({ children, tools }: { children: ReactNode; tools?: Rea
           <span className="brand">{COPY.shell.brand}</span>
           <div className="dock">
             <nav aria-label={COPY.nav.label}>
-              {LINKS.map((l) => (
+              {links().map((l) => (
                 <Link key={l.to} to={l.to} activeOptions={{ exact: l.exact }}>
                   {l.label}
                 </Link>
@@ -44,12 +48,19 @@ export function AppShell({ children, tools }: { children: ReactNode; tools?: Rea
                 <Icon name={paused ? "play" : "pause"} />
                 <span className="tl">{COPY.shell.pauseMotion}</span>
               </button>
+              <div className="lang" role="group" aria-label={COPY.shell.language}>
+                {LOCALES.map((l) => (
+                  <button key={l} type="button" lang={l} aria-pressed={locale === l} onClick={() => setLocale(l)}>
+                    {LOCALE_NAME[l]}
+                  </button>
+                ))}
+              </div>
               {tools}
             </div>
           </div>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="wrap">
+      <main id="main" tabIndex={-1} className="wrap" key={locale}>
         {children}
       </main>
     </>

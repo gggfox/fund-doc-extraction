@@ -7,7 +7,6 @@ import { Panel } from "../kit/Panel";
 
 const M = COPY.evals.models;
 const R = COPY.evals.run;
-const NONE = COPY.evals.tiles.none;
 
 function Models({ row }: { row: ModelCompareRow }) {
   if (!row.models) return <span className="muted">{M.notRecorded}</span>;
@@ -48,9 +47,9 @@ export function ModelsPanel({ rows }: { rows: ModelCompareRow[] }) {
                   {R.layer[r.layer]}, {R.mode[r.mode].toLowerCase()} <span className="muted">{formatTime(r.startedAt)}</span>
                 </td>
                 <td>{r.runs}</td>
-                <td>{formatPercent(r.precision, NONE)}</td>
-                <td>{formatPercent(r.recall, NONE)}</td>
-                <td>{formatPercent(r.classifyAccuracy, NONE)}</td>
+                <td>{formatPercent(r.precision, COPY.evals.tiles.none)}</td>
+                <td>{formatPercent(r.recall, COPY.evals.tiles.none)}</td>
+                <td>{formatPercent(r.classifyAccuracy, COPY.evals.tiles.none)}</td>
                 <td>{formatEvalCost(r.costUsd, r.costUnknownCases, COPY.runs.unknown)}</td>
                 <td>{formatDuration(r.avgLatencyMs)}</td>
               </tr>

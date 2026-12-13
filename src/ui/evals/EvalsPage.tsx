@@ -15,7 +15,6 @@ import { ModelsPanel } from "./ModelsPanel";
 import { TrendPanel } from "./TrendPanel";
 
 const E = COPY.evals;
-const NONE = E.tiles.none;
 
 function RunMeta({ run }: { run: EvalOverview }) {
   const versions = Object.entries(run.schemaVersions).map(([k, v]) => `${k} v${v}`).join(", ");
@@ -35,12 +34,12 @@ function RunMeta({ run }: { run: EvalOverview }) {
 function Tiles({ run }: { run: EvalOverview }) {
   return (
     <div className="tiles">
-      <Tile hero label={E.tiles.precision} value={formatPercent(run.precision, NONE)}>
-        <span className="sub">{E.tiles.previous}: {formatPercent(run.previousPrecision, NONE)}</span>
+      <Tile hero label={E.tiles.precision} value={formatPercent(run.precision, E.tiles.none)}>
+        <span className="sub">{E.tiles.previous}: {formatPercent(run.previousPrecision, E.tiles.none)}</span>
         <span className="sub">{run.labels} {E.tiles.labels}</span>
       </Tile>
-      <Tile label={E.tiles.recall} value={formatPercent(run.recall, NONE)} />
-      <Tile label={E.tiles.classify} value={formatPercent(run.confusion?.accuracy ?? null, NONE)} />
+      <Tile label={E.tiles.recall} value={formatPercent(run.recall, E.tiles.none)} />
+      <Tile label={E.tiles.classify} value={formatPercent(run.confusion?.accuracy ?? null, E.tiles.none)} />
       <Tile label={E.tiles.cost} value={formatEvalCost(run.costUsd, run.costUnknownCases, COPY.runs.unknown)} />
       <Tile label={E.tiles.latency} value={formatDuration(run.avgLatencyMs)} />
     </div>

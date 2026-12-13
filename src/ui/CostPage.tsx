@@ -5,14 +5,14 @@ import { cachedShare, type CostRollup, type RollupRow } from "../lib/costRollup"
 import { costText, rollupView } from "../lib/costView";
 import { formatPercent } from "../lib/percent";
 import { COPY } from "./copy";
-import { formatDuration } from "./format";
+import { formatDuration, formatNumber } from "./format";
 import { Panel } from "./kit/Panel";
 import { TableBox } from "./kit/TableBox";
 import { Tile } from "./kit/Tile";
 
 const C = COPY.cost;
 
-const tokens = (r: RollupRow) => (r.promptTokens + r.completionTokens).toLocaleString("en-US");
+const tokens = (r: RollupRow) => formatNumber(r.promptTokens + r.completionTokens);
 const share = (r: RollupRow) => formatPercent(cachedShare(r), C.none);
 const latency = (r: RollupRow) => (r.avgLatencyMs === null ? C.none : formatDuration(r.avgLatencyMs));
 
