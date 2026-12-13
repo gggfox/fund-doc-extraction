@@ -1,6 +1,6 @@
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
 import { AuthGate, SignOutButton } from "../ui/AuthGate";
 import { getConvexClient } from "../ui/convexClient";
@@ -15,7 +15,7 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "color-scheme", content: "light dark" },
-      { title: "Document extraction" },
+      { title: COPY.shell.brand },
     ],
     links: [{ rel: "stylesheet", href: appCss }],
   }),
@@ -24,7 +24,10 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
-  useLocale();
+  const locale = useLocale();
+  useEffect(() => {
+    document.title = COPY.shell.brand;
+  }, [locale]);
   return (
     <RootDocument>
       <ConvexGate>

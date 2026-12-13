@@ -10,7 +10,7 @@ import { Badge } from "./Badge";
 import { COPY } from "./copy";
 import { ShortName } from "./kit/ShortName";
 import { FieldsTable } from "./FieldsTable";
-import { formatConfidence } from "./format";
+import { formatConfidence, formatUsd } from "./format";
 import { Panel } from "./kit/Panel";
 import { shapeClass } from "./kit/Shape";
 import { TableBox } from "./kit/TableBox";
@@ -123,7 +123,7 @@ function Summary({ job, confidence }: { job: Doc<"jobs">; confidence: string | n
         {job.formVariant && <span className="sub">{COPY.detail.formVariant} {job.formVariant}</span>}
       </Tile>
       <Tile label={COPY.detail.pages} value={job.pageCount ?? "-"} />
-      <Tile label={COPY.detail.cost} value={cost == null ? COPY.detail.unknown : `$${cost.toFixed(4)}`} />
+      <Tile label={COPY.detail.cost} value={cost == null ? COPY.detail.unknown : formatUsd(cost)} />
     </div>
   );
 }
