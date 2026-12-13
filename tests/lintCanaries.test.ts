@@ -139,6 +139,6 @@ describe("lint canaries", { timeout: 30_000 }, () => {
   it("allows copy keys, symbols and the allow list in JSX", async () => {
     expect(await rules('export const A = (p: { t: string }) => <p>{p.t}</p>;\n', "src/ui/Badge.tsx")).not.toContain("no-restricted-syntax");
     expect(await rules("export const A = () => <span>-</span>;\n", "src/ui/Badge.tsx")).not.toContain("no-restricted-syntax");
-    expect(await rules("export const A = () => <p>Hello there</p>;\n", "src/ui/DocumentsPage.tsx")).not.toContain("no-restricted-syntax");
+    expect(await rules("export const A = () => <p>Hello there</p>;\n", "src/ui/evals/EvalsPage.tsx")).not.toContain("no-restricted-syntax");
   });
 });

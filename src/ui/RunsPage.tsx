@@ -8,7 +8,7 @@ import { api } from "../../convex/_generated/api";
 import { ApprovalPanel } from "./ApprovalPanel";
 import { Badge } from "./Badge";
 import { COPY } from "./copy";
-import { formatTime } from "./format";
+import { formatTime, formatUsd } from "./format";
 import { Panel } from "./kit/Panel";
 import { ShortName } from "./kit/ShortName";
 import { TableBox } from "./kit/TableBox";
@@ -18,12 +18,12 @@ import { RunFilter, type RunFilterValue } from "./RunFilter";
 type Run = FunctionReturnType<typeof api.views.runs>[number];
 
 export function formatCost(costUsd: number | null): string {
-  return costUsd === null ? COPY.runs.unknown : `$${costUsd.toFixed(4)}`;
+  return costUsd === null ? COPY.runs.unknown : formatUsd(costUsd);
 }
 
 export function runsCostText(runs: { usage: { costUsd: number | null } }[]): string {
   const { costUsd, costUnknownCases } = sumCost(runs.map((r) => r.usage.costUsd));
-  return formatEvalCost(costUsd, costUnknownCases, COPY.runs.unknown);
+  return formatEvalCost(costUsd, costUnknownCases, COPY.runs.unknown, (n) => formatUsd(n));
 }
 
 function RunsTable({ runs }: { runs: Run[] }) {

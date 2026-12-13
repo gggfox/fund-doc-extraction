@@ -41,9 +41,14 @@ export function sumCost(costs: (number | null)[]): { costUsd: number | null; cos
   return { costUsd: known.length === 0 ? null : known.reduce((a, b) => a + b, 0), costUnknownCases: costs.length - known.length };
 }
 
-export function formatEvalCost(costUsd: number | null, unknownCases: number, unknownText: string): string {
+export function formatEvalCost(
+  costUsd: number | null,
+  unknownCases: number,
+  unknownText: string,
+  usd: (n: number) => string = (n) => "$" + n.toFixed(4),
+): string {
   if (costUsd === null) return unknownText;
-  const text = "$" + costUsd.toFixed(4);
+  const text = usd(costUsd);
   return unknownCases > 0 ? text + "+ (" + unknownCases + " " + unknownText + ")" : text;
 }
 

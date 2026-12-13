@@ -13,18 +13,18 @@ import { UploadPanel } from "./UploadPanel";
 export function DocumentsPage() {
   const jobs = useQuery(api.jobs.list);
   function content() {
-    if (jobs === undefined) return <p role="status">Loading...</p>;
-    if (jobs.length === 0) return <p>No documents yet. Upload a PDF to start.</p>;
+    if (jobs === undefined) return <p role="status">{COPY.docs.loading}</p>;
+    if (jobs.length === 0) return <p>{COPY.docs.empty}</p>;
     return (
       <div className="table-wrap">
         <table className="docs-table">
           <caption className="visually-hidden">{COPY.headings.documents}</caption>
           <thead>
             <tr>
-              <th scope="col">File</th>
-              <th scope="col">Status</th>
-              <th scope="col">Type</th>
-              <th scope="col">Created</th>
+              <th scope="col">{COPY.docs.file}</th>
+              <th scope="col">{COPY.docs.status}</th>
+              <th scope="col">{COPY.docs.type}</th>
+              <th scope="col">{COPY.docs.created}</th>
             </tr>
           </thead>
           <tbody>

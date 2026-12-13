@@ -1,10 +1,16 @@
 import { CONFIG } from "../config";
 import type { CostRollup, RollupRow } from "./costRollup";
 
-export function costText(row: Pick<RollupRow, "runs" | "costUsd" | "costUnknownRuns">): string {
-  if (row.runs > 0 && row.costUnknownRuns >= row.runs) return "unknown";
-  const sum = `$${row.costUsd.toFixed(4)}`;
-  return row.costUnknownRuns > 0 ? `${sum}+ (${row.costUnknownRuns} unknown)` : sum;
+export type CostLabels = {
+  unknown: string;
+  usd: (n: number) => string;
+  partial: (sum: string, unknownRuns: number) => string;
+};
+
+export function costText(row: Pick<RollupRow, "runs" | "costUsd" | "costUnknownRuns">, labels: CostLabels): string {
+  if (row.runs > 0 && row.costUnknownRuns >= row.runs) return labels.unknown;
+  const sum = labels.usd(row.costUsd);
+  return row.costUnknownRuns > 0 ? labels.partial(sum, row.costUnknownRuns) : sum;
 }
 
 export function rollupTotals(rows: RollupRow[]): RollupRow {
