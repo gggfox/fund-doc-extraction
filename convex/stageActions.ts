@@ -15,7 +15,7 @@ import { classifyStage, extractStage, verifyWithCrossCheck } from "../src/lib/st
 import type { ClassifyOut, EvidenceOut, ExtractOut, ParseOut, ScanOut, VerifyOut } from "../src/lib/stages/types";
 import { guardSummary, type GuardResult } from "../src/lib/guards";
 import { estimateTokens } from "../src/lib/tokens";
-import { instrument, posthogSink, type Enricher } from "../src/lib/wideEvent";
+import { instrument, posthogSink, verifyModelFields, type Enricher } from "../src/lib/wideEvent";
 import { schemaVersionOf } from "../src/config";
 import { CLASSIFY_PROMPT_VERSION } from "../src/lib/schemas/classify";
 import { promptVersionOf } from "../src/lib/versions";
@@ -259,6 +259,7 @@ export const verify = internalAction({
     await ctx.runMutation(internal.stages.setStage, { tenantId, jobId, stage: "verify" });
     const out = await verifyWithCrossCheck({ docType, doc: parseDoc(doc), context, ...(formVariant ? { variant: formVariant } : {}) }, pages, llmClient(), { used: job?.usage ?? ZERO_USAGE, settings });
     rec.guards.push(...out.guards);
+    enrich(verifyModelFields(settings.models.verify, out.crossCheck?.model ?? settings.models.verify));
     enrich({
       doc: { type: docType },
       validation: { issue_count: out.issues.length, issue_codes: [...new Set(out.issues.map((i) => i.code))] },

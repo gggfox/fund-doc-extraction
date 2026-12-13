@@ -92,7 +92,11 @@ export function cachedShare(u: { promptTokens: number; cachedTokens: number }): 
   return u.promptTokens === 0 ? null : u.cachedTokens / u.promptTokens;
 }
 
+export function runStartMs(stepStartedAts: number[]): number | null {
+  return stepStartedAts.length === 0 ? null : Math.min(...stepStartedAts);
+}
+
 export function runLatencyMs(stepStartedAts: number[], endMs: number): number | null {
-  if (stepStartedAts.length === 0) return null;
-  return Math.max(0, endMs - Math.min(...stepStartedAts));
+  const start = runStartMs(stepStartedAts);
+  return start === null ? null : Math.max(0, endMs - start);
 }

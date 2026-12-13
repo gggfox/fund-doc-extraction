@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cachedShare, rollupCosts, runLatencyMs, type RollupRun } from "../src/lib/costRollup";
+import { cachedShare, rollupCosts, runLatencyMs, runStartMs, type RollupRun } from "../src/lib/costRollup";
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 11, 12);
@@ -75,5 +75,14 @@ describe("runLatencyMs", () => {
   });
   it("never goes below zero", () => {
     expect(runLatencyMs([9000], 5500)).toBe(0);
+  });
+});
+
+describe("runStartMs", () => {
+  it("returns the earliest step start of the current run", () => {
+    expect(runStartMs([1000, 500, 2000])).toBe(500);
+  });
+  it("returns null without steps", () => {
+    expect(runStartMs([])).toBeNull();
   });
 });
