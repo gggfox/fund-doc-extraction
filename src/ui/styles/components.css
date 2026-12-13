@@ -83,7 +83,8 @@
   opacity: 0;
   overflow: hidden;
 }
-.scan-note { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+.scan-note { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 8px 0 0; max-width: none; font-size: 0.8125rem; }
+.scan-note .fname { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .job-grid {
   display: grid;
@@ -111,6 +112,14 @@
 .job .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); font: 500 0.75rem var(--font-m); }
 
 .table-wrap { overflow-x: auto; margin: 1rem 0; }
+.pbody > .table-wrap:first-child { margin-top: 0; }
+.pbody > .table-wrap:last-child { margin-bottom: 0; }
+.docs-table { table-layout: fixed; min-width: 560px; }
+.docs-table th:nth-child(1) { width: 44%; }
+.docs-table th:nth-child(2) { width: 18%; }
+.docs-table th:nth-child(3) { width: 14%; }
+.docs-table td, .docs-table tbody th { overflow: hidden; text-overflow: ellipsis; }
+.docs-table tbody th a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table { border-collapse: collapse; width: 100%; font-size: 0.9375rem; }
 th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
 thead th { font: 500 0.75rem var(--font-m); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }

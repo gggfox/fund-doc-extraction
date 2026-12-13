@@ -24,32 +24,34 @@ export function AppShell({ children, tools }: { children: ReactNode; tools?: Rea
       <a className="skip-link" href="#main">
         {COPY.shell.skip}
       </a>
-      <header className="site-header wrap">
-        <span className="brand">{COPY.shell.brand}</span>
+      <header className="site-header">
+        <div className="wrap topbar">
+          <span className="brand">{COPY.shell.brand}</span>
+          <div className="dock">
+            <nav aria-label={COPY.nav.label}>
+              {LINKS.map((l) => (
+                <Link key={l.to} to={l.to} activeOptions={{ exact: l.exact }}>
+                  {l.label}
+                </Link>
+              ))}
+            </nav>
+            <div className="tools" role="group" aria-label={COPY.shell.display}>
+              <button type="button" aria-pressed={mode === "light"} onClick={toggleMode}>
+                <Icon name={mode === "light" ? "sun" : "moon"} />
+                <span className="tl">{COPY.shell.lightMode}</span>
+              </button>
+              <button type="button" aria-pressed={paused} onClick={togglePaused}>
+                <Icon name={paused ? "play" : "pause"} />
+                <span className="tl">{COPY.shell.pauseMotion}</span>
+              </button>
+              {tools}
+            </div>
+          </div>
+        </div>
       </header>
       <main id="main" tabIndex={-1} className="wrap">
         {children}
       </main>
-      <div className="dock">
-        <nav aria-label={COPY.nav.label}>
-          {LINKS.map((l) => (
-            <Link key={l.to} to={l.to} activeOptions={{ exact: l.exact }}>
-              {l.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="tools" role="group" aria-label={COPY.shell.display}>
-          <button type="button" aria-pressed={mode === "light"} onClick={toggleMode}>
-            <Icon name={mode === "light" ? "sun" : "moon"} />
-            <span className="tl">{COPY.shell.lightMode}</span>
-          </button>
-          <button type="button" aria-pressed={paused} onClick={togglePaused}>
-            <Icon name={paused ? "play" : "pause"} />
-            <span className="tl">{COPY.shell.pauseMotion}</span>
-          </button>
-          {tools}
-        </div>
-      </div>
     </>
   );
 }

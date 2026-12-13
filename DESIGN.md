@@ -12,7 +12,7 @@ The tokens in `src/ui/styles/tokens.css` are the source of truth. This file mirr
 5. Every text pair holds 4.5:1. Every control border, focus ring and graph edge holds 3:1. `tests/designTokens.test.ts` measures both modes.
 6. Every screen works at 1440, 1024, 768 and 390 px. The page never scrolls sideways. A graph or table scrolls inside its own box.
 7. On a touch screen every control has a 44 by 44 px hit area.
-8. Motion respects `prefers-reduced-motion`. The dock has a "Pause motion" button for loops longer than five seconds (WCAG 2.2.2).
+8. Motion respects `prefers-reduced-motion`. The top bar has a "Pause motion" button for loops longer than five seconds (WCAG 2.2.2).
 9. Copy lives in `src/ui/copy.ts`. Components hold no screen text.
 10. Show one thinking orb at a time: the running step of the selected document.
 
