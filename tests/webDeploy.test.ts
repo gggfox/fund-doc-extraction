@@ -11,12 +11,21 @@ let dir = "";
 const fakeCurl = `#!/usr/bin/env bash
 args="$*"
 echo "$args" >> "$FAKE_DIR/calls"
+out=/dev/stdout
+prev=""
+for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
+emit() { printf '%s' "$1" > "$out"; printf '%s' "$2"; }
 case "$args" in
   *deployment.all*)
+    case "$FAKE_ALL" in
+      timeout) echo "curl: (28) Connection timed out" >&2; printf '000'; exit 28 ;;
+      401) emit '{"message":"Unauthorized"}' 401; exit 0 ;;
+      object) emit '{"data":[]}' 200; exit 0 ;;
+    esac
     n=$(cat "$FAKE_DIR/count" 2>/dev/null || echo 0); echo $((n + 1)) > "$FAKE_DIR/count"
     old='{"deploymentId":"old","description":"Commit: ${sha}","status":"error"}'
-    if [ "$n" = 0 ]; then echo "[$old]"; else echo "[$old,{\\"deploymentId\\":\\"new\\",\\"description\\":\\"Commit: ${sha}\\",\\"status\\":\\"$FAKE_STATUS\\"}]"; fi ;;
-  *application.deploy*) cat >/dev/null ;;
+    if [ "$n" = 0 ]; then emit "[$old]" 200; else emit "[$old,{\\"deploymentId\\":\\"new\\",\\"description\\":\\"Commit: ${sha}\\",\\"status\\":\\"$FAKE_STATUS\\"}]" 200; fi ;;
+  *application.deploy*) emit '{}' 200 ;;
   *healthz*) printf '%s' "$FAKE_HEALTH" ;;
   *) exit 7 ;;
 esac
@@ -37,6 +46,7 @@ function run(env: Record<string, string>) {
       TIMEOUT_SECONDS: "5",
       FAKE_STATUS: "done",
       FAKE_HEALTH: "200",
+      FAKE_ALL: "",
       ...env,
     },
   });
@@ -70,6 +80,27 @@ describe("dokploy-web-deploy.sh", () => {
     const done = run({ FAKE_HEALTH: "526", TIMEOUT_SECONDS: "1" });
     expect(done.status).toBe(1);
     expect(done.stdout).toMatch(/returns 526, not 200/);
+  });
+
+  it("says that Dokploy did not answer when the connection times out", () => {
+    const done = run({ FAKE_ALL: "timeout" });
+    expect(done.status).toBe(1);
+    expect(done.stderr).toContain("did not answer (curl exit 28)");
+    expect(done.stdout).not.toContain("DOKPLOY_API_KEY");
+    expect(readFileSync(join(dir, "calls"), "utf8")).not.toMatch(/application\.deploy/);
+  });
+
+  it("names the HTTP status and the key when Dokploy refuses the key", () => {
+    const done = run({ FAKE_ALL: "401" });
+    expect(done.status).toBe(1);
+    expect(done.stderr).toContain("HTTP 401. Dokploy refused DOKPLOY_API_KEY.");
+    expect(done.stderr).not.toContain("test-key");
+  });
+
+  it("fails as a bad answer, not a failed request, when deployment.all is not a list", () => {
+    const done = run({ FAKE_ALL: "object" });
+    expect(done.status).toBe(1);
+    expect(done.stdout).toContain("did not return a list of deployments");
   });
 
   it("refuses the shared Docling app", () => {

@@ -18,21 +18,44 @@ if ! [[ "$WEB_HEALTH_URL" =~ ^https://[^/]+/healthz$ ]]; then
 fi
 
 headers="$(umask 077 && mktemp "${RUNNER_TEMP:-/tmp}/dokploy.XXXXXX")"
-trap 'rm -f "$headers"' EXIT
 printf 'x-api-key: %s\n' "$DOKPLOY_API_KEY" >"$headers"
 
-deployments() {
-  curl -fsS --max-time 30 --retry 3 -H @"$headers" --get --data-urlencode "applicationId=$DOKPLOY_WEB_APP_ID" "$api/deployment.all"
+body="$(umask 077 && mktemp "${RUNNER_TEMP:-/tmp}/dokploy-body.XXXXXX")"
+trap 'rm -f "$headers" "$body"' EXIT
+
+# curl -f hides the HTTP status, so the error names the real failure: no connection, a bad key or a bad app ID.
+dokploy() {
+  local name="$1" code rc=0
+  shift
+  code="$(curl -sS --connect-timeout 10 --max-time 30 --retry 8 --retry-delay 15 --retry-max-time 240 --retry-connrefused \
+    -o "$body" -w '%{http_code}' -H @"$headers" "$@" "$api/$name")" || rc=$?
+  [ "$rc" = 0 ] && [[ "$code" = 2?? ]] && return 0
+  if [ "$rc" != 0 ] && [[ "$code" != [1-5]?? ]]; then
+    echo "$name: Dokploy at $api did not answer (curl exit $rc). Check that the runner reaches the server." >&2
+  elif [ "$code" = 401 ] || [ "$code" = 403 ]; then
+    echo "$name: HTTP $code. Dokploy refused DOKPLOY_API_KEY." >&2
+  else
+    echo "$name: HTTP $code: $(head -c 200 "$body" | tr -d '\r\n')" >&2
+  fi
+  return 1
 }
 
-before="$(deployments | jq -c '[.[].deploymentId]')" || {
-  echo "::error title=Dokploy::deployment.all failed. Check DOKPLOY_API_KEY and DOKPLOY_WEB_APP_ID. Nothing was deployed."
+deployments() {
+  dokploy deployment.all --get --data-urlencode "applicationId=$DOKPLOY_WEB_APP_ID" && cat "$body"
+}
+
+list="$(deployments)" || {
+  echo "::error title=Dokploy::deployment.all failed. The line above gives the reason. Nothing was deployed."
+  exit 1
+}
+before="$(jq -c '[.[].deploymentId]' <<<"$list")" || {
+  echo "::error title=Dokploy::deployment.all did not return a list of deployments. Nothing was deployed."
   exit 1
 }
 
-jq -nc --arg id "$DOKPLOY_WEB_APP_ID" '{applicationId: $id}' |
-  curl -fsS --max-time 30 -o /dev/null -H @"$headers" -H 'content-type: application/json' --data @- "$api/application.deploy" || {
-  echo "::error title=Dokploy::application.deploy failed. The branch moved, but the web app did not deploy."
+dokploy application.deploy -H 'content-type: application/json' \
+  --data "$(jq -nc --arg id "$DOKPLOY_WEB_APP_ID" '{applicationId: $id}')" || {
+  echo "::error title=Dokploy::application.deploy failed. The line above gives the reason. The branch moved, but the web app did not deploy."
   exit 1
 }
 echo "Dokploy queued a deploy of the web app for $DEPLOY_SHA."
