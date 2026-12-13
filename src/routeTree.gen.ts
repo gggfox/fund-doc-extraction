@@ -14,6 +14,7 @@ import { Route as CompareRouteImport } from './routes/compare'
 import { Route as CostsRouteImport } from './routes/costs'
 import { Route as EvalsRouteImport } from './routes/evals'
 import { Route as PipelineRouteImport } from './routes/pipeline'
+import { Route as ProtoLogsRouteImport } from './routes/proto-logs'
 import { Route as QueueRouteImport } from './routes/queue'
 import { Route as ReviewRouteImport } from './routes/review'
 import { Route as RunsRouteImport } from './routes/runs'
@@ -43,6 +44,11 @@ const EvalsRoute = EvalsRouteImport.update({
 const PipelineRoute = PipelineRouteImport.update({
   id: '/pipeline',
   path: '/pipeline',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProtoLogsRoute = ProtoLogsRouteImport.update({
+  id: '/proto-logs',
+  path: '/proto-logs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const QueueRoute = QueueRouteImport.update({
@@ -77,6 +83,7 @@ export interface FileRoutesByFullPath {
   '/costs': typeof CostsRoute
   '/evals': typeof EvalsRoute
   '/pipeline': typeof PipelineRoute
+  '/proto-logs': typeof ProtoLogsRoute
   '/queue': typeof QueueRoute
   '/review': typeof ReviewRoute
   '/runs': typeof RunsRoute
@@ -89,6 +96,7 @@ export interface FileRoutesByTo {
   '/costs': typeof CostsRoute
   '/evals': typeof EvalsRoute
   '/pipeline': typeof PipelineRoute
+  '/proto-logs': typeof ProtoLogsRoute
   '/queue': typeof QueueRoute
   '/review': typeof ReviewRoute
   '/runs': typeof RunsRoute
@@ -102,6 +110,7 @@ export interface FileRoutesById {
   '/costs': typeof CostsRoute
   '/evals': typeof EvalsRoute
   '/pipeline': typeof PipelineRoute
+  '/proto-logs': typeof ProtoLogsRoute
   '/queue': typeof QueueRoute
   '/review': typeof ReviewRoute
   '/runs': typeof RunsRoute
@@ -116,6 +125,7 @@ export interface FileRouteTypes {
     | '/costs'
     | '/evals'
     | '/pipeline'
+    | '/proto-logs'
     | '/queue'
     | '/review'
     | '/runs'
@@ -128,6 +138,7 @@ export interface FileRouteTypes {
     | '/costs'
     | '/evals'
     | '/pipeline'
+    | '/proto-logs'
     | '/queue'
     | '/review'
     | '/runs'
@@ -140,6 +151,7 @@ export interface FileRouteTypes {
     | '/costs'
     | '/evals'
     | '/pipeline'
+    | '/proto-logs'
     | '/queue'
     | '/review'
     | '/runs'
@@ -153,6 +165,7 @@ export interface RootRouteChildren {
   CostsRoute: typeof CostsRoute
   EvalsRoute: typeof EvalsRoute
   PipelineRoute: typeof PipelineRoute
+  ProtoLogsRoute: typeof ProtoLogsRoute
   QueueRoute: typeof QueueRoute
   ReviewRoute: typeof ReviewRoute
   RunsRoute: typeof RunsRoute
@@ -195,6 +208,13 @@ declare module '@tanstack/react-router' {
       path: '/pipeline'
       fullPath: '/pipeline'
       preLoaderRoute: typeof PipelineRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/proto-logs': {
+      id: '/proto-logs'
+      path: '/proto-logs'
+      fullPath: '/proto-logs'
+      preLoaderRoute: typeof ProtoLogsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/queue': {
@@ -241,6 +261,7 @@ const rootRouteChildren: RootRouteChildren = {
   CostsRoute: CostsRoute,
   EvalsRoute: EvalsRoute,
   PipelineRoute: PipelineRoute,
+  ProtoLogsRoute: ProtoLogsRoute,
   QueueRoute: QueueRoute,
   ReviewRoute: ReviewRoute,
   RunsRoute: RunsRoute,
