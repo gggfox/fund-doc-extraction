@@ -26,6 +26,7 @@ import { reprocessJob } from "./reprocess";
 import { vBlock, vFormVariant, vPageRange, vTable } from "./schema";
 import { startProcessing } from "./workflow";
 import { NO_WORKFLOW, beginStep, endStep, failRunningSteps } from "./progress";
+import { errorCodeOf } from "../src/lib/scanFault";
 import { readModelSettings } from "./modelConfig";
 import type { ModelSet } from "../src/lib/modelConfig";
 
@@ -64,7 +65,7 @@ export const ingest = tenantInternalMutation({
     if (meta.contentType !== "application/pdf") throw new Error("Only PDF files are allowed.");
     enrich({ doc: { size_bytes: meta.size }, queue: queueDepthFields(await activeSummary(ctx)) });
     await sendDocEvent(ctx, jobId, { type: "INGESTED" });
-    await ctx.db.patch(jobId, { stage: "ingest", error: undefined });
+    await ctx.db.patch(jobId, { stage: "ingest", error: undefined, errorCode: undefined });
   }),
 });
 
@@ -369,6 +370,14 @@ export const evaluate = tenantInternalMutation({
   }),
 });
 
+async function scanErrorCode(ctx: TenantMutationCtx, job: Doc<"jobs">): Promise<string | undefined> {
+  const rows = await ctx.db
+    .query("stepRuns")
+    .withIndex("by_tenant_job_step", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", job._id).eq("workflowId", job.workflowId ?? NO_WORKFLOW).eq("step", "scan"))
+    .take(1);
+  return rows[0]?.errorCode;
+}
+
 export const markFailed = tenantInternalMutation({
   args: { jobId: v.id("jobs"), error: v.string() },
   handler: async (ctx, { jobId, error }) => {
@@ -378,7 +387,8 @@ export const markFailed = tenantInternalMutation({
     const next = held ? "QUARANTINE" : "FAIL";
     if (job && canDocEvent(job.status, { type: next })) await sendDocEvent(ctx, jobId, { type: next });
     const text = held ? "Quarantined: the malware scanner was unavailable." : error;
-    await ctx.db.patch(jobId, { error: text.slice(0, CONFIG.limits.eventErrorChars) });
+    const errorCode = held ? (errorCodeOf(error) ?? (await scanErrorCode(ctx, job))) : undefined;
+    await ctx.db.patch(jobId, { error: text.slice(0, CONFIG.limits.eventErrorChars), ...(errorCode ? { errorCode } : {}) });
     await failRunningSteps(ctx, jobId, error);
     const event = buildEvent(
       {

@@ -27,12 +27,17 @@ import type { Id } from "./_generated/dataModel";
 import { internalAction, type ActionCtx } from "./_generated/server";
 import { convexEnv } from "./env";
 import { fromWire } from "../src/lib/modelConfig";
+import { errorCodeOf } from "../src/lib/scanFault";
 import { isRecord } from "../src/lib/isRecord";
 import { vExtractableDocType, vFormVariant } from "./schema";
 
 type Rec = { guards: GuardResult[]; model?: string; promptVersion?: string; contextPath?: string; usage?: LlmUsage };
 
 type JobScope = { tenantId: Id<"tenants">; jobId: Id<"jobs"> };
+
+const CHECKPOINT_STAGES: readonly Stage[] = ["parse", "classify", "extract"];
+
+const isCheckpoint = (name: Stage, out: unknown) => CHECKPOINT_STAGES.includes(name) && isRecord(out) && out["ok"] !== false;
 
 async function step<T>(
   ctx: ActionCtx,
@@ -63,11 +68,13 @@ async function step<T>(
       ...(rec.promptVersion ? { promptVersion: rec.promptVersion } : {}),
       ...(rec.contextPath ? { contextPath: rec.contextPath } : {}),
       ...(rec.usage ? { usage: rec.usage } : {}),
+      ...(isCheckpoint(name, out) ? { checkpoint: out } : {}),
     });
     return out;
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
-    await ctx.runMutation(internal.progress.finishStep, { tenantId, stepRunId, outcome: "failed", error }).catch(() => undefined);
+    const errorCode = errorCodeOf(error);
+    await ctx.runMutation(internal.progress.finishStep, { tenantId, stepRunId, outcome: "failed", error, ...(errorCode ? { errorCode } : {}) }).catch(() => undefined);
     throw e;
   }
 }

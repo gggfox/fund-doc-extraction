@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
+import { canRescan } from "../src/lib/scanFault";
 import { memberMutation, memberQuery } from "./lib/guard";
 import { reprocessJob } from "./reprocess";
 import { startProcessing } from "./workflow";
@@ -33,7 +34,7 @@ export const register = memberMutation({
     if (existing) {
       await ctx.storage.delete(storageId);
       await ctx.db.patch(existing._id, { dedupeHits: (existing.dedupeHits ?? 0) + 1 });
-      return { jobId: existing._id, deduped: true };
+      return { jobId: existing._id, deduped: true, rescannable: canRescan(existing.status) };
     }
     const jobId = await ctx.db.insert("jobs", {
       tenantId: ctx.tenantId,
@@ -44,7 +45,7 @@ export const register = memberMutation({
       ...(parentDocumentId ? { parentDocumentId } : {}),
     });
     await startProcessing(ctx, jobId);
-    return { jobId, deduped: false };
+    return { jobId, deduped: false, rescannable: false };
   },
 });
 

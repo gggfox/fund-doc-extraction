@@ -168,6 +168,7 @@ export default defineSchema({
     packetStatus: v.optional(vPacketStatus),
     usage: v.optional(vUsage),
     error: v.optional(v.string()),
+    errorCode: v.optional(v.string()),
     docType: v.optional(v.string()),
     classification: v.optional(v.any()),
     fields: v.optional(v.any()),
@@ -256,6 +257,9 @@ export default defineSchema({
     contextPath: v.optional(v.string()),
     usage: v.optional(vUsage),
     error: v.optional(v.string()),
+    errorCode: v.optional(v.string()),
+    checkpoint: v.optional(v.any()),
+    resumed: v.optional(v.boolean()),
   }).index("by_tenant_job_step", ["tenantId", "jobId", "workflowId", "step"]),
 
   referenceNodes: defineTable({

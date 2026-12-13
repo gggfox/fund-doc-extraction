@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { useState } from "react";
 import { ClassificationSchema, parseIssues, type Evidence } from "../lib/types";
+import { canRescan } from "../lib/scanFault";
 import { collectFields } from "../lib/verify";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
@@ -15,6 +16,7 @@ import { TableBox } from "./kit/TableBox";
 import { Tile } from "./kit/Tile";
 import { PageView } from "./PageView";
 import { ReferenceGraph } from "./ReferenceGraph";
+import { RetryButton } from "./RetryButton";
 import { RunHistory } from "./RunHistory";
 
 function classificationOf(raw: unknown) {
@@ -44,6 +46,7 @@ export function DocumentDetailPage({ jobId }: { jobId: Id<"jobs"> }) {
       <h1>{job.filename}</h1>
       <div className="row actions">
         <Link className={shapeClass("cut", true, "btn")} to="/pipeline" search={{ job: job._id }}>{COPY.detail.pipeline}</Link>
+        {canRescan(job.status) && <RetryButton jobId={job._id} filename={job.filename} rescan />}
         {job.status === "needs_review" && <Link className={shapeClass("cut", true, "btn primary")} to="/review">{COPY.detail.review}</Link>}
       </div>
       <Summary job={job} confidence={classification ? formatConfidence(classification.confidence) : null} />

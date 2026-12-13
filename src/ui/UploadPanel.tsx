@@ -3,11 +3,13 @@ import { useMachine } from "@xstate/react";
 import { useId, useMemo, useRef } from "react";
 import { fromPromise } from "xstate";
 import { z } from "zod";
+import { canRescan, statusKey } from "../lib/scanFault";
 import { uploadMachine, type UploadError } from "../lib/uploadMachine";
 import { api } from "../../convex/_generated/api";
 import { COPY } from "./copy";
 import { isJobId, isStorageId } from "./ids";
 import { Badge } from "./Badge";
+import { RetryButton } from "./RetryButton";
 import { Icon } from "./kit/Icons";
 import { Shape, shapeClass } from "./kit/Shape";
 
@@ -24,20 +26,21 @@ function errorText(error: UploadError): string {
   }
 }
 
-function scanText(status: string): string {
+function scanText(status: string, errorCode: string | undefined): string {
   const notes: Record<string, string> = COPY.upload.scanNote;
-  return notes[status] ?? COPY.upload.scanNote.clear;
+  return notes[statusKey(status, errorCode)] ?? COPY.upload.scanNote.clear;
 }
 
 function ScanNote({ jobId, deduped }: { jobId: string; deduped: boolean }) {
   const job = useQuery(api.jobs.get, isJobId(jobId) ? { jobId } : "skip");
   if (!job) return null;
   return (
-    <p className="scan-note" role="status">
+    <div className="scan-note" role="status">
       <span className="fname" title={job.filename}>{job.filename}</span>
-      <Badge value={job.status} />
-      <span className="muted">{deduped ? COPY.upload.deduped : scanText(job.status)}</span>
-    </p>
+      <Badge value={job.status} errorCode={job.errorCode} />
+      <span className="muted">{deduped && !canRescan(job.status) ? COPY.upload.deduped : scanText(job.status, job.errorCode)}</span>
+      {canRescan(job.status) && <RetryButton jobId={job._id} filename={job.filename} rescan />}
+    </div>
   );
 }
 
