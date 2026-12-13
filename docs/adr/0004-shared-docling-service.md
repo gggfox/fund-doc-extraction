@@ -21,8 +21,8 @@ flowchart LR
 
 1. One Dokploy app `docling` (applicationId `0-Mcn2T2X25jU52ByLVCE`) in the Dokploy project `shared-tools`. It has `APP_ENV=shared`.
 2. Dokploy runs the image by digest: `ghcr.io/gggfox/fund-doc-extraction-docling@sha256:<digest>`.
-3. Each Convex deployment has its own `DOCLING_URL` and `DOCLING_TOKEN`. All of them point at the shared service and use the same token.
-4. One token, because the service reads one `DOCLING_TOKEN` (`services/docling/app/settings.py`). A token list needs a code change and a new image. #134 adds one token for each caller.
+3. Each Convex deployment has its own `DOCLING_URL` and `DOCLING_TOKEN`. All of them point at the shared service.
+4. Each caller has its own token (#134). See "Callers".
 5. `promote-staging.yml` and `release.yml` deploy Convex and the web app (ADR 0003). They do not build, deploy or check Docling. `dokploy-web-deploy.sh` refuses the Docling app.
 6. `.github/workflows/docling-image.yml` updates the service. The owner starts it by hand from `main`. It runs in the Environment `production`, so the owner approves it. It builds the image (or reuses `sha-<commit>`), pins the digest, deploys it and waits until `/health` reports the commit, `env: shared` and `ready: true`.
 7. `DOKPLOY_APP_ID` and `DOCLING_HEALTH_URL` are in the Environment `production` only. `DOKPLOY_API_KEY` is also in `staging`, for the web deploy.
@@ -33,7 +33,18 @@ flowchart LR
 | --- | --- | --- |
 | Parses that run at the same time | 1 | `asyncio.Semaphore(1)`, `services/docling/app/main.py` |
 | Requests in the queue, with the running one | 3 (`DOCLING_MAX_QUEUED`) | then HTTP 503 with `Retry-After` |
-| Limit for each caller | none | #134 |
+| Requests of one caller in the queue, with its running one | 2 (`DOCLING_MAX_QUEUED_PER_CALLER`, or `:max_queued` in its `DOCLING_CALLERS` entry) | then HTTP 429 with `Retry-After` |
+
+The service checks the global limit first, then the caller limit. A value below 1 stops the service at start. No limit is "unlimited".
+
+### Callers (#134)
+
+1. `DOCLING_CALLERS` in the Dokploy app `docling` lists the callers: `name:sha256(token)[:max_queued],...`. The format is the same as `SCANNER_KEYS` in `Garzafox/shared-tools`.
+2. The service finds the caller from the token hash only. It compares each hash in constant time.
+3. A client can send `X-Docling-Caller: <name>`. If the name is not the name of its token, the service returns 403.
+4. Each `/parse` request writes one JSON log line: `caller`, `status`, `rejected`, `queue_depth`, `caller_queue_depth`, `pages`, `scanned`, `bytes`, `ms`. The line never has a token or a hash.
+5. Migration: `DOCLING_TOKEN` stays as the caller `legacy`, with the global limit as its limit. A deploy before the new tokens changes nothing for the old token.
+6. Removal: when each Convex deployment has its own token, delete `DOCLING_TOKEN` from the Dokploy app. Then open an issue to delete `Settings.token` and `LEGACY_CALLER` in `services/docling/app/settings.py`.
 
 ## Alternatives
 
@@ -45,6 +56,6 @@ flowchart LR
 
 1. Easier: one app, one token and one image to look after.
 2. Harder: staging and production use the same Docling image. An image update affects both at once. The owner approves each update.
-3. Risk: staging or a preview can fill the queue, and production then gets 503. The pipeline retries a parse. #134 adds a limit for each caller.
-4. Token rotation: set the new token in Dokploy and in each Convex deployment at the same time.
+3. Risk: staging or a preview can fill the global queue, and production then gets 503. The limit for each caller (#134) makes this less likely. The pipeline retries 429 and 503.
+4. Token rotation: add the new hash to `DOCLING_CALLERS` under a new name, set the new token in Convex, then delete the old entry.
 5. Rollback: start `docling-image.yml` from an older commit of `main`, or set the previous digest in Dokploy by hand.
