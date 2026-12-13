@@ -5,7 +5,8 @@ import { canRescan } from "../lib/scanFault";
 import { Badge } from "./Badge";
 import { COPY } from "./copy";
 import { formatTime } from "./format";
-import { Panel } from "./kit/Panel";
+import { ShortName } from "./kit/ShortName";
+import { TabbedPanel } from "./kit/TabbedPanel";
 import { RetryButton } from "./RetryButton";
 import { UploadPanel } from "./UploadPanel";
 
@@ -30,7 +31,7 @@ export function DocumentsPage() {
             {jobs.map((j) => (
               <tr key={j._id}>
                 <th scope="row">
-                  <Link to="/documents/$id" params={{ id: j._id }} title={j.filename}>{j.filename}</Link>
+                  <Link to="/documents/$id" params={{ id: j._id }} title={j.filename}><ShortName name={j.filename} /></Link>
                 </th>
                 <td>
                   <Badge value={j.status} errorCode={j.errorCode} />
@@ -48,12 +49,13 @@ export function DocumentsPage() {
   return (
     <>
       <h1>{COPY.headings.documents}</h1>
-      <div className="stack">
-        <Panel title={COPY.upload.panel}>
-          <UploadPanel />
-        </Panel>
-        <Panel title={COPY.headings.documents}>{content()}</Panel>
-      </div>
+      <TabbedPanel
+        label={COPY.headings.documents}
+        tabs={[
+          { id: "documents", label: COPY.docs.tabDocuments, content: content() },
+          { id: "upload", label: COPY.upload.panel, content: <UploadPanel /> },
+        ]}
+      />
     </>
   );
 }

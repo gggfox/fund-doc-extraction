@@ -12,7 +12,7 @@ export const EN = {
     language: "Language",
     pageNotFound: "Page not found.",
   },
-  docs: { unclassified: "Not classified" },
+  docs: { unclassified: "Not classified", tabDocuments: "Documents" },
   auth: {
     title: "Sign in",
     lede: "This app holds fund documents. Sign in with your GitHub account to continue.",

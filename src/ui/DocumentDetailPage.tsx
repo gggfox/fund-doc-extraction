@@ -8,6 +8,7 @@ import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { Badge } from "./Badge";
 import { COPY } from "./copy";
+import { ShortName } from "./kit/ShortName";
 import { FieldsTable } from "./FieldsTable";
 import { formatConfidence } from "./format";
 import { Panel } from "./kit/Panel";
@@ -41,9 +42,9 @@ export function DocumentDetailPage({ jobId }: { jobId: Id<"jobs"> }) {
       <nav aria-label={COPY.detail.breadcrumb} className="crumbs">
         <Link to="/">{COPY.detail.documents}</Link>
         <span aria-hidden="true">/</span>
-        <span aria-current="page">{job.filename}</span>
+        <span aria-current="page"><ShortName name={job.filename} /></span>
       </nav>
-      <h1>{job.filename}</h1>
+      <h1><ShortName name={job.filename} /></h1>
       <div className="row actions">
         <Link className={shapeClass("cut", true, "btn")} to="/pipeline" search={{ job: job._id }}>{COPY.detail.pipeline}</Link>
         {canRescan(job.status) && <RetryButton jobId={job._id} filename={job.filename} rescan />}

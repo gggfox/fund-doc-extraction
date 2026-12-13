@@ -10,6 +10,7 @@ import { Badge } from "./Badge";
 import { COPY } from "./copy";
 import { formatTime } from "./format";
 import { Panel } from "./kit/Panel";
+import { ShortName } from "./kit/ShortName";
 import { TableBox } from "./kit/TableBox";
 import { Tile } from "./kit/Tile";
 import { RunFilter, type RunFilterValue } from "./RunFilter";
@@ -28,7 +29,7 @@ export function runsCostText(runs: { usage: { costUsd: number | null } }[]): str
 function RunsTable({ runs }: { runs: Run[] }) {
   return (
     <TableBox label={COPY.runs.tableHelp}>
-      <table>
+      <table className="runs-table">
         <caption className="visually-hidden">{COPY.runs.panel}</caption>
         <thead>
           <tr>
@@ -39,15 +40,15 @@ function RunsTable({ runs }: { runs: Run[] }) {
             <th scope="col">{COPY.runs.prompt}</th>
             <th scope="col">{COPY.runs.schema}</th>
             <th scope="col">{COPY.runs.models}</th>
-            <th scope="col">{COPY.runs.issues}</th>
-            <th scope="col">{COPY.runs.cost}</th>
+            <th scope="col" className="num">{COPY.runs.issues}</th>
+            <th scope="col" className="num">{COPY.runs.cost}</th>
           </tr>
         </thead>
         <tbody>
           {runs.map((r) => (
             <tr key={r._id}>
               <th scope="row">
-                <Link to="/documents/$id" params={{ id: r.jobId }}>{r.filename}</Link>
+                <Link to="/documents/$id" params={{ id: r.jobId }} title={r.filename}><ShortName name={r.filename} /></Link>
               </th>
               <td>{formatTime(r._creationTime)}</td>
               <td><Badge value={r.status} /></td>
@@ -55,8 +56,8 @@ function RunsTable({ runs }: { runs: Run[] }) {
               <td><code>{r.promptVersion}</code></td>
               <td><code>{r.schemaVersion}</code></td>
               <td className="models"><code>{r.models.classify}</code><code>{r.models.extract}</code></td>
-              <td>{r.issueCount}</td>
-              <td title={r.usage.costNote}>{formatCost(r.usage.costUsd)}</td>
+              <td className="num">{r.issueCount}</td>
+              <td className="num" title={r.usage.costNote}>{formatCost(r.usage.costUsd)}</td>
             </tr>
           ))}
         </tbody>
