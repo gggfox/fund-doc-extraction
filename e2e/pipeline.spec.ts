@@ -78,3 +78,16 @@ for (const mode of ["dark", "light"] as const) {
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
   });
 }
+
+for (const width of WIDTHS) {
+  test(`the tiles above the pipeline have one height in each row at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/pipeline");
+    const tiles = page.locator(".tiles.pipeline-tiles > .tile");
+    await expect(tiles).toHaveCount(5);
+    const boxes = await tiles.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), height: Math.round(r.height) })));
+    const rows = new Map<number, Set<number>>();
+    for (const b of boxes) rows.set(b.top, (rows.get(b.top) ?? new Set<number>()).add(b.height));
+    for (const heights of rows.values()) expect(heights.size).toBe(1);
+  });
+}
