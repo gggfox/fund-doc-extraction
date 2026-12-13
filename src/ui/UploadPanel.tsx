@@ -33,11 +33,11 @@ function ScanNote({ jobId, deduped }: { jobId: string; deduped: boolean }) {
   const job = useQuery(api.jobs.get, isJobId(jobId) ? { jobId } : "skip");
   if (!job) return null;
   return (
-    <div className="scan-note" role="status">
-      <span className="lab">{job.filename}</span>
+    <p className="scan-note" role="status">
+      <span className="fname" title={job.filename}>{job.filename}</span>
       <Badge value={job.status} />
       <span className="muted">{deduped ? COPY.upload.deduped : scanText(job.status)}</span>
-    </div>
+    </p>
   );
 }
 

@@ -161,3 +161,30 @@ html[data-motion="off"] .react-flow__edge-path.trace.run { animation: none; }
 .refkey.subject-to::before { border-color: var(--accent); }
 .refkey.overrides::before { border-color: var(--bad); }
 .reftext { white-space: pre-wrap; max-height: 280px; overflow: auto; }
+
+.react-flow__node { pointer-events: all !important; }
+.react-flow__node:hover,
+.react-flow__node:focus-visible { z-index: 20 !important; }
+.tip {
+  position: absolute;
+  inset: 0;
+  width: 188px;
+  height: 112px;
+  margin: 0;
+  padding: 8px 12px 8px 16px;
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  font: 500 0.6875rem/1.35 var(--font-m);
+  color: var(--text);
+  text-align: left;
+  pointer-events: none;
+}
+.tip.shape { --c: var(--cs); --stroke: var(--accent); --fill: var(--surface-2); }
+.tip div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+.tip dt { color: var(--muted); }
+.tip dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tip .bad dd { color: var(--bad); }
+.react-flow__node:hover .tip,
+.react-flow__node:focus-visible .tip { display: flex; }

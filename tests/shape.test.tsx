@@ -84,6 +84,8 @@ describe("nodeLabel", () => {
       status: "waiting",
       attempts: 2,
       retries: 1,
+      startedAt: null,
+      finishedAt: null,
       durationMs: null,
       costUsd: null,
       model: null,
