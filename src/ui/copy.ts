@@ -7,6 +7,7 @@ export const COPY = {
     lightMode: "Light review mode",
     pauseMotion: "Pause motion",
   },
+  docs: { unclassified: "Not classified" },
   auth: {
     title: "Sign in",
     lede: "This app holds fund documents. Sign in with your GitHub account to continue.",
@@ -54,6 +55,7 @@ export const COPY = {
     graph: "Pipeline graph",
     graphRegion: "Pipeline graph. It scrolls and zooms inside this box.",
     stepList: "Pipeline steps",
+    tip: { status: "Status", started: "Started", finished: "Finished", duration: "Duration", error: "Error", none: "-" },
     select: "Show pipeline",
     noJob: "Choose a document to see its pipeline.",
     loading: "Loading",

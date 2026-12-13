@@ -36,7 +36,7 @@ function ScanNote({ jobId, deduped }: { jobId: string; deduped: boolean }) {
   if (!job) return null;
   return (
     <div className="scan-note" role="status">
-      <span className="lab">{job.filename}</span>
+      <span className="fname" title={job.filename}>{job.filename}</span>
       <Badge value={job.status} errorCode={job.errorCode} />
       <span className="muted">{deduped && !canRescan(job.status) ? COPY.upload.deduped : scanText(job.status, job.errorCode)}</span>
       {canRescan(job.status) && <RetryButton jobId={job._id} filename={job.filename} rescan />}

@@ -1,7 +1,7 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import type { NodeStatus, StepNodeData } from "../../lib/pipelineGraph";
 import { COPY } from "../copy";
-import { formatDuration } from "../format";
+import { formatClock, formatDuration } from "../format";
 import { Icon, type IconName } from "../kit/Icons";
 import { Orb } from "../kit/Orb";
 import { shapeClass } from "../kit/Shape";
@@ -24,6 +24,10 @@ export function nodeLabel(d: StepNodeData): string {
   const parts = [`${d.index + 1}. ${COPY.steps[d.step]}`, COPY.nodeStatus[d.status]];
   if (d.retries > 0) parts.push(`${COPY.pipeline.node.retry} x${d.retries}`);
   if (d.humanCount > 0) parts.push(`${d.humanCount} ${COPY.pipeline.node.flagged}`);
+  if (d.startedAt !== null) parts.push(`${COPY.pipeline.tip.started} ${formatClock(d.startedAt)}`);
+  if (d.finishedAt !== null) parts.push(`${COPY.pipeline.tip.finished} ${formatClock(d.finishedAt)}`);
+  if (d.durationMs !== null) parts.push(`${COPY.pipeline.tip.duration} ${formatDuration(d.durationMs)}`);
+  if (d.error !== null) parts.push(`${COPY.pipeline.tip.error} ${d.error}`);
   for (const b of d.badges) parts.push(b.label);
   return parts.join(", ");
 }
@@ -46,9 +50,32 @@ function Marker({ data }: { data: StepNodeData }) {
   return null;
 }
 
+function Tip({ data }: { data: StepNodeData }) {
+  const T = COPY.pipeline.tip;
+  const none = T.none;
+  const rows: [string, string][] = [
+    [T.status, COPY.nodeStatus[data.status]],
+    [T.started, data.startedAt === null ? none : formatClock(data.startedAt)],
+    [T.finished, data.finishedAt === null ? none : formatClock(data.finishedAt)],
+    [T.duration, data.durationMs === null ? none : formatDuration(data.durationMs)],
+  ];
+  if (data.error !== null) rows.push([T.error, data.error]);
+  return (
+    <dl className={`${shapeClass("cut4")} tip`} aria-hidden="true">
+      {rows.map(([k, v]) => (
+        <div key={k} className={k === T.error ? "bad" : undefined}>
+          <dt>{k}</dt>
+          <dd title={v}>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function StepNode({ data }: NodeProps<StepFlowNode>) {
   const extra = data.badges.slice(MAX_BADGES);
   return (
+    <>
     <div className={`${shapeClass("cut4")} node ${data.status}${data.human ? " human" : ""}`}>
       <Handle type="target" position={Position.Left} id="t-l" isConnectable={false} />
       <Handle type="target" position={Position.Right} id="t-r" isConnectable={false} />
@@ -81,5 +108,7 @@ export function StepNode({ data }: NodeProps<StepFlowNode>) {
       </ul>
       {data.status === "running" && <Orb size={34} label={COPY.pipeline.orb} />}
     </div>
+    <Tip data={data} />
+    </>
   );
 }

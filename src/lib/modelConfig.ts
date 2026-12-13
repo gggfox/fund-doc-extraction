@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CONFIG } from "../config";
+import { fitsContext } from "./tokens";
 
 export const MODEL_STEPS = ["classify", "extract", "verify"] as const;
 export type ModelStep = (typeof MODEL_STEPS)[number];
@@ -89,6 +90,10 @@ export function parseModelFlags(argv: readonly string[]): { step: ModelStep; mod
 
 export function stepModelKey(models: StoredModelSet): string {
   return models.verify === undefined ? `${models.classify}+${models.extract}` : `${models.classify}+${models.extract}+${models.verify}`;
+}
+
+export function fallbackModels(step: ModelStep, primary: string, prompt: string, windows: ReadonlyMap<string, number>): string[] {
+  return CONFIG.modelFallbacks[step].filter((m) => m !== primary && windows.has(m) && fitsContext(m, prompt, windows).fits);
 }
 
 export type ModelPrice = { input: number; output: number };

@@ -62,10 +62,10 @@ describe("checkpoint parsers", () => {
   it("accepts good outputs and rejects bad ones", () => {
     expect(resumeParse({ pageCount: 2, split: { kind: "single" }, footers: [{ page: 1, text: "x" }] })?.pageCount).toBe(2);
     expect(resumeParse({ pageCount: "2" })).toBeNull();
-    const cls = { ok: true, classification: { doc_type: "w9", confidence: 0.9 }, usage, guards: [] };
+    const cls = { ok: true, classification: { doc_type: "w9", confidence: 0.9 }, usage, guards: [], model: "m" };
     expect(resumeClassify(cls)?.ok).toBe(true);
     expect(resumeClassify({ ...cls, ok: false })).toBeNull();
-    expect(resumeExtract({ ok: true, doc: { a: 1 }, usage, validationRetries: 0, guards: [] })?.ok).toBe(true);
+    expect(resumeExtract({ ok: true, doc: { a: 1 }, usage, validationRetries: 0, guards: [], model: "m" })?.ok).toBe(true);
     expect(resumeExtract(null)).toBeNull();
   });
 });

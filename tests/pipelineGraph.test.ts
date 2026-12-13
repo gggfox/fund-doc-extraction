@@ -41,6 +41,13 @@ describe("buildPipelineGraph", () => {
     expect(g.edges[1]?.data.state).toBe("queued");
   });
 
+  it("carries start time, end time and error for the step details", () => {
+    const steps = pipelineView([row("ingest", { startedAt: 1000, finishedAt: 1500, durationMs: 500, state: "failed", error: "E_FAIL" })], 0);
+    const g = buildPipelineGraph({ steps, jobStatus: "failed", humanCount: 0, columns: 5 });
+    expect(g.nodes[0]?.data).toMatchObject({ startedAt: 1000, finishedAt: 1500, durationMs: 500, error: "E_FAIL" });
+    expect(g.nodes[1]?.data).toMatchObject({ startedAt: null, finishedAt: null, error: null });
+  });
+
   it("counts retries from attempts", () => {
     const steps = pipelineView([row("ingest"), row("scan", { attempts: 3 })], 0);
     const g = buildPipelineGraph({ steps, jobStatus: "parsing", humanCount: 0, columns: 5 });

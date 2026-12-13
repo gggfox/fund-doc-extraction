@@ -11,9 +11,10 @@ export function classifyPrompt(pages: Page[]): string {
   return pagesToPrompt(pages.slice(0, classifyPages), classifyChars);
 }
 
-export function classifyRequest(pages: Page[], model: string) {
+export function classifyRequest(pages: Page[], model: string, fallbacks: readonly string[] = []) {
   return {
     model,
+    fallbacks,
     system: CLASSIFY_SYSTEM,
     user: classifyPrompt(pages),
     schemaName: "classification",
@@ -25,7 +26,8 @@ export async function classify(
   pages: Page[],
   llm: LlmClient,
   model: string = CONFIG.models.classify,
-): Promise<{ classification: Classification; usage: LlmUsage; validationRetries: number }> {
-  const r = await completeValidated(llm, classifyRequest(pages, model), (json) => ClassificationSchema.parse(json));
-  return { classification: r.value, usage: r.usage, validationRetries: r.validationRetries };
+  fallbacks: readonly string[] = [],
+): Promise<{ classification: Classification; usage: LlmUsage; validationRetries: number; model: string }> {
+  const r = await completeValidated(llm, classifyRequest(pages, model, fallbacks), (json) => ClassificationSchema.parse(json));
+  return { classification: r.value, usage: r.usage, validationRetries: r.validationRetries, model: r.model };
 }

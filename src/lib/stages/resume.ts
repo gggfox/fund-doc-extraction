@@ -42,13 +42,14 @@ const Parse = z.object({
   split: Split,
   footers: z.exactOptional(z.array(z.object({ page: z.number(), text: z.string() }))),
 });
-const Classify = z.object({ ok: z.literal(true), classification: ClassificationSchema, usage: Usage, guards: Guards });
+const Classify = z.object({ ok: z.literal(true), classification: ClassificationSchema, usage: Usage, guards: Guards, model: z.string() });
 const Extract = z.object({
   ok: z.literal(true),
   doc: z.record(z.string(), z.unknown()),
   usage: Usage,
   validationRetries: z.number(),
   guards: Guards,
+  model: z.string(),
 });
 
 function parsed<T>(schema: z.ZodType<T>, raw: unknown): T | null {

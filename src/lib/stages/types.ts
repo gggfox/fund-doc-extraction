@@ -31,7 +31,7 @@ export class QuarantineError extends Error {
 export type ParseOut = { pageCount: number; issues?: Issue[]; split: SplitPlan; footers?: PageFooter[] };
 export type SplitOut<J extends string = string> = { children: J[] };
 export type ContextPath = "whole_document" | "section_retrieval" | "truncated";
-export type ClassifyOut = { ok: true; classification: Classification; usage: LlmUsage; guards: GuardResult[] } | Halt;
+export type ClassifyOut = { ok: true; classification: Classification; usage: LlmUsage; guards: GuardResult[]; model: string } | Halt;
 export type EvidenceOut = {
   text: string;
   strategy: ContextPath;
@@ -43,7 +43,7 @@ export type EvidenceOut = {
   sectionsTotal: number;
 };
 export type ExtractOut =
-  | { ok: true; doc: Record<string, unknown>; usage: LlmUsage; validationRetries: number; guards: GuardResult[] }
+  | { ok: true; doc: Record<string, unknown>; usage: LlmUsage; validationRetries: number; guards: GuardResult[]; model: string }
   | Halt;
 export type CrossCheckInfo = { model: string; checked: number; disagreements: number };
 export type VerifyOut = { issues: Issue[]; guards: GuardResult[]; usage?: LlmUsage; crossCheck?: CrossCheckInfo };

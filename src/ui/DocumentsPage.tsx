@@ -16,7 +16,7 @@ export function DocumentsPage() {
     if (jobs.length === 0) return <p>No documents yet. Upload a PDF to start.</p>;
     return (
       <div className="table-wrap">
-        <table>
+        <table className="docs-table">
           <caption className="visually-hidden">{COPY.headings.documents}</caption>
           <thead>
             <tr>
@@ -30,13 +30,13 @@ export function DocumentsPage() {
             {jobs.map((j) => (
               <tr key={j._id}>
                 <th scope="row">
-                  <Link to="/documents/$id" params={{ id: j._id }}>{j.filename}</Link>
+                  <Link to="/documents/$id" params={{ id: j._id }} title={j.filename}>{j.filename}</Link>
                 </th>
                 <td>
                   <Badge value={j.status} errorCode={j.errorCode} />
                   {canRescan(j.status) && <RetryButton jobId={j._id} filename={j.filename} rescan />}
                 </td>
-                <td>{j.docType ?? "-"}</td>
+                <td>{j.docType ?? <span className="muted">{COPY.docs.unclassified}</span>}</td>
                 <td>{formatTime(j._creationTime)}</td>
               </tr>
             ))}

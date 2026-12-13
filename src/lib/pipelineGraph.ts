@@ -17,6 +17,8 @@ export type StepNodeData = {
   status: NodeStatus;
   attempts: number;
   retries: number;
+  startedAt: number | null;
+  finishedAt: number | null;
   durationMs: number | null;
   costUsd: number | null;
   model: string | null;
@@ -109,19 +111,24 @@ export function tracePath(sx: number, sy: number, tx: number, ty: number): strin
   return `M${sx} ${sy}H${mid - dir * jog}L${mid + dir * jog} ${sy + turn * jog * 2}V${ty}H${tx}`;
 }
 
-type ViewData = Pick<StepNodeData, "attempts" | "retries" | "durationMs" | "costUsd" | "model" | "error" | "badges">;
+type ViewData = Pick<StepNodeData, "attempts" | "retries" | "startedAt" | "finishedAt" | "durationMs" | "costUsd" | "model" | "error" | "badges">;
+
+const NO_VIEW_DATA: ViewData = {
+  attempts: 0,
+  retries: 0,
+  startedAt: null,
+  finishedAt: null,
+  durationMs: null,
+  costUsd: null,
+  model: null,
+  error: null,
+  badges: [],
+};
 
 function viewData(view: StepView | undefined): ViewData {
-  const attempts = view?.attempts ?? 0;
-  return {
-    attempts,
-    retries: Math.max(0, attempts - 1),
-    durationMs: view?.durationMs ?? null,
-    costUsd: view?.costUsd ?? null,
-    model: view?.model ?? null,
-    error: view?.error ?? null,
-    badges: view?.badges ?? [],
-  };
+  if (!view) return NO_VIEW_DATA;
+  const { attempts, startedAt, finishedAt, durationMs, costUsd, model, error, badges } = view;
+  return { attempts, retries: Math.max(0, attempts - 1), startedAt, finishedAt, durationMs, costUsd, model, error, badges };
 }
 
 function toNode(stage: Stage, index: number, view: StepView | undefined, input: PipelineInput & { status: NodeStatus }): GraphNode {

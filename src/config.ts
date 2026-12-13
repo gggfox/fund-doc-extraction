@@ -1,4 +1,4 @@
-const VERIFY_MODEL = "google/gemini-2.5-flash";
+const VERIFY_MODEL = "google/gemini-3.5-flash-lite";
 
 export const CONFIG = {
   openRouterBaseUrl: "https://openrouter.ai/api/v1",
@@ -6,6 +6,11 @@ export const CONFIG = {
     classify: "openai/gpt-4o-mini",
     extract: "openai/gpt-4o",
     verify: VERIFY_MODEL,
+  },
+  modelFallbacks: {
+    classify: ["google/gemini-3.1-flash-lite", "anthropic/claude-haiku-4.5"],
+    extract: ["anthropic/claude-sonnet-4.6", "google/gemini-3.5-flash"],
+    verify: ["anthropic/claude-haiku-4.5", "mistralai/mistral-small-2603"],
   },
   limits: {
     maxModelIdChars: 100,
@@ -44,8 +49,7 @@ export const CONFIG = {
     cacheCheckMaxUsd: 0.25,
     cacheCheckMaxCalls: 2,
     llmTimeoutMs: 60_000,
-    llmHttpRetries: 2,
-    llmRetryBaseMs: 1_000,
+    maxModelChain: 4,
     maxTables: 100,
     maxTableCells: 5_000,
     maxBlocksPerPage: 100,
@@ -98,12 +102,22 @@ export const CONFIG = {
   pricesUsdPerMillionTokens: new Map<string, { input: number; output: number }>([
     ["openai/gpt-4o-mini", { input: 0.15, output: 0.6 }],
     ["openai/gpt-4o", { input: 2.5, output: 10 }],
-    ["google/gemini-2.5-flash", { input: 0.3, output: 2.5 }],
+    ["google/gemini-3.5-flash-lite", { input: 0.3, output: 2.5 }],
+    ["google/gemini-3.1-flash-lite", { input: 0.25, output: 1.5 }],
+    ["google/gemini-3.5-flash", { input: 1.5, output: 9 }],
+    ["anthropic/claude-haiku-4.5", { input: 1, output: 5 }],
+    ["anthropic/claude-sonnet-4.6", { input: 3, output: 15 }],
+    ["mistralai/mistral-small-2603", { input: 0.15, output: 0.6 }],
   ]),
   contextTokens: new Map<string, number>([
     ["openai/gpt-4o-mini", 128_000],
     ["openai/gpt-4o", 128_000],
-    ["google/gemini-2.5-flash", 1_000_000],
+    ["google/gemini-3.5-flash-lite", 1_048_576],
+    ["google/gemini-3.1-flash-lite", 1_048_576],
+    ["google/gemini-3.5-flash", 1_048_576],
+    ["anthropic/claude-haiku-4.5", 200_000],
+    ["anthropic/claude-sonnet-4.6", 1_000_000],
+    ["mistralai/mistral-small-2603", 262_144],
   ]),
   crossCheck: {
     model: VERIFY_MODEL,

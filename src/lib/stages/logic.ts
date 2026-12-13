@@ -10,7 +10,7 @@ import { extract, EXTRACT_SYSTEM, ExtractionError } from "../extract";
 import { normalizeDoc } from "../fieldNormalize";
 import { guard, type GuardResult } from "../guards";
 import type { LlmClient, LlmUsage } from "../llm";
-import { DEFAULT_MODEL_SETTINGS, type ModelSettings } from "../modelConfig";
+import { DEFAULT_MODEL_SETTINGS, fallbackModels, type ModelSettings } from "../modelConfig";
 import { fitsContext } from "../tokens";
 import type { DocType, Issue, Page } from "../types";
 import { collectFields, EVIDENCE_CODES, verify } from "../verify";
@@ -41,14 +41,17 @@ export async function classifyStage(pages: Page[], llm: LlmClient, run: StageRun
   const { models, contextTokens } = run.settings ?? DEFAULT_MODEL_SETTINGS;
   const issue = budgetIssue(run.used);
   if (issue) return { ok: false, issue };
-  const big = tooLarge(models.classify, CLASSIFY_SYSTEM + classifyPrompt(pages), contextTokens);
+  const prompt = CLASSIFY_SYSTEM + classifyPrompt(pages);
+  const big = tooLarge(models.classify, prompt, contextTokens);
   if (big) return { ok: false, issue: big.issue, guards: [big.guard] };
   try {
-    const { classification, usage, validationRetries } = await classify(pages, llm, models.classify);
+    const fallbacks = fallbackModels("classify", models.classify, prompt, contextTokens);
+    const { classification, usage, validationRetries, model } = await classify(pages, llm, models.classify, fallbacks);
     return {
       ok: true,
       classification,
       usage,
+      model,
       guards: [guard("schema_valid", true, `${validationRetries} retries`), guard("context_fit", true)],
     };
   } catch (e) {
@@ -56,9 +59,11 @@ export async function classifyStage(pages: Page[], llm: LlmClient, run: StageRun
   }
 }
 
-function extractDef(docType: Exclude<DocType, "other">, model: string, variant: FormVariant | undefined) {
+type ModelChoice = { model: string; fallbacks: readonly string[] };
+
+function extractDef(docType: Exclude<DocType, "other">, choice: ModelChoice, variant: FormVariant | undefined) {
   const def = DOC_TYPE_DEFS[docType];
-  return { ...def, instructions: variantInstructions(docType, def.instructions, variant), model };
+  return { ...def, instructions: variantInstructions(docType, def.instructions, variant), ...choice };
 }
 
 export async function extractStage(
@@ -70,16 +75,19 @@ export async function extractStage(
   const { models, contextTokens } = run.settings ?? DEFAULT_MODEL_SETTINGS;
   const issue = budgetIssue(run.used);
   if (issue) return { ok: false, issue };
-  const big = tooLarge(models.extract, EXTRACT_SYSTEM + context, contextTokens);
+  const prompt = EXTRACT_SYSTEM + context;
+  const big = tooLarge(models.extract, prompt, contextTokens);
   if (big) return { ok: false, issue: big.issue, guards: [big.guard] };
   try {
-    const r = await extract(context, llm, extractDef(docType, models.extract, run.variant), docType);
+    const fallbacks = fallbackModels("extract", models.extract, prompt, contextTokens);
+    const r = await extract(context, llm, extractDef(docType, { model: models.extract, fallbacks }, run.variant), docType);
     if (!isRecord(r.doc)) throw new Error("Extracted document is not an object.");
     const normalized = normalizeDoc(r.doc);
     return {
       ok: true,
       doc: normalized.doc,
       usage: r.usage,
+      model: r.model,
       validationRetries: r.validationRetries,
       guards: [guard("schema_valid", true, `${r.validationRetries} retries`), guard("context_fit", true), ...normalized.guards],
     };
@@ -110,20 +118,22 @@ export async function crossCheckStage(input: VerifyIn, llm: LlmClient, run: Stag
   if (paths.length === 0) return { issues: [], guards: [] };
   const { contextTokens, models } = run.settings ?? DEFAULT_MODEL_SETTINGS;
   const model = models.verify;
-  const stop = budgetIssue(run.used) ?? tooLarge(model, EXTRACT_SYSTEM + input.context, contextTokens)?.issue;
+  const prompt = EXTRACT_SYSTEM + input.context;
+  const stop = budgetIssue(run.used) ?? tooLarge(model, prompt, contextTokens)?.issue;
   if (stop) {
     const issue = crossCheckIssue("cross_check_skipped", `The second model did not run. ${stop.message}`);
     return { issues: [issue], guards: [guard("cross_check", false, issue.message)] };
   }
   try {
-    const r = await extract(input.context, llm, extractDef(input.docType, model, input.variant), input.docType);
+    const fallbacks = fallbackModels("verify", model, prompt, contextTokens);
+    const r = await extract(input.context, llm, extractDef(input.docType, { model, fallbacks }, input.variant), input.docType);
     const issues = compareDocs(input.doc, normalizeDoc(isRecord(r.doc) ? r.doc : {}).doc, paths);
     const detail = `${paths.length} fields compared, ${issues.length} differ`;
     return {
       issues,
       guards: [guard("cross_check", issues.length === 0, detail)],
       usage: r.usage,
-      crossCheck: { model, checked: paths.length, disagreements: issues.length },
+      crossCheck: { model: r.model, checked: paths.length, disagreements: issues.length },
     };
   } catch (e) {
     if (!(e instanceof ExtractionError)) throw e;

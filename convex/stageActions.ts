@@ -180,10 +180,11 @@ export const classify = internalAction({
     enrich({ budget_halt: !out.ok });
     rec.guards.push(...(out.guards ?? []));
     if (out.usage) rec.usage = out.usage;
-    rec.model = settings.models.classify;
+    const served = out.ok ? out.model : settings.models.classify;
+    rec.model = served;
     rec.promptVersion = CLASSIFY_PROMPT_VERSION;
-    enrich({ models: { classify: settings.models.classify } });
-    if (out.usage) enrich(llmFields(settings.models.classify, out.usage, { prompt: CLASSIFY_PROMPT_VERSION, schema: 0 }));
+    enrich({ models: { classify: settings.models.classify, classify_served: served } });
+    if (out.usage) enrich(llmFields(served, out.usage, { prompt: CLASSIFY_PROMPT_VERSION, schema: 0 }));
     if (out.ok) enrich({ doc: { type: out.classification.doc_type, confidence: out.classification.confidence } });
     return out;
   }),
@@ -236,12 +237,13 @@ export const extract = internalAction({
     enrich({ doc: { type: docType }, budget_halt: !out.ok, schema_version: schemaVersion, context: { est_tokens: estimateTokens(context) } });
     rec.guards.push(...(out.guards ?? []));
     const promptVersion = promptVersionOf(docType);
-    rec.model = settings.models.extract;
+    const served = out.ok ? out.model : settings.models.extract;
+    rec.model = served;
     rec.promptVersion = promptVersion;
-    enrich({ models: { extract: settings.models.extract } });
+    enrich({ models: { extract: settings.models.extract, extract_served: served } });
     if (out.usage) {
       rec.usage = out.usage;
-      enrich(llmFields(settings.models.extract, out.usage, { prompt: promptVersion, schema: schemaVersion }));
+      enrich(llmFields(served, out.usage, { prompt: promptVersion, schema: schemaVersion }));
     }
     if (out.ok) enrich({ validation_retries: out.validationRetries });
     return out;
@@ -263,9 +265,9 @@ export const verify = internalAction({
     });
     if (out.usage) {
       rec.usage = out.usage;
-      rec.model = settings.models.verify;
+      rec.model = out.crossCheck?.model ?? settings.models.verify;
       rec.promptVersion = promptVersionOf(docType);
-      enrich(llmFields(settings.models.verify, out.usage, { prompt: rec.promptVersion, schema: schemaVersionOf(docType) }));
+      enrich(llmFields(rec.model, out.usage, { prompt: rec.promptVersion, schema: schemaVersionOf(docType) }));
     }
     if (out.crossCheck) {
       enrich({ cross_check: { model: out.crossCheck.model, fields_checked: out.crossCheck.checked, disagreements: out.crossCheck.disagreements } });

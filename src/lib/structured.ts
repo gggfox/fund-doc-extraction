@@ -11,7 +11,7 @@ export class ExtractionError extends Error {
   }
 }
 
-export type Validated<T> = { value: T; usage: LlmUsage; validationRetries: number };
+export type Validated<T> = { value: T; usage: LlmUsage; validationRetries: number; model: string };
 
 export async function completeValidated<T>(
   llm: LlmClient,
@@ -25,7 +25,7 @@ export async function completeValidated<T>(
     const res = await llm.completeJson({ ...req, user });
     usage = addUsage(usage, res.usage);
     try {
-      return { value: parse(JSON.parse(res.text)), usage, validationRetries: attempt };
+      return { value: parse(JSON.parse(res.text)), usage, validationRetries: attempt, model: res.model };
     } catch (e) {
       lastError = e instanceof Error ? e.message : String(e);
       user = `${req.user}\n\nYour previous answer failed validation:\n${lastError.slice(0, 2000)}\nFix it.`;
