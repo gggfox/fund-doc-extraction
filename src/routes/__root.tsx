@@ -24,6 +24,7 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
+  useLocale();
   return (
     <RootDocument>
       <ConvexGate>
