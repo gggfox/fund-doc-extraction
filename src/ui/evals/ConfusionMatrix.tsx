@@ -7,7 +7,7 @@ import { Icon } from "../kit/Icons";
 import { Panel } from "../kit/Panel";
 
 const C = COPY.evals.confusion;
-const KIND_WORD = { correct: C.correct, wrong: C.wrong, none: C.none } as const;
+const kindWord = () => ({ correct: C.correct, wrong: C.wrong, none: C.none }) as const;
 
 type MatrixCell<L extends string> = { expected: L; predicted: L; count: number };
 type MatrixData<L extends string> = { cells: MatrixCell<L>[]; accuracy: number | null } | null;
@@ -21,7 +21,7 @@ function Cell({ cell }: { cell: MatrixCell<string> }) {
       <span className="cm-w">
         {kind === "correct" && <Icon name="check" />}
         {kind === "wrong" && <Icon name="alert" />}
-        {KIND_WORD[kind]}
+        {kindWord()[kind]}
       </span>
     </td>
   );

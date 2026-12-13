@@ -166,6 +166,7 @@ main:focus { outline: none; }
   gap: 4px;
   flex-wrap: wrap;
 }
+.dock .lang { display: flex; gap: 4px; }
 .dock .tools { padding-left: 10px; border-left: 1px solid var(--line-strong); }
 .dock a,
 .dock .tools button {

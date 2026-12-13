@@ -12,7 +12,7 @@ import { useReviewer } from "./reviewer";
 
 type Filter = "all" | "draft" | "verified";
 
-const FILTERS: { id: Filter; label: string }[] = [
+const filters = (): { id: Filter; label: string }[] => [
   { id: "all", label: COPY.golden.all },
   { id: "draft", label: COPY.golden.draft },
   { id: "verified", label: COPY.golden.verified },
@@ -101,7 +101,7 @@ export function LabelList({ sample }: { sample?: string }) {
     <div className="labels">
       <div className="label-tools">
         <div role="group" aria-label={COPY.golden.filter} className="seg">
-          {FILTERS.map((f) => (
+          {filters().map((f) => (
             <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
               {f.label}
             </button>

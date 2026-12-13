@@ -20,12 +20,12 @@ const edgeTypes = { trace: TraceEdge };
 const MAX_HEIGHT = 560;
 const MAP_GUTTER = 110;
 
-const ARIA = {
+const aria = () => ({
   "node.a11yDescription.default": COPY.pipeline.nodeHelp,
   "node.a11yDescription.keyboardDisabled": COPY.pipeline.nodeHelp,
   "controls.ariaLabel": COPY.pipeline.controls,
   "minimap.ariaLabel": COPY.pipeline.minimap,
-};
+});
 
 export function toFlowNodes(nodes: GraphNode[]): StepFlowNode[] {
   return nodes.map((n) => ({ ...n, ariaLabel: nodeLabel(n.data) }));
@@ -101,7 +101,7 @@ export function PipelineGraph({ view, humanCount }: { view: PipelineView; humanC
             maxZoom={1.5}
             fitView
             fitViewOptions={{ padding: { top: "16px", left, right: "16px", bottom: `${gutter}px` } }}
-            ariaLabelConfig={ARIA}
+            ariaLabelConfig={aria()}
             attributionPosition={showMap ? "bottom-left" : "bottom-right"}
           >
             <Background gap={22} size={1.3} />
