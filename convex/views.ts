@@ -103,6 +103,14 @@ export const evidenceBoxes = memberQuery({
   },
 });
 
+export const pdfUrl = memberQuery({
+  args: { jobId: v.id("jobs") },
+  handler: async (ctx, { jobId }) => {
+    const job = await ctx.db.get(jobId);
+    return job ? ctx.storage.getUrl(job.storageId) : null;
+  },
+});
+
 export const referenceGraph = memberQuery({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) => {

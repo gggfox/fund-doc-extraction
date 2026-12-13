@@ -1,0 +1,25 @@
+CONVEX_AGENT_MODE=anonymous mode is in beta, functionality may change in the future.
+✔ Configured a local deployment for http://127.0.0.1:3212 and saved its:
+    name as CONVEX_DEPLOYMENT
+    client URL as VITE_CONVEX_URL
+    HTTP actions URL as VITE_CONVEX_SITE_URL
+ to .env.local
+
+Write your Convex functions in convex/
+Give us feedback at https://convex.dev/community or support@convex.dev
+View the Convex dashboard at null
+
+▌ Developing against deployment:
+▌ [Local] Port 3212 • No Convex account (run npx convex login to link to a project)
+▌ └─ http://127.0.0.1:3212
+- Preparing Convex functions...
+
+[36mA patch update is available for Convex[39m [2m(1.51.1 → 1.51.2)[22m
+[2mChangelog:[22m [4mhttps://github.com/get-convex/convex-js/blob/main/CHANGELOG.md#changelog[24m
+Convex AI files are not installed. Run npx convex ai-files install to get started or npx convex ai-files disable to hide this message.
+✖ Environment variables AUTH_GITHUB_CLIENT_ID, AUTH_GITHUB_CLIENT_SECRET are declared as required in convex.config.ts but their values were not set.
+Set them with:
+
+    npx convex env set AUTH_GITHUB_CLIENT_ID <value>
+    npx convex env set AUTH_GITHUB_CLIENT_SECRET <value>
+

@@ -11,6 +11,8 @@ import { sampleKeyForSha } from "../../lib/golden";
 import { Panel } from "../kit/Panel";
 import { shapeClass } from "../kit/Shape";
 import { PageView } from "../PageView";
+import { ProtoSwitch } from "./ViewerProto";
+import { boxFor } from "../../lib/pageLayout";
 import { Beam } from "./Beam";
 import { FieldList } from "./FieldList";
 import { GoldenBar } from "./GoldenBar";
@@ -96,6 +98,7 @@ export function ReviewWorkspace({ job }: { job: Doc<"jobs"> }) {
   const viewRef = useRef<HTMLDivElement>(null);
   const markRef = useRef<HTMLElement>(null);
   const pages = useQuery(api.views.pages, { jobId: job._id });
+  const boxes = useQuery(api.views.evidenceBoxes, { jobId: job._id });
   const current = items.find((i) => i.path === selected);
   const evidence = current?.field.evidence ?? null;
   const key = `${selected ?? ""}:${evidence?.page ?? 0}:${evidence?.quote ?? ""}`;
@@ -119,7 +122,9 @@ export function ReviewWorkspace({ job }: { job: Doc<"jobs"> }) {
             <FieldList jobId={job._id} items={items} selected={selected} checked={checked} rowRef={rowRef} onSelect={setSelected} onChecked={onChecked} />
           </div>
           <div className="paper-col">
-            <PagePane path={selected} evidence={evidence} pages={pages} viewRef={viewRef} markRef={markRef} />
+            <ProtoSwitch jobId={job._id} pages={pages} evidence={evidence} box={boxFor(boxes, selected)}>
+              <PagePane path={selected} evidence={evidence} pages={pages} viewRef={viewRef} markRef={markRef} />
+            </ProtoSwitch>
           </div>
           <Beam rootRef={rootRef} rowRef={rowRef} markRef={markRef} viewRef={viewRef} watch={`${key}:${pages?.length ?? -1}:${checked.size}:${items.length}`} />
         </div>
