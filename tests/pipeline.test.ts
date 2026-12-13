@@ -108,7 +108,7 @@ describe("parsePdf", () => {
 });
 
 describe("openRouterClient", () => {
-  it("sends a json_schema request and retries 429 within the limit", async () => {
+  it("sends a json_schema request and moves to the next model on 429", async () => {
     const calls: unknown[] = [];
     const fake = fakeFetch(async (_u, init) => {
       calls.push(bodyJson(init));
@@ -117,10 +117,11 @@ describe("openRouterClient", () => {
         : new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }] }), { status: 200 });
     });
     const client = openRouterClient("test-key", fake);
-    const out = await client.completeJson({ model: "m", system: "s", user: "u", schemaName: "x", jsonSchema: {} });
+    const out = await client.completeJson({ model: "m", fallbacks: ["n"], system: "s", user: "u", schemaName: "x", jsonSchema: {} });
     expect(out.text).toBe("{}");
+    expect(out.model).toBe("n");
     expect(out.usage.promptTokens).toBe(0);
     expect(calls).toHaveLength(2);
     expect(getByPath(calls[0], "response_format.json_schema.strict")).toBe(true);
-  }, 10_000);
+  });
 });
