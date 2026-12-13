@@ -4,7 +4,7 @@ import { buildConfusion } from "../src/lib/evalConfusion";
 import { compareModels, modelSetCount } from "../src/lib/evalModels";
 import { buildOverview, fieldViews, type OverviewRun } from "../src/lib/evalOverview";
 import type { FieldRow } from "../src/lib/evalReport";
-import { formatPercent } from "../src/lib/percent";
+import { formatPercent } from "../src/ui/format";
 import { buildVariantConfusion } from "../src/lib/evalVariant";
 import { ConfusionMatrix, VariantMatrix } from "../src/ui/evals/ConfusionMatrix";
 import { EmptyState } from "../src/ui/evals/EvalsPage";

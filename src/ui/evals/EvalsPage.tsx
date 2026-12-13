@@ -2,9 +2,8 @@ import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { EvalOverview } from "../../lib/evalOverview";
 import { formatEvalCost } from "../../lib/evalReport";
-import { formatPercent } from "../../lib/percent";
 import { COPY } from "../copy";
-import { formatDuration, formatTime } from "../format";
+import { formatDuration, formatPercent, formatTime } from "../format";
 import { Panel } from "../kit/Panel";
 import { Pill } from "../kit/Pill";
 import { Tile } from "../kit/Tile";
@@ -23,10 +22,10 @@ function RunMeta({ run }: { run: EvalOverview }) {
       {run.gate.passed ? <Pill tone="ok" icon="check">{`${E.run.gate}: ${E.run.passed}`}</Pill> : <Pill tone="bad" icon="alert">{`${E.run.gate}: ${E.run.failed}`}</Pill>}
       <span>{formatTime(run.startedAt)}</span>
       <span>{E.run.layer[run.layer]}, {E.run.mode[run.mode].toLowerCase()}</span>
-      <span>prompt <code>{run.promptVersion}</code></span>
-      <span>schema <code>{versions}</code></span>
-      {run.models && <span>models <code>{run.models.classify}</code> <code>{run.models.extract}</code></span>}
-      <span>commit <code>{run.gitSha.slice(0, 7)}</code></span>
+      <span>{E.run.prompt} <code>{run.promptVersion}</code></span>
+      <span>{E.run.schema} <code>{versions}</code></span>
+      {run.models && <span>{E.run.models} <code>{run.models.classify}</code> <code>{run.models.extract}</code></span>}
+      <span>{E.run.commit} <code>{run.gitSha.slice(0, 7)}</code></span>
     </div>
   );
 }

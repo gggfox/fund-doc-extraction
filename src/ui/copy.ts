@@ -395,7 +395,7 @@ export const EN = {
       previous: "Previous run",
       labels: "labels scored",
     },
-    run: { gate: "Gate", passed: "Passed", failed: "Failed", mode: { recorded: "Recorded", live: "Live" }, layer: { ci: "CI", local: "Local" } },
+    run: { gate: "Gate", passed: "Passed", failed: "Failed", mode: { recorded: "Recorded", live: "Live" }, layer: { ci: "CI", local: "Local" }, prompt: "prompt", schema: "schema", models: "models", commit: "commit" },
     fields: {
       title: "Fields",
       caption: "Per-field scores of the last run. Fields with wrong values come first.",
@@ -513,6 +513,15 @@ export const EN = {
     found: "Found",
     not_found: "Not found",
     ambiguous: "Ambiguous",
+  },
+  issueCodes: {
+    model_disagreement: "The two models give different values for this field.",
+    rule_unsigned: "Form is not signed.",
+    rule_missing_name: "Name is required.",
+    rule_no_fee_schedule: "No fee period found.",
+    rule_fee_not_management: "The evidence names an administrative, servicing or incentive fee. It does not name a management fee.",
+    rule_step_down_not_lower: "Step-down is true but the rate is not lower than the rate before.",
+    rule_side_letter_not_lower: "Side letter fee is not lower than the highest fee in the schedule.",
   },
 } as const;
 

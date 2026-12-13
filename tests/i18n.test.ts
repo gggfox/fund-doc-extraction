@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { COPY, EN } from "../src/ui/copy";
-import { formatClock, formatConfidence, formatNumber, formatTime } from "../src/ui/format";
+import { formatClock, formatConfidence, formatNumber, formatPercent, formatTime } from "../src/ui/format";
 import { ES } from "../src/ui/i18n/es";
 import { detectLocale, getLocale, INTL_TAG, isLocale, setLocale } from "../src/ui/i18n/locale";
 
@@ -93,6 +93,12 @@ describe("formatters", () => {
     expect(formatConfidence(0.856, "es")).toBe(new Intl.NumberFormat(INTL_TAG.es, { style: "percent" }).format(0.856));
   });
 
+  it("formats a percent with one decimal and a fallback", () => {
+    expect(formatPercent(0.1234, "n/a", "en")).toBe("12.3%");
+    expect(formatPercent(0.5, "n/a", "es")).toBe(new Intl.NumberFormat(INTL_TAG.es, { style: "percent", maximumFractionDigits: 1 }).format(0.5));
+    expect(formatPercent(null, "n/a", "en")).toBe("n/a");
+  });
+
   it("formats a number with the group separator of the locale", () => {
     expect(formatNumber(1234567, "en")).toBe("1,234,567");
     expect(formatNumber(1234567, "es")).toBe("1,234,567");
@@ -111,5 +117,15 @@ describe("formatters", () => {
     expect(formatTime(at)).toBe(formatTime(at, "es"));
     setLocale("en");
     expect(formatTime(at)).toBe(formatTime(at, "en"));
+  });
+});
+
+describe("issue codes", () => {
+  it("shows the catalog text for a known code and the server text for an unknown one", async () => {
+    const { issueText } = await import("../src/ui/review/issueText");
+    setLocale("es");
+    expect(issueText({ path: "signed", code: "rule_unsigned", message: "Form is not signed." })).toBe("El formulario no está firmado.");
+    expect(issueText({ path: "x", code: "rule_out_of_range", message: "Value 9 is outside 0 to 5." })).toBe("Value 9 is outside 0 to 5.");
+    setLocale("en");
   });
 });
