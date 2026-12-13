@@ -49,24 +49,29 @@ const CompletionBodySchema = z.object({
 });
 type CompletionBody = z.infer<typeof CompletionBodySchema>;
 
-function costOf(model: string, promptTokens: number, completionTokens: number, reported?: number) {
-  if (typeof reported === "number") return { costUsd: reported };
+type CostInput = { promptTokens: number; completionTokens: number; cachedTokens: number; reported: number | undefined };
+
+function costOf(model: string, { promptTokens, completionTokens, cachedTokens, reported }: CostInput) {
+  if (typeof reported === "number" && (reported > 0 || promptTokens + completionTokens === 0)) return { costUsd: reported };
   const price = CONFIG.pricesUsdPerMillionTokens.get(model);
-  if (!price) return { costUsd: null, costNote: `OpenRouter sent no usage.cost and the price list has no ${model}` };
-  return { costUsd: (promptTokens * price.input + completionTokens * price.output) / 1_000_000 };
+  if (!price) return { costUsd: null, costNote: `OpenRouter sent no positive usage.cost and the price list has no ${model}` };
+  const cached = Math.min(cachedTokens, promptTokens);
+  const cachedPrice = price.cachedInput ?? price.input;
+  return { costUsd: ((promptTokens - cached) * price.input + cached * cachedPrice + completionTokens * price.output) / 1_000_000 };
 }
 
 function readCompletion(body: CompletionBody, model: string) {
   const content = body.choices?.[0]?.message?.content;
   if (typeof content !== "string") return null;
   const u = body.usage ?? {};
+  const cachedTokens = u.prompt_tokens_details?.cached_tokens ?? 0;
   return {
     text: content,
     usage: {
       promptTokens: u.prompt_tokens ?? 0,
       completionTokens: u.completion_tokens ?? 0,
-      cachedTokens: u.prompt_tokens_details?.cached_tokens ?? 0,
-      ...costOf(model, u.prompt_tokens ?? 0, u.completion_tokens ?? 0, u.cost),
+      cachedTokens,
+      ...costOf(model, { promptTokens: u.prompt_tokens ?? 0, completionTokens: u.completion_tokens ?? 0, cachedTokens, reported: u.cost }),
     },
   };
 }

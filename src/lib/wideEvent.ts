@@ -115,3 +115,5 @@ export function posthogSink(env: Env, fetchFn: FetchFn = fetch, log: (line: stri
     }
   };
 }
+
+export const verifyModelFields = (configured: string, served: string) => ({ models: { verify: configured, verify_served: served } });

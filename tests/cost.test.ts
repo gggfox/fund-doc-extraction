@@ -23,6 +23,22 @@ describe("run cost", () => {
     expect(r.usage.costUsd).toBeGreaterThan(0);
   });
 
+  it("prices from the list when usage.cost is 0 and tokens are above 0", async () => {
+    const r = await clientFor("openai/gpt-4o-mini", { prompt_tokens: 1_203, completion_tokens: 100, cost: 0 });
+    expect(r.usage.costUsd).toBeCloseTo(1_203 * 0.15e-6 + 100 * 0.6e-6, 9);
+  });
+
+  it("prices cached input tokens at the cached input price", async () => {
+    const usage = { prompt_tokens: 11_220, completion_tokens: 500, cost: 0, prompt_tokens_details: { cached_tokens: 11_008 } };
+    const r = await clientFor("openai/gpt-4o", usage);
+    expect(r.usage.costUsd).toBeCloseTo(212 * 2.5e-6 + 11_008 * 1.25e-6 + 500 * 10e-6, 9);
+  });
+
+  it("keeps a reported cost of 0 when no tokens were used", async () => {
+    const r = await clientFor("openai/gpt-4o", { prompt_tokens: 0, completion_tokens: 0, cost: 0 });
+    expect(r.usage.costUsd).toBe(0);
+  });
+
   it("stores null with a reason for an unknown model without usage.cost", async () => {
     const r = await clientFor("acme/unknown", { prompt_tokens: 100, completion_tokens: 10 });
     expect(r.usage.costUsd).toBeNull();
