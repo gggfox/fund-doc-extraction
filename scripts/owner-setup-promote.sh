@@ -441,7 +441,7 @@ stage_docling() {
   say "Staging and production use ONE Docling app in the project shared-tools. See docs/adr/0004-shared-docling-service.md."
   step "Move the app docling ($DOCLING_APP_ID_DEFAULT) to the project shared-tools. Do not make a second Docling app."
   step "Provider: Docker. Image: ghcr.io/gggfox/fund-doc-extraction-docling:latest for now. The workflow docling-image.yml sets the digest."
-  step "Environment: APP_ENV=shared and DOCLING_TOKEN. Use one token. The wizard asks for it again in the Convex stage."
+  step "Environment: APP_ENV=shared and DOCLING_CALLERS (ADR 0004). The wizard asks for each caller token in the Convex stage."
   step "Domain: port 8000, HTTPS on. Auto deploy: off."
   note "A new token: openssl rand -hex 32 | pbcopy"
   ask DOCLING_APP_ID "Dokploy applicationId of docling (Enter for $DOCLING_APP_ID_DEFAULT):"
@@ -533,7 +533,7 @@ stage_convex_values_production() {
     case "$name" in
       SITE_URL) hint="$(site_url_hint production)" ;;
       DOCLING_URL) [[ -n "$health" ]] && hint=" (${health%/health})" ;;
-      DOCLING_TOKEN) hint=" (the one shared token in Dokploy)" ;;
+      DOCLING_TOKEN) hint=" (the token of this caller in DOCLING_CALLERS, ADR 0004)" ;;
     esac
     prompt_and_set production "$name" "$hint"
   done
