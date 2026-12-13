@@ -49,7 +49,7 @@ const CompletionBodySchema = z.object({
 });
 type CompletionBody = z.infer<typeof CompletionBodySchema>;
 
-type CostInput = { promptTokens: number; completionTokens: number; cachedTokens: number; reported?: number };
+type CostInput = { promptTokens: number; completionTokens: number; cachedTokens: number; reported: number | undefined };
 
 function costOf(model: string, { promptTokens, completionTokens, cachedTokens, reported }: CostInput) {
   if (typeof reported === "number" && (reported > 0 || promptTokens + completionTokens === 0)) return { costUsd: reported };
