@@ -404,7 +404,7 @@ export const ES: Catalog = {
       previous: "Ejecución anterior",
       labels: "etiquetas evaluadas",
     },
-    run: { gate: "Umbral", passed: "Superado", failed: "No superado", mode: { recorded: "Grabada", live: "En vivo" }, layer: { ci: "CI", local: "Local" } },
+    run: { gate: "Umbral", passed: "Superado", failed: "No superado", mode: { recorded: "Grabada", live: "En vivo" }, layer: { ci: "CI", local: "Local" }, prompt: "prompt", schema: "esquema", models: "modelos", commit: "commit" },
     fields: {
       title: "Campos",
       caption: "Puntajes por campo de la última ejecución. Los campos con valores incorrectos van primero.",
@@ -522,5 +522,14 @@ export const ES: Catalog = {
     found: "Encontrado",
     not_found: "No encontrado",
     ambiguous: "Ambiguo",
+  },
+  issueCodes: {
+    model_disagreement: "Los dos modelos dan valores distintos para este campo.",
+    rule_unsigned: "El formulario no está firmado.",
+    rule_missing_name: "El nombre es obligatorio.",
+    rule_no_fee_schedule: "No se encontró ningún periodo de comisión.",
+    rule_fee_not_management: "La evidencia nombra una comisión administrativa, de servicio o de incentivo. No nombra una comisión de gestión.",
+    rule_step_down_not_lower: "La reducción escalonada es verdadera, pero la tasa no es menor que la anterior.",
+    rule_side_letter_not_lower: "La comisión de la carta paralela no es menor que la comisión más alta del calendario.",
   },
 };

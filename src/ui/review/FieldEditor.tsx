@@ -6,6 +6,7 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import { COPY } from "../copy";
 import { formatConfidence } from "../format";
 import { shapeClass } from "../kit/Shape";
+import { issueText } from "./issueText";
 
 type Props = { jobId: Id<"jobs">; item: ReviewItem; checked: boolean; onChecked: (checked: boolean) => void };
 
@@ -50,7 +51,7 @@ export function FieldEditor({ jobId, item, checked, onChecked }: Props) {
       )}
       {item.issues.length > 0 && (
         <ul className="issues" aria-label={`${COPY.detail.issues}: ${item.path}`}>
-          {item.issues.map((i, n) => <li key={n}>{i.message}</li>)}
+          {item.issues.map((i, n) => <li key={n}>{issueText(i)}</li>)}
         </ul>
       )}
       <label htmlFor={inputId}>{COPY.review.value}</label>

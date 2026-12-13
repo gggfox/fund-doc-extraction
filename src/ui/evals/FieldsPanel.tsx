@@ -1,5 +1,5 @@
 import type { FieldView } from "../../lib/evalOverview";
-import { formatPercent } from "../../lib/percent";
+import { formatPercent } from "../format";
 import { COPY } from "../copy";
 import { Pill } from "../kit/Pill";
 import { Panel } from "../kit/Panel";

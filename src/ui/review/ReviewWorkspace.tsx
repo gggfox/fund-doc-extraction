@@ -14,6 +14,7 @@ import { PageView } from "../PageView";
 import { Beam } from "./Beam";
 import { FieldList } from "./FieldList";
 import { GoldenBar } from "./GoldenBar";
+import { issueText } from "./issueText";
 
 const TAB_WIDTH = 300;
 
@@ -81,7 +82,7 @@ function DocumentChecks({ job }: { job: Doc<"jobs"> }) {
   return (
     <Panel title={COPY.review.document} tabWidth={TAB_WIDTH}>
       {job.formVariant && <p>{COPY.review.formVariant}: <code>{job.formVariant}</code></p>}
-      {issue && <p role="note" className="error">{issue.message}</p>}
+      {issue && <p role="note" className="error">{issueText(issue)}</p>}
     </Panel>
   );
 }

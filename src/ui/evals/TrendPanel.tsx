@@ -1,8 +1,7 @@
 import type { TrendPoint } from "../../lib/evalOverview";
 import { formatEvalCost } from "../../lib/evalReport";
-import { formatPercent } from "../../lib/percent";
 import { COPY } from "../copy";
-import { formatTime } from "../format";
+import { formatPercent, formatTime } from "../format";
 import { Panel } from "../kit/Panel";
 import { barWidth } from "./barWidth";
 

@@ -1,6 +1,6 @@
 import { cellKind } from "../../lib/evalConfusion";
 import { ALL_VARIANTS } from "../../lib/lpaVariant";
-import { formatPercent } from "../../lib/percent";
+import { formatPercent } from "../format";
 import { DOC_TYPES } from "../../lib/types";
 import { COPY } from "../copy";
 import { Icon } from "../kit/Icons";

@@ -14,6 +14,11 @@ export function formatConfidence(c: number, locale?: Locale): string {
   return new Intl.NumberFormat(tag(locale), { style: "percent", maximumFractionDigits: 0 }).format(c);
 }
 
+export function formatPercent(n: number | null, fallback: string, locale?: Locale): string {
+  if (n === null) return fallback;
+  return new Intl.NumberFormat(tag(locale), { style: "percent", maximumFractionDigits: 1 }).format(n);
+}
+
 export function formatNumber(n: number, locale?: Locale): string {
   return new Intl.NumberFormat(tag(locale)).format(n);
 }

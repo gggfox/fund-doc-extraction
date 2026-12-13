@@ -1,8 +1,7 @@
 import { modelSetCount, type ModelCompareRow } from "../../lib/evalModels";
 import { formatEvalCost } from "../../lib/evalReport";
-import { formatPercent } from "../../lib/percent";
 import { COPY } from "../copy";
-import { formatDuration, formatTime } from "../format";
+import { formatDuration, formatPercent, formatTime } from "../format";
 import { Panel } from "../kit/Panel";
 
 const M = COPY.evals.models;

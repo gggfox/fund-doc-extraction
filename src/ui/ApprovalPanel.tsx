@@ -1,7 +1,7 @@
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../convex/_generated/api";
-import { formatPercent } from "../lib/percent";
+import { formatPercent } from "./format";
 import { COPY } from "./copy";
 import { Panel } from "./kit/Panel";
 import { TableBox } from "./kit/TableBox";
