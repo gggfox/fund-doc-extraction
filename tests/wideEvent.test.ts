@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readEnv } from "../src/lib/env";
-import { instrument, posthogSink, type WideEvent } from "../src/lib/wideEvent";
+import { instrument, posthogSink, verifyModelFields, type WideEvent } from "../src/lib/wideEvent";
 import { z } from "zod";
 import { getByPath } from "../src/lib/paths";
 import { bodyJson, fakeFetch } from "./support";
@@ -112,5 +112,11 @@ describe("readEnv", () => {
     } catch (e) {
       expect(String(e)).not.toContain("phc_secret");
     }
+  });
+});
+
+describe("verifyModelFields", () => {
+  it("logs the configured and the served verify model", () => {
+    expect(verifyModelFields("a/x", "b/y")).toEqual({ models: { verify: "a/x", verify_served: "b/y" } });
   });
 });

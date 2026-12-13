@@ -5,7 +5,7 @@ import { ZERO_USAGE } from "../src/lib/llm";
 import { evaluateStage } from "../src/lib/stages/logic";
 import { collectFields, fieldGuards } from "../src/lib/verify";
 import { guard, type GuardResult } from "../src/lib/guards";
-import { runLatencyMs } from "../src/lib/costRollup";
+import { runStartMs } from "../src/lib/costRollup";
 import { runKey } from "../src/lib/runKey";
 import { promptVersionOf, runHashes } from "../src/lib/versions";
 import { reviewStatus } from "../src/lib/review";
@@ -253,12 +253,12 @@ async function usedModels(ctx: TenantMutationCtx, job: Doc<"jobs">): Promise<Mod
   return { classify: used("classify") ?? current.classify, extract: used("extract") ?? current.extract, verify: used("verify") ?? current.verify };
 }
 
-async function runLatency(ctx: TenantMutationCtx, job: Doc<"jobs">): Promise<number | null> {
+async function runStart(ctx: TenantMutationCtx, job: Doc<"jobs">): Promise<number | null> {
   const rows = await ctx.db
     .query("stepRuns")
     .withIndex("by_tenant_job_step", (q) => q.eq("tenantId", ctx.tenantId).eq("jobId", job._id).eq("workflowId", job.workflowId ?? NO_WORKFLOW))
     .take(CONFIG.limits.maxStepRows);
-  return runLatencyMs(rows.map((r) => r.startedAt), Date.now());
+  return runStartMs(rows.map((r) => r.startedAt));
 }
 
 export const store = tenantInternalMutation({
@@ -277,7 +277,8 @@ export const store = tenantInternalMutation({
     if (!job) throw new Error("Job not found.");
     const issues = parseIssues(result.issues);
     const models = await usedModels(ctx, job);
-    const latencyMs = await runLatency(ctx, job);
+    const startedMs = await runStart(ctx, job);
+    const latencyMs = startedMs === null ? null : Math.max(0, Date.now() - startedMs);
     const idempotencyKey = runKey(job.sha256, result.docType, models);
     const prior = await ctx.db
       .query("extractionRuns")
@@ -325,7 +326,7 @@ export const store = tenantInternalMutation({
         event: "document_run",
         requestId: `${jobId}:run`,
         env: convexEnv(),
-        startMs: job._creationTime,
+        startMs: startedMs ?? job._creationTime,
         nowMs: Date.now,
       },
       {
@@ -378,6 +379,11 @@ async function scanErrorCode(ctx: TenantMutationCtx, job: Doc<"jobs">): Promise<
   return rows[0]?.errorCode;
 }
 
+async function failureStartMs(ctx: TenantMutationCtx, job: Doc<"jobs"> | null): Promise<number> {
+  if (!job) return Date.now();
+  return (await runStart(ctx, job)) ?? job._creationTime;
+}
+
 export const markFailed = tenantInternalMutation({
   args: { jobId: v.id("jobs"), error: v.string() },
   handler: async (ctx, { jobId, error }) => {
@@ -395,7 +401,7 @@ export const markFailed = tenantInternalMutation({
         event: "document_run",
         requestId: `${jobId}:run`,
         env: convexEnv(),
-        startMs: job?._creationTime ?? Date.now(),
+        startMs: await failureStartMs(ctx, job),
         nowMs: Date.now,
       },
       { job: { id: jobId }, status: final, stage: job?.stage ?? null },

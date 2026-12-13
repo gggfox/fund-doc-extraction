@@ -99,9 +99,9 @@ export const CONFIG = {
     metricDays: 14,
     metricCodeRows: 12,
   },
-  pricesUsdPerMillionTokens: new Map<string, { input: number; output: number }>([
-    ["openai/gpt-4o-mini", { input: 0.15, output: 0.6 }],
-    ["openai/gpt-4o", { input: 2.5, output: 10 }],
+  pricesUsdPerMillionTokens: new Map<string, { input: number; cachedInput?: number; output: number }>([
+    ["openai/gpt-4o-mini", { input: 0.15, cachedInput: 0.075, output: 0.6 }],
+    ["openai/gpt-4o", { input: 2.5, cachedInput: 1.25, output: 10 }],
     ["google/gemini-3.5-flash-lite", { input: 0.3, output: 2.5 }],
     ["google/gemini-3.1-flash-lite", { input: 0.25, output: 1.5 }],
     ["google/gemini-3.5-flash", { input: 1.5, output: 9 }],
