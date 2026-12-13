@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
+import { canRescan } from "../lib/scanFault";
 import { Badge } from "./Badge";
 import { COPY } from "./copy";
 import { formatTime } from "./format";
 import { Panel } from "./kit/Panel";
+import { RetryButton } from "./RetryButton";
 import { UploadPanel } from "./UploadPanel";
 
 export function DocumentsPage() {
@@ -30,7 +32,10 @@ export function DocumentsPage() {
                 <th scope="row">
                   <Link to="/documents/$id" params={{ id: j._id }}>{j.filename}</Link>
                 </th>
-                <td><Badge value={j.status} /></td>
+                <td>
+                  <Badge value={j.status} errorCode={j.errorCode} />
+                  {canRescan(j.status) && <RetryButton jobId={j._id} filename={j.filename} rescan />}
+                </td>
                 <td>{j.docType ?? "-"}</td>
                 <td>{formatTime(j._creationTime)}</td>
               </tr>

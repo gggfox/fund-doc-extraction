@@ -11,6 +11,8 @@ const TONES: Record<string, StatusTone> = {
   ambiguous: { tone: "review", icon: "person" },
   scan_hold: { tone: "review", icon: "person" },
   quarantined: { tone: "bad", icon: "lock" },
+  scan_unauthorized: { tone: "review", icon: "alert" },
+  scan_unavailable: { tone: "review", icon: "alert" },
   failed: { tone: "bad", icon: "alert" },
   rejected: { tone: "bad", icon: "alert" },
   not_found: { tone: "bad", icon: "alert" },

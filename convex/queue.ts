@@ -11,7 +11,7 @@ async function takeStatus(ctx: TenantQueryCtx, status: DocStatus, limit: number)
     .take(limit + 1);
   return {
     status,
-    rows: rows.map((j) => ({ _id: j._id, _creationTime: j._creationTime, filename: j.filename, status: j.status, stage: j.stage, error: j.error })),
+    rows: rows.map((j) => ({ _id: j._id, _creationTime: j._creationTime, filename: j.filename, status: j.status, stage: j.stage, error: j.error, errorCode: j.errorCode })),
   };
 }
 

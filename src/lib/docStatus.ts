@@ -50,7 +50,7 @@ export const docStatusMachine = setup({
     scanning: {
       on: { SCAN_CLEAN: "parsing", SCAN_HOLD: "scan_hold", QUARANTINE: "quarantined", FAIL: "failed" },
     },
-    scan_hold: { on: { SCAN_RETRY: "scanning", QUARANTINE: "quarantined", FAIL: "failed" } },
+    scan_hold: { on: { SCAN_RETRY: "scanning", QUARANTINE: "quarantined", FAIL: "failed", RERUN: "uploaded" } },
     quarantined: { on: { RERUN: "uploaded" } },
     parsing: { on: { PARSED: "classifying", FAIL: "failed" } },
     classifying: { on: { SPLIT: "split", CLASSIFIED: "extracting", REVIEWED: "needs_review", FAIL: "failed" } },

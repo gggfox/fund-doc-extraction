@@ -204,7 +204,10 @@ describe("tenant isolation", () => {
     expect(job).toMatchObject({ tenantId: tenantA, sha256: bRows.sha256 });
     expect(job?.workflowId).toBeDefined();
     const again = await t.run(async (ctx) => ctx.storage.store(pdf("fund-b")));
-    expect(await a.as.mutation(api.jobs.register, { storageId: again, filename: "same.pdf" })).toEqual({ jobId: first.jobId, deduped: true });
+    expect(await a.as.mutation(api.jobs.register, { storageId: again, filename: "same.pdf" })).toEqual({ jobId: first.jobId, deduped: true, rescannable: false });
+    await t.run(async (ctx) => ctx.db.patch(first.jobId, { status: "quarantined", errorCode: "hold:unauthorized" }));
+    const held = await t.run(async (ctx) => ctx.storage.store(pdf("fund-b")));
+    expect(await a.as.mutation(api.jobs.register, { storageId: held, filename: "same.pdf" })).toEqual({ jobId: first.jobId, deduped: true, rescannable: true });
     expect((await t.run(async (ctx) => ctx.db.get(bRows.jobId)))?.dedupeHits).toBeUndefined();
     await expect(a.as.mutation(api.jobs.register, { storageId: same, filename: "twice.pdf" })).rejects.toThrow(/File not found/);
   });

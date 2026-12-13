@@ -3,6 +3,7 @@ import { vResultValidator } from "@convex-dev/workpool";
 import { v } from "convex/values";
 import { CONFIG } from "../src/config";
 import { runStages } from "../src/lib/stages/run";
+import { resumeClassify, resumeExtract, resumeParse, type ResumableStage } from "../src/lib/stages/resume";
 import { QuarantineError, type StageOps } from "../src/lib/stages/types";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -17,26 +18,31 @@ const R = CONFIG.retries;
 
 function convexOps(step: WorkflowCtx, tenantId: Id<"tenants">): StageOps<Id<"jobs">, Id<"extractionRuns">> {
   const at = (jobId: Id<"jobs">) => ({ tenantId, jobId });
+  const resumed = async <T>(jobId: Id<"jobs">, stage: ResumableStage, parse: (raw: unknown) => T | null, docType?: string): Promise<T | null> =>
+    parse(await step.runMutation(internal.progress.resumeStep, { ...at(jobId), step: stage, ...(docType ? { docType } : {}) }));
   return {
     ingest: (jobId) => step.runMutation(internal.stages.ingest, at(jobId)),
     scan: (jobId) => step.runAction(internal.stageActions.scan, at(jobId), { retry: R.scan }),
     parse: async (jobId) => {
-      const out = await step.runAction(internal.stageActions.parse, at(jobId), { retry: R.parse });
+      const out = (await resumed(jobId, "parse", resumeParse)) ?? (await step.runAction(internal.stageActions.parse, at(jobId), { retry: R.parse }));
       await step.runMutation(internal.stages.advance, { ...at(jobId), event: "PARSED" });
       return out;
     },
     split: (jobId, ranges) => step.runMutation(internal.stages.splitPacket, { ...at(jobId), ranges }),
-    classify: (jobId) => step.runAction(internal.stageActions.classify, at(jobId), { retry: R.classify }),
+    classify: async (jobId) =>
+      (await resumed(jobId, "classify", resumeClassify)) ?? (await step.runAction(internal.stageActions.classify, at(jobId), { retry: R.classify })),
     evidence: async (jobId, docType) => {
       await step.runMutation(internal.stages.advance, { ...at(jobId), event: "CLASSIFIED" });
       return step.runAction(internal.stageActions.evidence, { ...at(jobId), docType }, { retry: R.evidence });
     },
     extract: async (jobId, docType, context, variant) => {
-      const out = await step.runAction(
-        internal.stageActions.extract,
-        { ...at(jobId), docType, context, ...(variant ? { formVariant: variant } : {}) },
-        { retry: R.extract },
-      );
+      const out =
+        (await resumed(jobId, "extract", resumeExtract, docType)) ??
+        (await step.runAction(
+          internal.stageActions.extract,
+          { ...at(jobId), docType, context, ...(variant ? { formVariant: variant } : {}) },
+          { retry: R.extract },
+        ));
       if (out.ok) await step.runMutation(internal.stages.advance, { ...at(jobId), event: "EXTRACTED" });
       return out;
     },

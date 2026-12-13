@@ -19,9 +19,11 @@ export type StepRow = {
   contextPath?: string;
   usage?: LlmUsage;
   error?: string;
+  errorCode?: string;
+  resumed?: boolean;
 };
 
-export type FinishPatch = Partial<Pick<StepRow, "guards" | "model" | "promptVersion" | "contextPath" | "usage" | "error">>;
+export type FinishPatch = Partial<Pick<StepRow, "guards" | "model" | "promptVersion" | "contextPath" | "usage" | "error" | "errorCode">>;
 
 export function startRow(prev: StepRow | undefined, step: Stage, now: number): StepRow {
   return {
@@ -66,12 +68,14 @@ export type StepView = {
   promptVersion: string | null;
   costUsd: number | null;
   error: string | null;
+  errorCode: string | null;
   badges: Badge[];
 };
 
 export function badgesFor(row: StepRow, dedupeHits: number): Badge[] {
   const out: Badge[] = [];
   if (row.step === "ingest" && dedupeHits > 0) out.push({ label: `deduped x${dedupeHits}`, ok: true });
+  if (row.resumed) out.push({ label: "resumed", ok: true });
   if (row.idempotentHits > 0) out.push({ label: `idempotent hit x${row.idempotentHits}`, ok: true });
   if (row.contextPath) out.push({ label: `context ${row.contextPath}`, ok: row.contextPath !== "truncated" });
   for (const g of row.guards) {
@@ -88,7 +92,7 @@ export function pipelineView(rows: StepRow[], dedupeHits: number): StepView[] {
     if (!r) {
       return {
         step, state: "pending", attempts: 0, startedAt: null, finishedAt: null, durationMs: null,
-        model: null, promptVersion: null, costUsd: null, error: null, badges: [],
+        model: null, promptVersion: null, costUsd: null, error: null, errorCode: null, badges: [],
       };
     }
     return {
@@ -102,6 +106,7 @@ export function pipelineView(rows: StepRow[], dedupeHits: number): StepView[] {
       promptVersion: r.promptVersion ?? null,
       costUsd: r.usage?.costUsd ?? null,
       error: r.error ?? null,
+      errorCode: r.errorCode ?? null,
       badges: badgesFor(r, dedupeHits),
     };
   });

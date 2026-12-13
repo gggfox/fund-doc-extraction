@@ -26,6 +26,7 @@ export type QueueRow = {
   status: DocStatus;
   stage?: string | undefined;
   error?: string | undefined;
+  errorCode?: string | undefined;
 };
 
 export type Taken = { status: DocStatus; rows: QueueRow[] };
@@ -33,6 +34,7 @@ export type Taken = { status: DocStatus; rows: QueueRow[] };
 export type GroupCount = { group: QueueGroup; count: number; limitReached: boolean };
 
 export type FailedItem = { jobId: string; filename: string; error: string | null; createdAt: number };
+export type HeldItem = { jobId: string; filename: string; status: DocStatus; errorCode: string | null; createdAt: number };
 export type RunningItem = { jobId: string; filename: string; status: DocStatus; stage: string | null; createdAt: number };
 
 export type QueueSummary = {
@@ -40,6 +42,7 @@ export type QueueSummary = {
   groups: GroupCount[];
   oldestWaitingAt: number | null;
   failed: FailedItem[];
+  held: HeldItem[];
   running: RunningItem[];
 };
 
@@ -78,6 +81,7 @@ export function summarizeQueue({ taken, oldestWaitingAt, limit, listed }: Summar
     groups,
     oldestWaitingAt,
     failed: newestFirst(rowsOf("failed"), listed).map((r) => ({ jobId: r._id, filename: r.filename, error: r.error ?? null, createdAt: r._creationTime })),
+    held: newestFirst(rowsOf("held"), listed).map((r) => ({ jobId: r._id, filename: r.filename, status: r.status, errorCode: r.errorCode ?? null, createdAt: r._creationTime })),
     running: newestFirst(rowsOf("running"), listed).map((r) => ({
       jobId: r._id,
       filename: r.filename,

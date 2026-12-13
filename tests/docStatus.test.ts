@@ -42,6 +42,7 @@ const VALID: Row[] = [
   ["scan_hold", "SCAN_RETRY", "scanning"],
   ["scan_hold", "QUARANTINE", "quarantined"],
   ["scan_hold", "FAIL", "failed"],
+  ["scan_hold", "RERUN", "uploaded"],
   ["quarantined", "RERUN", "uploaded"],
   ["uploaded", "FAIL", "failed"],
   ["parsing", "PARSED", "classifying"],
