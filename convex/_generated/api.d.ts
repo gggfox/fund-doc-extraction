@@ -27,6 +27,7 @@ import type * as reprocess from "../reprocess.js";
 import type * as review from "../review.js";
 import type * as stageActions from "../stageActions.js";
 import type * as stages from "../stages.js";
+import type * as stepLogs from "../stepLogs.js";
 import type * as tenants from "../tenants.js";
 import type * as users from "../users.js";
 import type * as views from "../views.js";
@@ -58,6 +59,7 @@ declare const fullApi: ApiFromModules<{
   review: typeof review;
   stageActions: typeof stageActions;
   stages: typeof stages;
+  stepLogs: typeof stepLogs;
   tenants: typeof tenants;
   users: typeof users;
   views: typeof views;

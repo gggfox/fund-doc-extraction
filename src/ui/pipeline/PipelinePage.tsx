@@ -25,7 +25,7 @@ type Jobs = Doc<"jobs">[] | undefined;
 function Tiles({ jobs, running }: { jobs: Jobs; running: number }) {
   const dedupe = jobs ? jobs.reduce((n, j) => n + (j.dedupeHits ?? 0), 0) : 0;
   return (
-    <div className="tiles">
+    <div className="tiles pipeline-tiles">
       <Tile hero label={COPY.pipeline.tiles.running} value={running}>
         <span className="sub">{COPY.pipeline.tiles.scope}</span>
       </Tile>
