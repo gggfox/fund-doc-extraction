@@ -107,6 +107,7 @@ code, pre { font-family: var(--font-m); }
   padding: 0 28px;
 }
 
+html { scroll-padding-top: calc(var(--header-h, 0px) + 12px); }
 .site-header {
   position: sticky;
   top: 0;

@@ -108,17 +108,6 @@ export function findEvidenceBox(blocks: readonly Block[], evidence: Evidence): E
   return null;
 }
 
-export type Sheet = { page: number; width: number; height: number; blocks: Bbox[]; box: EvidenceBox | null };
-
-type SheetPage = { page: number; width?: number | undefined; height?: number | undefined; blocks?: readonly StoredBlock[] | undefined };
-
-export function sheetOf(pages: readonly SheetPage[], evidencePage: number, box: EvidenceBox | null): Sheet | null {
-  const page = box?.page ?? evidencePage;
-  const row = pages.find((p) => p.page === page);
-  if (!row || row.width === undefined || row.height === undefined || !row.blocks || row.blocks.length === 0) return null;
-  return { page, width: row.width, height: row.height, blocks: row.blocks.map((b) => b.bbox), box };
-}
-
 export function boxFor(rows: readonly { path: string; bbox: EvidenceBox }[] | undefined, path: string | null): EvidenceBox | null {
   return rows?.find((r) => r.path === path)?.bbox ?? null;
 }

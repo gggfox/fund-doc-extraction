@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CONFIG } from "../src/config";
 import { parseWithDocling } from "../src/lib/docling";
 import { cleanLayout } from "../src/lib/layout";
-import { blocksOfPages, findEvidenceBox, layoutPage, sheetOf, storedPages } from "../src/lib/pageLayout";
+import { blocksOfPages, findEvidenceBox, layoutPage, storedPages } from "../src/lib/pageLayout";
 import type { Block } from "../src/lib/types";
 import { PageView } from "../src/ui/PageView";
 import fixture from "./fixtures/docling-two-page-table.json";
@@ -112,30 +112,10 @@ describe("stored pages", () => {
   });
 });
 
-describe("evidence box in the page view", () => {
-  const pages = [{ page: 1, width: 600, height: 800, blocks: [{ kind: "text" as const, text: "a", bbox: { l: 1, t: 2, r: 3, b: 4 } }] }];
-
-  it("builds a sheet only when the page has a size and blocks", () => {
-    const box = { page: 1, l: 40, t: 160, r: 500, b: 740 };
-    expect(sheetOf(pages, 2, box)).toMatchObject({ page: 1, width: 600, box });
-    expect(sheetOf(pages, 1, null)).toMatchObject({ page: 1, box: null });
-    expect(sheetOf([{ page: 1, blocks: [] }], 1, null)).toBeNull();
-    expect(sheetOf(pages, 5, null)).toBeNull();
-  });
-
-  it("draws the box with the page size", () => {
-    const sheet = sheetOf(pages, 1, { page: 1, l: 40, t: 160, r: 500, b: 740 });
-    const html = renderToStaticMarkup(<PageView page={1} text="abc" quote="abc" sheet={sheet} />);
-    expect(html).toContain('viewBox="0 0 600 800"');
-    expect(html).toContain('class="sheet-box"');
-    expect(html).toContain('width="460"');
-    expect(html).toContain("Evidence box on page 1");
-  });
-
-  it("tells the reader when the quote has no box", () => {
-    const sheet = sheetOf(pages, 1, null);
-    const html = renderToStaticMarkup(<PageView page={1} text="abc" quote="abc" sheet={sheet} />);
-    expect(html).not.toContain("sheet-box");
-    expect(html).toContain("has no box");
+describe("page view", () => {
+  it("shows the text highlight and no schematic sheet", () => {
+    const html = renderToStaticMarkup(<PageView page={1} text="alpha beta gamma" quote="beta" />);
+    expect(html).toContain("<mark");
+    expect(html).not.toContain("sheet");
   });
 });
