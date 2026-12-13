@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { COPY } from "../copy";
 import { initLocale, LOCALE_NAME, LOCALES, setLocale, useLocale } from "../i18n/locale";
 import { Icon } from "./Icons";
@@ -17,7 +17,26 @@ const links = () =>
   { to: "/settings", label: COPY.nav.settings, exact: false },
   ] as const;
 
+function useHeaderHeight() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const header = ref.current;
+    if (!header) return;
+    const root = document.documentElement;
+    const sync = () => root.style.setProperty("--header-h", `${header.getBoundingClientRect().height}px`);
+    sync();
+    const watch = new ResizeObserver(sync);
+    watch.observe(header);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty("--header-h");
+    };
+  }, []);
+  return ref;
+}
+
 export function AppShell({ children, tools }: { children: ReactNode; tools?: ReactNode }) {
+  const headerRef = useHeaderHeight();
   useEffect(initPrefs, []);
   useEffect(initLocale, []);
   const locale = useLocale();
@@ -28,7 +47,7 @@ export function AppShell({ children, tools }: { children: ReactNode; tools?: Rea
       <a className="skip-link" href="#main">
         {COPY.shell.skip}
       </a>
-      <header className="site-header">
+      <header className="site-header" ref={headerRef}>
         <div className="wrap topbar">
           <span className="brand">{COPY.shell.brand}</span>
           <div className="dock">

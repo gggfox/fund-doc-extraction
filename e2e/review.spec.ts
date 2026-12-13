@@ -38,6 +38,21 @@ test("a field shows its evidence on the page with a beam, and the arrow keys mov
   await expect(rows.first()).toBeVisible();
 });
 
+for (const width of [1440, 390]) {
+  test(`the fields heading stays below the sticky nav at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await openReview(page);
+    const heading = page.getByRole("heading", { name: COPY.review.fields, exact: true });
+    await heading.evaluate((el) => el.scrollIntoView());
+    await page.waitForTimeout(300);
+    const nav = await page.locator("header").first().boundingBox();
+    const box = await heading.boundingBox();
+    expect(nav).not.toBeNull();
+    expect(box).not.toBeNull();
+    expect(box?.y ?? 0).toBeGreaterThanOrEqual((nav?.y ?? 0) + (nav?.height ?? 0));
+  });
+}
+
 test("a reviewer adds a field to the golden set and verifies it", async ({ page }) => {
   await openReview(page);
   await page.getByLabel(COPY.review.checked).check();

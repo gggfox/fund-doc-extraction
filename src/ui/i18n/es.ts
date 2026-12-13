@@ -124,8 +124,6 @@ export const ES: Catalog = {
     fieldList: "Campos extraídos",
     pageRegion: "Texto de la página. Se desplaza dentro de este recuadro.",
     noEvidence: "Este campo no tiene evidencia. No hay texto que resaltar.",
-    boxOn: "Recuadro de evidencia en la página",
-    boxNone: "Esta cita no tiene recuadro en la página.",
     quoteMissing: "No se encontró la cita en el texto de esta página.",
     pageLoading: "Cargando la página",
     pageMissing: "El texto de la página no está disponible.",
