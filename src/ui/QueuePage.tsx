@@ -5,6 +5,7 @@ import { api } from "../../convex/_generated/api";
 import { ageMs, type GroupCount, type QueueGroup } from "../lib/queue";
 import { Badge } from "./Badge";
 import { COPY } from "./copy";
+import { ShortName } from "./kit/ShortName";
 import { formatDuration, formatTime } from "./format";
 import { isJobId } from "./ids";
 import { Panel } from "./kit/Panel";
@@ -51,7 +52,7 @@ function FailedList({ s }: { s: Summary }) {
       {s.failed.map((f) => (
         <li key={f.jobId} className={shapeClass("cut", false, "qrow bad-row")}>
           <span className="qname">
-            <Link to="/documents/$id" params={{ id: f.jobId }}>{f.filename}</Link>
+            <Link to="/documents/$id" params={{ id: f.jobId }}><ShortName name={f.filename} /></Link>
             <span className="muted">{formatTime(f.createdAt)}</span>
           </span>
           <span className="qerr">{f.error ?? COPY.queue.noError}</span>
@@ -69,7 +70,7 @@ function HeldList({ s }: { s: Summary }) {
       {s.held.map((h) => (
         <li key={h.jobId} className={shapeClass("cut", false, "qrow")}>
           <span className="qname">
-            <Link to="/documents/$id" params={{ id: h.jobId }}>{h.filename}</Link>
+            <Link to="/documents/$id" params={{ id: h.jobId }}><ShortName name={h.filename} /></Link>
             <span className="muted">{formatTime(h.createdAt)}</span>
           </span>
           <Badge value={h.status} errorCode={h.errorCode ?? undefined} />
@@ -87,7 +88,7 @@ function RunningList({ s }: { s: Summary }) {
       {s.running.map((r) => (
         <li key={r.jobId} className={shapeClass("cut", false, "qrow")}>
           <span className="qname">
-            <Link to="/documents/$id" params={{ id: r.jobId }}>{r.filename}</Link>
+            <Link to="/documents/$id" params={{ id: r.jobId }}><ShortName name={r.filename} /></Link>
             <span className="muted">{formatTime(r.createdAt)}</span>
           </span>
           <Badge value={r.status} />

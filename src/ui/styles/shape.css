@@ -161,3 +161,36 @@
     display: none;
   }
 }
+
+.pane.tabbed .tabt {
+  gap: 0;
+  padding-left: calc(var(--c) + 2px);
+}
+
+.pane.tabbed .ptab {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  height: 100%;
+  padding: 0 10px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.pane.tabbed .ptab[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.pane.tabbed .ptab:hover {
+  color: var(--text);
+}
+
+.pane.tabbed .ptab:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}

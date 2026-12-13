@@ -7,7 +7,7 @@ export const COPY = {
     lightMode: "Light review mode",
     pauseMotion: "Pause motion",
   },
-  docs: { unclassified: "Not classified" },
+  docs: { unclassified: "Not classified", tabDocuments: "Documents" },
   auth: {
     title: "Sign in",
     lede: "This app holds fund documents. Sign in with your GitHub account to continue.",
