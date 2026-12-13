@@ -11,7 +11,7 @@ export const ES: Catalog = {
     language: "Idioma",
     pageNotFound: "No se encontró la página.",
   },
-  docs: { unclassified: "Sin clasificar" },
+  docs: { unclassified: "Sin clasificar", tabDocuments: "Documentos" },
   auth: {
     title: "Iniciar sesión",
     lede: "Esta aplicación guarda documentos de fondos. Inicia sesión con tu cuenta de GitHub para continuar.",
