@@ -10,7 +10,7 @@ import { Panel } from "./kit/Panel";
 
 type Pages = { page: number; text: string }[] | undefined;
 
-const ARIA = { "controls.ariaLabel": COPY.references.controls };
+const aria = () => ({ "controls.ariaLabel": COPY.references.controls });
 const CANVAS_HEIGHT = 420;
 
 export function ReferenceGraph({ jobId, pages }: { jobId: Id<"jobs">; pages: Pages }) {
@@ -66,7 +66,7 @@ export function ReferencePanel({ nodes, edges, pages }: { nodes: RefNodeRow[]; e
           minZoom={0.2}
           maxZoom={1.5}
           fitView
-          ariaLabelConfig={ARIA}
+          ariaLabelConfig={aria()}
           onNodeClick={(_, n) => setSelected(n.id)}
         >
           <Background gap={22} size={1.3} />

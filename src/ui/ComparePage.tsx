@@ -62,10 +62,15 @@ function Cell({ side }: { side: FieldSide | null }) {
   );
 }
 
-const KIND_LABEL: Record<FieldDiff["kind"], string> = {
-  changed: COPY.compare.kindChanged,
-  added: COPY.compare.kindAdded,
-  removed: COPY.compare.kindRemoved,
+const kindLabel = (kind: FieldDiff["kind"]): string => {
+  switch (kind) {
+    case "changed":
+      return COPY.compare.kindChanged;
+    case "added":
+      return COPY.compare.kindAdded;
+    case "removed":
+      return COPY.compare.kindRemoved;
+  }
 };
 
 function DiffTable({ diffs }: { diffs: FieldDiff[] }) {
@@ -87,7 +92,7 @@ function DiffTable({ diffs }: { diffs: FieldDiff[] }) {
               <th scope="row"><code>{d.path}</code></th>
               <td><Cell side={d.a} /></td>
               <td><Cell side={d.b} /></td>
-              <td><Pill tone="bad" icon="alert">{KIND_LABEL[d.kind]}</Pill></td>
+              <td><Pill tone="bad" icon="alert">{kindLabel(d.kind)}</Pill></td>
             </tr>
           ))}
         </tbody>

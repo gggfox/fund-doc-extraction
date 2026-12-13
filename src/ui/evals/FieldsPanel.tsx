@@ -5,7 +5,6 @@ import { Pill } from "../kit/Pill";
 import { Panel } from "../kit/Panel";
 
 const F = COPY.evals.fields;
-const NONE = COPY.evals.tiles.none;
 
 export function FieldsPanel({ fields }: { fields: FieldView[] }) {
   return (
@@ -28,9 +27,9 @@ export function FieldsPanel({ fields }: { fields: FieldView[] }) {
             {fields.map((f) => (
               <tr key={f.path}>
                 <th scope="row"><code>{f.path}</code></th>
-                <td>{formatPercent(f.precision, NONE)}</td>
+                <td>{formatPercent(f.precision, COPY.evals.tiles.none)}</td>
                 <td>{f.wrong > 0 ? <Pill tone="bad" icon="alert">{`${f.wrong} ${F.wrongUnit}`}</Pill> : F.noWrong}</td>
-                <td>{formatPercent(f.recall, NONE)}</td>
+                <td>{formatPercent(f.recall, COPY.evals.tiles.none)}</td>
                 <td>{f.labels}</td>
                 <td>{f.predicted}</td>
                 <td>{f.correct}</td>
