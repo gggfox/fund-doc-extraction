@@ -136,9 +136,12 @@ describe("lint canaries", { timeout: 30_000 }, () => {
     expect(await rules('export const A = () => <input aria-label="Name" />;\n', "src/routes/review.tsx")).toContain("no-restricted-syntax");
   });
 
-  it("allows copy keys, symbols and the allow list in JSX", async () => {
+  it("flags literal text in the evals page, with no allow list", async () => {
+    expect(await rules("export const A = () => <p>Hello there</p>;\n", "src/ui/evals/EvalsPage.tsx")).toContain("no-restricted-syntax");
+  });
+
+  it("allows copy keys and symbols in JSX", async () => {
     expect(await rules('export const A = (p: { t: string }) => <p>{p.t}</p>;\n', "src/ui/Badge.tsx")).not.toContain("no-restricted-syntax");
     expect(await rules("export const A = () => <span>-</span>;\n", "src/ui/Badge.tsx")).not.toContain("no-restricted-syntax");
-    expect(await rules("export const A = () => <p>Hello there</p>;\n", "src/ui/DocumentsPage.tsx")).not.toContain("no-restricted-syntax");
   });
 });

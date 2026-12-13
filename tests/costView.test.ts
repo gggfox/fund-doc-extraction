@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import type { RollupRow } from "../src/lib/costRollup";
-import { costText, rollupTotals, rollupView } from "../src/lib/costView";
+import { costText as costTextWith, rollupTotals, rollupView } from "../src/lib/costView";
+import { EN } from "../src/ui/copy";
+import { formatUsd } from "../src/ui/format";
+
+const costText = (r: RollupRow) =>
+  costTextWith(r, { unknown: EN.cost.unknown, usd: (n) => formatUsd(n, "en"), partial: EN.cost.partial });
 
 const row = (over: Partial<RollupRow> = {}): RollupRow => ({
   key: "w9",

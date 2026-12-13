@@ -29,7 +29,7 @@ export function RunHistory({ jobId }: { jobId: Id<"jobs"> }) {
                 </span>
                 <span className="run-meta">
                   <code>{r.promptVersion}</code>
-                  <code>schema {r.schemaVersion}</code>
+                  <code>{COPY.history.schema(r.schemaVersion)}</code>
                   <code>{r.models.extract}</code>
                 </span>
                 {before ? (

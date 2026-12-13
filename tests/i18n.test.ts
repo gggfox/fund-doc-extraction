@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { COPY, EN } from "../src/ui/copy";
-import { formatClock, formatConfidence, formatNumber, formatPercent, formatTime } from "../src/ui/format";
+import { formatClock, formatConfidence, formatNumber, formatPercent, formatTime, formatUsd } from "../src/ui/format";
 import { ES } from "../src/ui/i18n/es";
 import { detectLocale, getLocale, INTL_TAG, isLocale, setLocale } from "../src/ui/i18n/locale";
 
@@ -97,6 +97,11 @@ describe("formatters", () => {
     expect(formatPercent(0.1234, "n/a", "en")).toBe("12.3%");
     expect(formatPercent(0.5, "n/a", "es")).toBe(new Intl.NumberFormat(INTL_TAG.es, { style: "percent", maximumFractionDigits: 1 }).format(0.5));
     expect(formatPercent(null, "n/a", "en")).toBe("n/a");
+  });
+
+  it("formats a cost in US dollars with 4 decimals", () => {
+    expect(formatUsd(0.02, "en")).toBe("$0.0200");
+    expect(formatUsd(1234.5, "es")).toContain("1,234.5000");
   });
 
   it("formats a number with the group separator of the locale", () => {

@@ -23,6 +23,10 @@ export function formatNumber(n: number, locale?: Locale): string {
   return new Intl.NumberFormat(tag(locale)).format(n);
 }
 
+export function formatUsd(n: number, locale?: Locale): string {
+  return new Intl.NumberFormat(tag(locale), { style: "currency", currency: "USD", minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(n);
+}
+
 export function formatDuration(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)} ms`;
   const s = ms / 1000;

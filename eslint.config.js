@@ -19,8 +19,6 @@ const LITERAL_UI_TEXT = [
   },
 ];
 
-const HARD_CODED_TEXT_ALLOW_LIST = ["src/ui/DocumentsPage.tsx", "src/ui/RunHistory.tsx"];
-
 export default tseslint.config(
   { ignores: ["dist", "coverage", "convex/_generated", "node_modules", "src/routeTree.gen.ts", ".output"] },
   js.configs.recommended,
@@ -124,7 +122,6 @@ export default tseslint.config(
   },
   {
     files: ["src/ui/**/*.tsx", "src/routes/**/*.tsx"],
-    ignores: HARD_CODED_TEXT_ALLOW_LIST,
     rules: { "no-restricted-syntax": ["error", ...LITERAL_UI_TEXT] },
   },
   {

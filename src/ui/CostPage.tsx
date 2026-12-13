@@ -2,14 +2,17 @@ import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { CONFIG } from "../config";
 import { cachedShare, type CostRollup, type RollupRow } from "../lib/costRollup";
-import { costText, rollupView } from "../lib/costView";
+import { costText as costTextWith, rollupView, type CostLabels } from "../lib/costView";
 import { COPY } from "./copy";
-import { formatDuration, formatNumber, formatPercent } from "./format";
+import { formatDuration, formatNumber, formatPercent, formatUsd } from "./format";
 import { Panel } from "./kit/Panel";
 import { TableBox } from "./kit/TableBox";
 import { Tile } from "./kit/Tile";
 
 const C = COPY.cost;
+
+const costLabels = (): CostLabels => ({ unknown: C.unknown, usd: (n) => formatUsd(n), partial: C.partial });
+const costText = (r: RollupRow) => costTextWith(r, costLabels());
 
 const tokens = (r: RollupRow) => formatNumber(r.promptTokens + r.completionTokens);
 const share = (r: RollupRow) => formatPercent(cachedShare(r), C.none);
