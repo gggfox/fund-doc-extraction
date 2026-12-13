@@ -11,7 +11,7 @@ describe("model form review", () => {
 
   it("lists a change with its price when the price is known", () => {
     const r = reviewDraft(current, { ...current, extract: " openai/gpt-4o-mini " });
-    expect(r.changes).toEqual([{ step: "extract", from: "openai/gpt-4o", to: "openai/gpt-4o-mini", price: { input: 0.15, output: 0.6 } }]);
+    expect(r.changes).toEqual([{ step: "extract", from: "openai/gpt-4o", to: "openai/gpt-4o-mini", price: { input: 0.15, cachedInput: 0.075, output: 0.6 } }]);
   });
 
   it("gives no price for a model without a known price", () => {
