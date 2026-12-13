@@ -19,7 +19,7 @@ const LITERAL_UI_TEXT = [
   },
 ];
 
-const HARD_CODED_TEXT_ALLOW_LIST = ["src/ui/DocumentsPage.tsx", "src/ui/RunHistory.tsx", "src/ui/evals/EvalsPage.tsx"];
+const HARD_CODED_TEXT_ALLOW_LIST = ["src/ui/evals/EvalsPage.tsx"];
 
 export default tseslint.config(
   { ignores: ["dist", "coverage", "convex/_generated", "node_modules", "src/routeTree.gen.ts", ".output"] },
