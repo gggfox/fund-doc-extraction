@@ -12,11 +12,29 @@ function outOfRange(path: string, value: number | null, max: number): Issue[] {
   return [{ path, code: "rule_out_of_range", message: `Value ${value} is outside 0 to ${max}.` }];
 }
 
+const NON_MANAGEMENT_FEE = /\b(administrative|servicing|incentive|performance)\b/i;
+const MANAGEMENT_FEE = /\b(management|advisory)\s+fees?\b/i;
+
+function feeNameIssues(steps: LpaFeeTerms["management_fee_schedule"]): Issue[] {
+  return steps.flatMap((s, i) => {
+    const quote = s.rate_pct.evidence?.quote ?? "";
+    if (!NON_MANAGEMENT_FEE.test(quote) || MANAGEMENT_FEE.test(quote)) return [];
+    return [
+      {
+        path: `management_fee_schedule[${i}].rate_pct`,
+        code: "rule_fee_not_management",
+        message: "The evidence names an administrative, servicing or incentive fee. It does not name a management fee.",
+      },
+    ];
+  });
+}
+
 function scheduleIssues(steps: LpaFeeTerms["management_fee_schedule"]): Issue[] {
   const issues: Issue[] = [];
   if (steps.length === 0) {
     issues.push({ path: "management_fee_schedule", code: "rule_no_fee_schedule", message: "No fee period found." });
   }
+  issues.push(...feeNameIssues(steps));
   steps.forEach((s, i) => {
     issues.push(...outOfRange(`management_fee_schedule[${i}].rate_pct`, s.rate_pct.value, CONFIG.rules.maxFeePct));
     const prev = steps[i - 1];

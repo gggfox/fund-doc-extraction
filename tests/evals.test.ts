@@ -60,6 +60,7 @@ describe("label scoring", () => {
 describe("golden files", () => {
   it("loads the W-9 case, the synthetic LPA and the missing-terms case", () => {
     expect(cases.map((c) => c.name).sort()).toEqual([
+      "lpa-admin-fee-not-management-fee",
       "lpa-terms-not-stated",
       "lpa-third-synthetic",
     "lpa-variant-form-a",

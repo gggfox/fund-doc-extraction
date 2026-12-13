@@ -36,14 +36,14 @@ describe("classify confusion matrix", () => {
     const results = (await Promise.all(loadGoldenCases("fixtures/eval").map((c) => evalGolden(c)))).flatMap((g) => g.results);
     const { confusion } = buildReport(results);
     expect(confusionCount(confusion, "w9", "w9")).toBe(6);
-    expect(confusionCount(confusion, "lpa", "lpa")).toBe(10);
+    expect(confusionCount(confusion, "lpa", "lpa")).toBe(11);
     expect(confusionCount(confusion, "other", "other")).toBe(4);
     expect(confusionAccuracy(confusion)).toBe(1);
   });
 
   it("counts the low-confidence documents in the golden cases", async () => {
     const results = (await Promise.all(loadGoldenCases("fixtures/eval").map((c) => evalGolden(c)))).flatMap((g) => g.results);
-    expect(buildReport(results).classify).toEqual({ documents: 20, lowConfidence: 1, lowConfidenceRate: 1 / 20 });
+    expect(buildReport(results).classify).toEqual({ documents: 21, lowConfidence: 1, lowConfidenceRate: 1 / 21 });
   });
 
   it("skips a case that has no expected type", () => {
