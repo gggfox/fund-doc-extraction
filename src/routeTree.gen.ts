@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CompareRouteImport } from './routes/compare'
 import { Route as CostsRouteImport } from './routes/costs'
 import { Route as EvalsRouteImport } from './routes/evals'
+import { Route as LogsRouteImport } from './routes/logs'
 import { Route as PipelineRouteImport } from './routes/pipeline'
 import { Route as QueueRouteImport } from './routes/queue'
 import { Route as ReviewRouteImport } from './routes/review'
@@ -38,6 +39,11 @@ const CostsRoute = CostsRouteImport.update({
 const EvalsRoute = EvalsRouteImport.update({
   id: '/evals',
   path: '/evals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LogsRoute = LogsRouteImport.update({
+  id: '/logs',
+  path: '/logs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PipelineRoute = PipelineRouteImport.update({
@@ -76,6 +82,7 @@ export interface FileRoutesByFullPath {
   '/compare': typeof CompareRoute
   '/costs': typeof CostsRoute
   '/evals': typeof EvalsRoute
+  '/logs': typeof LogsRoute
   '/pipeline': typeof PipelineRoute
   '/queue': typeof QueueRoute
   '/review': typeof ReviewRoute
@@ -88,6 +95,7 @@ export interface FileRoutesByTo {
   '/compare': typeof CompareRoute
   '/costs': typeof CostsRoute
   '/evals': typeof EvalsRoute
+  '/logs': typeof LogsRoute
   '/pipeline': typeof PipelineRoute
   '/queue': typeof QueueRoute
   '/review': typeof ReviewRoute
@@ -101,6 +109,7 @@ export interface FileRoutesById {
   '/compare': typeof CompareRoute
   '/costs': typeof CostsRoute
   '/evals': typeof EvalsRoute
+  '/logs': typeof LogsRoute
   '/pipeline': typeof PipelineRoute
   '/queue': typeof QueueRoute
   '/review': typeof ReviewRoute
@@ -115,6 +124,7 @@ export interface FileRouteTypes {
     | '/compare'
     | '/costs'
     | '/evals'
+    | '/logs'
     | '/pipeline'
     | '/queue'
     | '/review'
@@ -127,6 +137,7 @@ export interface FileRouteTypes {
     | '/compare'
     | '/costs'
     | '/evals'
+    | '/logs'
     | '/pipeline'
     | '/queue'
     | '/review'
@@ -139,6 +150,7 @@ export interface FileRouteTypes {
     | '/compare'
     | '/costs'
     | '/evals'
+    | '/logs'
     | '/pipeline'
     | '/queue'
     | '/review'
@@ -152,6 +164,7 @@ export interface RootRouteChildren {
   CompareRoute: typeof CompareRoute
   CostsRoute: typeof CostsRoute
   EvalsRoute: typeof EvalsRoute
+  LogsRoute: typeof LogsRoute
   PipelineRoute: typeof PipelineRoute
   QueueRoute: typeof QueueRoute
   ReviewRoute: typeof ReviewRoute
@@ -188,6 +201,13 @@ declare module '@tanstack/react-router' {
       path: '/evals'
       fullPath: '/evals'
       preLoaderRoute: typeof EvalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/logs': {
+      id: '/logs'
+      path: '/logs'
+      fullPath: '/logs'
+      preLoaderRoute: typeof LogsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pipeline': {
@@ -240,6 +260,7 @@ const rootRouteChildren: RootRouteChildren = {
   CompareRoute: CompareRoute,
   CostsRoute: CostsRoute,
   EvalsRoute: EvalsRoute,
+  LogsRoute: LogsRoute,
   PipelineRoute: PipelineRoute,
   QueueRoute: QueueRoute,
   ReviewRoute: ReviewRoute,

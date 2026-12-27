@@ -1,0 +1,27 @@
+.log-filters { margin-bottom: 12px; gap: 1rem; }
+.log-filters label { display: flex; align-items: center; gap: 0.5rem; }
+.log-filters select { min-height: 36px; padding: 4px 8px; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--edge); }
+.log-row { cursor: pointer; }
+.log-row:hover { background: var(--tint); }
+.log-row.bad { color: var(--bad); }
+.log-table td, .log-table tbody th { white-space: nowrap; }
+.log-open { padding: 0; font: inherit; color: inherit; background: none; border: 0; text-decoration: underline; cursor: pointer; }
+
+.log-modal {
+  width: min(44rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 20px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+}
+.log-modal:modal { overscroll-behavior: contain; }
+.log-modal::backdrop { background: color-mix(in srgb, var(--bg) 75%, transparent); overflow: hidden; overscroll-behavior: contain; }
+.log-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.log-head h2 { margin: 0; }
+.log-error { font: 500 0.875rem/1.5 var(--font-m); color: var(--bad); overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 16px; margin: 16px 0; }
+.facts dt { font: 500 0.75rem var(--font-m); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.facts .bad dd { color: var(--bad); }
+.log-guards { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }

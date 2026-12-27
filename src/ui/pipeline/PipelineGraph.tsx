@@ -11,6 +11,7 @@ import type { StepView } from "../../lib/stepProgress";
 import { COPY } from "../copy";
 import { Shape } from "../kit/Shape";
 import { StepNode, nodeLabel, type StepFlowNode } from "./StepNode";
+import { StepOpen, type OpenStep } from "./stepOpen";
 import { TraceEdge } from "./TraceEdge";
 
 export type PipelineView = { filename: string; status: string; dedupeHits: number; steps: StepView[]; running: string | null };
@@ -55,7 +56,9 @@ function StepList({ nodes }: { nodes: GraphNode[] }) {
   );
 }
 
-export function PipelineGraph({ view, humanCount }: { view: PipelineView; humanCount: number }) {
+type GraphProps = { view: PipelineView; humanCount: number; onOpenStep?: OpenStep | null };
+
+export function PipelineGraph({ view, humanCount, onOpenStep = null }: GraphProps) {
   const { ref, width } = useWidth();
   const columns = columnsForWidth(width);
   const graph = useMemo(
@@ -84,6 +87,7 @@ export function PipelineGraph({ view, humanCount }: { view: PipelineView; humanC
       <div ref={ref} className="gwrap">
         <Shape kind="cut" className="gcanvas" role="region" aria-label={COPY.pipeline.graphRegion} style={{ height }}>
         {ready && (
+          <StepOpen.Provider value={onOpenStep}>
           <ReactFlow
             key={columns}
             nodes={nodes}
@@ -94,7 +98,7 @@ export function PipelineGraph({ view, humanCount }: { view: PipelineView; humanC
             nodesConnectable={false}
             elementsSelectable={false}
             edgesFocusable={false}
-            nodesFocusable
+            nodesFocusable={onOpenStep === null}
             zoomOnScroll={false}
             preventScrolling={false}
             minZoom={0.3}
@@ -108,6 +112,7 @@ export function PipelineGraph({ view, humanCount }: { view: PipelineView; humanC
             <Controls position={showMap ? "top-left" : "bottom-left"} orientation={showMap ? "vertical" : "horizontal"} showInteractive={false} />
             {showMap && <MiniMap position="bottom-right" pannable zoomable nodeStrokeWidth={2} style={{ width: 132, height: 84 }} />}
           </ReactFlow>
+          </StepOpen.Provider>
         )}
         </Shape>
       </div>

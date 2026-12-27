@@ -260,7 +260,12 @@ export default defineSchema({
     errorCode: v.optional(v.string()),
     checkpoint: v.optional(v.any()),
     resumed: v.optional(v.boolean()),
-  }).index("by_tenant_job_step", ["tenantId", "jobId", "workflowId", "step"]),
+  })
+    .index("by_tenant_job_step", ["tenantId", "jobId", "workflowId", "step"])
+    .index("by_tenant_started", ["tenantId", "startedAt"])
+    .index("by_tenant_state_started", ["tenantId", "state", "startedAt"])
+    .index("by_tenant_step_started", ["tenantId", "step", "startedAt"])
+    .index("by_tenant_step_state_started", ["tenantId", "step", "state", "startedAt"]),
 
   referenceNodes: defineTable({
     tenantId,

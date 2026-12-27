@@ -35,7 +35,9 @@ function useHeaderHeight() {
   return ref;
 }
 
-export function AppShell({ children, tools }: { children: ReactNode; tools?: ReactNode }) {
+type ShellProps = { children: ReactNode; tools?: ReactNode; extraNav?: ReactNode };
+
+export function AppShell({ children, tools, extraNav }: ShellProps) {
   const headerRef = useHeaderHeight();
   useEffect(initPrefs, []);
   useEffect(initLocale, []);
@@ -57,6 +59,7 @@ export function AppShell({ children, tools }: { children: ReactNode; tools?: Rea
                   {l.label}
                 </Link>
               ))}
+              {extraNav}
             </nav>
             <div className="tools" role="group" aria-label={COPY.shell.display}>
               <button type="button" aria-pressed={mode === "light"} onClick={toggleMode}>

@@ -2,7 +2,7 @@ import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-r
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { useEffect, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
-import { AuthGate, SignOutButton } from "../ui/AuthGate";
+import { AdminNav, AuthGate, SignOutButton } from "../ui/AuthGate";
 import { getConvexClient } from "../ui/convexClient";
 import { COPY } from "../ui/copy";
 import { useLocale } from "../ui/i18n/locale";
@@ -31,7 +31,7 @@ function RootComponent() {
   return (
     <RootDocument>
       <ConvexGate>
-        <AppShell tools={<SignOutButton />}>
+        <AppShell tools={<SignOutButton />} extraNav={<AdminNav />}>
           <AuthGate>
             <Outlet />
           </AuthGate>

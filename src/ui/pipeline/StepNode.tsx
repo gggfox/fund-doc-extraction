@@ -1,10 +1,12 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import type { NodeStatus, StepNodeData } from "../../lib/pipelineGraph";
+import { useContext } from "react";
 import { COPY } from "../copy";
 import { formatClock, formatDuration } from "../format";
 import { Icon, type IconName } from "../kit/Icons";
 import { Orb } from "../kit/Orb";
 import { shapeClass } from "../kit/Shape";
+import { StepOpen } from "./stepOpen";
 
 export type StepFlowNode = Node<StepNodeData, "step">;
 
@@ -74,6 +76,7 @@ function Tip({ data }: { data: StepNodeData }) {
 
 export function StepNode({ data }: NodeProps<StepFlowNode>) {
   const extra = data.badges.slice(MAX_BADGES);
+  const open = useContext(StepOpen);
   return (
     <>
     <div className={`${shapeClass("cut4")} node ${data.status}${data.human ? " human" : ""}`}>
@@ -109,6 +112,9 @@ export function StepNode({ data }: NodeProps<StepFlowNode>) {
       {data.status === "running" && <Orb size={34} label={COPY.pipeline.orb} />}
     </div>
     <Tip data={data} />
+    {open && (
+      <button type="button" className="node-open nopan" aria-haspopup="dialog" aria-label={`${COPY.logs.open}: ${nodeLabel(data)}`} onClick={() => open(data.step)} />
+    )}
     </>
   );
 }
