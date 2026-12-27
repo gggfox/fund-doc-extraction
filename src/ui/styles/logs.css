@@ -5,7 +5,7 @@
 .log-row:hover { background: var(--tint); }
 .log-row.bad { color: var(--bad); }
 .log-table td, .log-table tbody th { white-space: nowrap; }
-.log-open { padding: 0; font: inherit; color: inherit; background: none; border: 0; text-decoration: underline; cursor: pointer; }
+.log-open { padding: 0; text-align: left; font: inherit; color: inherit; background: none; border: 0; text-decoration: underline; cursor: pointer; }
 
 .log-modal {
   width: min(44rem, calc(100vw - 24px));
@@ -25,3 +25,7 @@
 .facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .facts .bad dd { color: var(--bad); }
 .log-guards { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+
+@media (max-width: 600px) {
+  .log-table tbody th { white-space: normal; min-width: 8rem; }
+}

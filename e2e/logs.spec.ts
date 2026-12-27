@@ -38,7 +38,7 @@ for (const width of [1440, 390] as const) {
     const name = await uploadClean(page);
     await page.getByRole("link", { name: COPY.nav.logs }).click();
     await expect(page.getByRole("heading", { level: 1, name: COPY.headings.logs })).toBeVisible();
-    await page.getByLabel(L.stepFilter).selectOption("scan");
+    await page.getByRole("combobox", { name: L.stepFilter }).selectOption("scan");
     const row = page.getByRole("button", { name: new RegExp(`${L.open}: ${COPY.steps.scan}, ${name}`) });
     await row.focus();
     await page.keyboard.press("Enter");
