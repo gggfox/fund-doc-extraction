@@ -54,38 +54,77 @@
   min-height: 18rem;
   clip-path: polygon(0 0, calc(100% - var(--c) + 1px) 0, 100% calc(var(--c) - 1px), 100% calc(100% - var(--c) + 1px), calc(100% - var(--c) + 1px) 100%, 0 100%);
 }
-.paper { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-.paper-head {
-  margin: 0;
-  padding: 10px 24px 10px 18px;
-  font: 600 0.75rem/1 var(--font-m);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.paper-note { margin: 0; padding: 8px 18px; font-size: 0.8125rem; color: var(--paper-muted); }
+.paper-empty { margin: 0; padding: 24px 24px 24px 18px; color: var(--paper-muted); }
+.viewer { --cs: 8px; min-width: 0; }
+.viewer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 24px 8px 14px;
   background: var(--paper-bar);
   color: var(--paper-ink);
 }
-.paper-note { margin: 0; padding: 8px 18px; font-size: 0.8125rem; color: var(--paper-muted); }
-.paper-empty { margin: 0; padding: 24px 24px 24px 18px; color: var(--paper-muted); }
-.paper .page-scroll { max-height: 38rem; overflow: auto; flex: 1; }
-.paper .page-scroll:focus-visible { outline-color: var(--paper-ink); outline-offset: -3px; }
-.paper .page-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  margin: 0;
-  padding: 16px 28px 24px 18px;
-  font: 400 0.8125rem/1.7 var(--font-m);
-  background: none;
-  color: var(--paper-ink);
-  max-height: none;
+.tools { display: flex; align-items: center; gap: 6px; }
+.btn.tool { min-width: 40px; padding: 0 12px; color: var(--paper-ink); }
+.btn.tool.shape { --fill: var(--paper); --stroke: var(--paper-muted); }
+.btn.tool.shape:hover:not([aria-disabled="true"]) { --fill: var(--paper-bar); }
+.btn.tool[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.page-form { display: flex; align-items: center; gap: 6px; font: 500 0.8125rem var(--font-m); white-space: nowrap; }
+.page-form input:not([type="file"]) { width: 3.5rem; min-width: 0; padding: 0 6px; text-align: center; background: var(--paper); color: var(--paper-ink); border-color: var(--paper-muted); }
+.zoom { min-width: 3rem; text-align: center; font: 500 0.8125rem var(--font-m); }
+.viewer :focus-visible { outline-color: var(--paper-ink); }
+.viewer .paper-note { overflow-wrap: anywhere; min-height: 2.25rem; }
+.btn.viewer-show, .btn.viewer-back { display: none; }
+.btn.viewer-back { margin: 0 14px 10px; align-self: start; }
+.viewer-pages { height: min(44rem, 75vh); overflow: auto; scrollbar-gutter: stable; background: var(--paper-bar); }
+.viewer-pages[hidden] { display: none; }
+.viewer-pages:focus-visible { outline-offset: -3px; }
+.viewer-canvas { position: relative; }
+.pdf-page { position: absolute; background: #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.35); }
+.pdf-paint, .pdf-paint > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pdf-text {
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
 }
-.beam-mark {
+.pdf-text :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0 0; }
+.pdf-text .markedContent { display: contents; }
+.pdf-text > :not(.markedContent), .pdf-text .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.pdf-mark {
+  position: absolute;
+  padding: 0;
   background: var(--hi);
-  color: var(--hi-ink);
-  padding: 1px 2px;
+  mix-blend-mode: multiply;
   outline: 2px solid var(--paper-ink);
-  outline-offset: 1px;
-  scroll-margin: 40px;
+  outline-offset: 2px;
+  pointer-events: none;
 }
+@media (forced-colors: active) {
+  .pdf-mark { background: transparent; outline-color: Highlight; }
+}
+
+.doc-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.doc-grid > * { min-width: 0; }
+.doc-source { position: sticky; top: calc(var(--header-h, 0px) + 12px); }
 
 .beam { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 5; }
 .beam path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
@@ -142,5 +181,8 @@
   .split-grid { grid-template-columns: minmax(0, 1fr); }
   .side { max-height: none; overflow: visible; padding-right: 16px; }
   .beam { display: none; }
+  .doc-grid { grid-template-columns: minmax(0, 1fr); }
+  .doc-source { position: static; }
+  .btn.viewer-show, .btn.viewer-back { display: inline-flex; }
   .paper-col { clip-path: polygon(0 0, calc(100% - var(--c) + 1px) 0, 100% calc(var(--c) - 1px), 100% 100%, 0 100%); }
 }

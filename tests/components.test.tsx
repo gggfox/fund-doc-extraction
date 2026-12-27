@@ -2,7 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Badge } from "../src/ui/Badge";
 import { FieldsTable } from "../src/ui/FieldsTable";
-import { PageView } from "../src/ui/PageView";
+import { COPY } from "../src/ui/copy";
+import { evidenceText } from "../src/ui/viewer/evidenceText";
 
 const fields = {
   name: { value: "Acme", status: "found", evidence: { quote: "Acme Inc", page: 1 }, confidence: 0.92 },
@@ -31,13 +32,18 @@ describe("components", () => {
     expect(html).toContain("Fail");
   });
 
-  it("highlights the quote in the page text", () => {
-    const html = renderToStaticMarkup(<PageView page={2} text="Legal name: Acme Inc, Texas" quote="acme inc" />);
-    expect(html).toContain(">Acme Inc</mark>");
-    expect(html).toContain("Page 2");
+  it("shows the quote and its page next to the selected field", () => {
+    const html = renderToStaticMarkup(<FieldsTable fields={fields} issues={[]} selected="name" onSelect={() => {}} />);
+    expect(html).toContain("<q>Acme Inc</q>");
+    expect(html).toContain("Page 1");
+    expect(renderToStaticMarkup(<FieldsTable fields={fields} issues={[]} selected="tin" onSelect={() => {}} />)).toContain(COPY.review.noEvidence);
   });
 
-  it("tells the reader when the quote is missing", () => {
-    expect(renderToStaticMarkup(<PageView page={1} text="abc" quote="zzz" />)).toContain("not found in this page text");
+  it("explains why no highlight is possible", () => {
+    expect(evidenceText({ kind: "none" })).toBe(COPY.viewer.noEvidence);
+    expect(evidenceText({ kind: "no_text", page: 3 })).toMatch(/Page 3 is a scan without text/);
+    expect(evidenceText({ kind: "not_found", page: 2 })).toMatch(/not found in the text of page 2/);
+    expect(evidenceText({ kind: "missing_page", page: 9 })).toMatch(/no page 9/);
+    expect(evidenceText({ kind: "shown", page: 1, rects: [] })).toMatch(/highlighted on page 1/);
   });
 });

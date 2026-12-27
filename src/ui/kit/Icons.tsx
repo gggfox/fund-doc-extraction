@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type IconName = "check" | "alert" | "person" | "run" | "lock" | "dot" | "sun" | "moon" | "pause" | "play" | "upload";
+export type IconName = "check" | "alert" | "person" | "run" | "lock" | "dot" | "sun" | "moon" | "pause" | "play" | "upload" | "up" | "down" | "plus" | "minus";
 
 const PATHS: Record<IconName, ReactNode> = {
   check: <path d="M3 8.5l3.2 3L13 4.5" />,
@@ -34,6 +34,10 @@ const PATHS: Record<IconName, ReactNode> = {
   pause: <path d="M5.5 3.5v9M10.5 3.5v9" />,
   play: <path d="M5 3.2l7 4.8-7 4.8z" />,
   upload: <path d="M8 11V2.8M4.6 6L8 2.6 11.4 6M2.6 13.4h10.8" />,
+  up: <path d="M3.5 10L8 5.5l4.5 4.5" />,
+  down: <path d="M3.5 6L8 10.5 12.5 6" />,
+  plus: <path d="M8 3v10M3 8h10" />,
+  minus: <path d="M3 8h10" />,
 };
 
 export function Icon({ name }: { name: IconName }) {

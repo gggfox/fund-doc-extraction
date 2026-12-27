@@ -8,9 +8,9 @@ import { formatConfidence } from "../format";
 import { shapeClass } from "../kit/Shape";
 import { issueText } from "./issueText";
 
-type Props = { jobId: Id<"jobs">; item: ReviewItem; checked: boolean; onChecked: (checked: boolean) => void };
+type Props = { jobId: Id<"jobs">; item: ReviewItem; checked: boolean; onShow: () => void; onChecked: (checked: boolean) => void };
 
-export function FieldEditor({ jobId, item, checked, onChecked }: Props) {
+export function FieldEditor({ jobId, item, checked, onShow, onChecked }: Props) {
   const correct = useMutation(api.review.correct);
   const [text, setText] = useState(formatValue(item.field.value));
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +49,7 @@ export function FieldEditor({ jobId, item, checked, onChecked }: Props) {
       ) : (
         <p className="muted">{COPY.review.noEvidence}</p>
       )}
+      <button type="button" className={shapeClass("cut", true, "btn viewer-show")} onClick={onShow}>{COPY.viewer.show}</button>
       {item.issues.length > 0 && (
         <ul className="issues" aria-label={`${COPY.detail.issues}: ${item.path}`}>
           {item.issues.map((i, n) => <li key={n}>{issueText(i)}</li>)}

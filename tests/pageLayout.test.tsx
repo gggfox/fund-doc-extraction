@@ -1,11 +1,9 @@
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { CONFIG } from "../src/config";
 import { parseWithDocling } from "../src/lib/docling";
 import { cleanLayout } from "../src/lib/layout";
 import { blocksOfPages, findEvidenceBox, layoutPage, storedPages } from "../src/lib/pageLayout";
 import type { Block } from "../src/lib/types";
-import { PageView } from "../src/ui/PageView";
 import fixture from "./fixtures/docling-two-page-table.json";
 
 const cfg = { url: "https://docling.example.test", token: "t".repeat(32) };
@@ -109,13 +107,5 @@ describe("stored pages", () => {
     const row = { ...pages[0], text: "t", page: 1 };
     expect(Object.keys(layoutPage({ page: 3, text: "a" }))).toEqual(["page", "text"]);
     expect(layoutPage(row).blocks).toBe(row.blocks);
-  });
-});
-
-describe("page view", () => {
-  it("shows the text highlight and no schematic sheet", () => {
-    const html = renderToStaticMarkup(<PageView page={1} text="alpha beta gamma" quote="beta" />);
-    expect(html).toContain("<mark");
-    expect(html).not.toContain("sheet");
   });
 });

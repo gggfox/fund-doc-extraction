@@ -14,10 +14,11 @@ type Props = {
   checked: ReadonlySet<string>;
   rowRef: Ref<HTMLButtonElement>;
   onSelect: (path: string) => void;
+  onShow: () => void;
   onChecked: (path: string, on: boolean) => void;
 };
 
-export function FieldList({ jobId, items, selected, checked, rowRef, onSelect, onChecked }: Props) {
+export function FieldList({ jobId, items, selected, checked, rowRef, onSelect, onShow, onChecked }: Props) {
   const onKeyDown = useCallback(
     (e: KeyboardEvent<HTMLUListElement>) => {
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -56,7 +57,7 @@ export function FieldList({ jobId, items, selected, checked, rowRef, onSelect, o
                   {checked.has(item.path) && <Pill tone="ok" icon="check">{COPY.review.checkedPill}</Pill>}
                 </span>
               </button>
-              {active && <FieldEditor key={`${item.path}:${formatValue(item.field.value)}`} jobId={jobId} item={item} checked={checked.has(item.path)} onChecked={(on) => onChecked(item.path, on)} />}
+              {active && <FieldEditor key={`${item.path}:${formatValue(item.field.value)}`} jobId={jobId} item={item} checked={checked.has(item.path)} onShow={onShow} onChecked={(on) => onChecked(item.path, on)} />}
             </li>
           );
         })}

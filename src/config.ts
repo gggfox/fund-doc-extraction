@@ -18,6 +18,8 @@ export const CONFIG = {
     maxOpenRouterModels: 5_000,
     maxFileBytes: 20 * 1024 * 1024,
     maxPages: 150,
+    viewerMaxCanvasPixels: 16_000_000,
+    viewerMaxImagePixels: 100_000_000,
     maxOcrPages: 50,
     maxOcrIssuePages: 20,
     maxPacketDocuments: 10,

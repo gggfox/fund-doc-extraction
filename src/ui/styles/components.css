@@ -174,16 +174,6 @@ button.secondary { background: transparent; color: var(--accent); border: 1px so
 .card { margin: 1rem 0; padding: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .issues { color: var(--bad); padding-left: 1.25rem; list-style: disc; }
 blockquote { margin: 0 0 0.5rem; padding-left: 1rem; border-left: 3px solid var(--beam); }
-.page-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 24rem;
-  overflow: auto;
-  margin: 0;
-  padding: 0.75rem;
-  background: var(--paper);
-  color: var(--paper-ink);
-}
 mark { background: var(--hi); color: var(--hi-ink); padding: 0 0.1em; }
 .review-list { list-style: none; padding: 0; margin: 0; }
 .review-row { padding: 1rem 0; border-top: 1px solid var(--line); }

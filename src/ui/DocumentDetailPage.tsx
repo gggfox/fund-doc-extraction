@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { useState } from "react";
-import { ClassificationSchema, parseIssues, type Evidence } from "../lib/types";
+import { useMemo, useRef, useState } from "react";
+import { ClassificationSchema, parseIssues } from "../lib/types";
 import { canRescan } from "../lib/scanFault";
 import { collectFields } from "../lib/verify";
 import { api } from "../../convex/_generated/api";
@@ -15,10 +15,10 @@ import { Panel } from "./kit/Panel";
 import { shapeClass } from "./kit/Shape";
 import { TableBox } from "./kit/TableBox";
 import { Tile } from "./kit/Tile";
-import { PageView } from "./PageView";
 import { ReferenceGraph } from "./ReferenceGraph";
 import { RetryButton } from "./RetryButton";
 import { RunHistory } from "./RunHistory";
+import { DocumentViewer } from "./viewer/DocumentViewer";
 
 function classificationOf(raw: unknown) {
   const parsed = ClassificationSchema.safeParse(raw);
@@ -28,13 +28,10 @@ function classificationOf(raw: unknown) {
 export function DocumentDetailPage({ jobId }: { jobId: Id<"jobs"> }) {
   const job = useQuery(api.jobs.get, { jobId });
   const pages = useQuery(api.views.pages, { jobId });
-  const [selected, setSelected] = useState<string | null>(null);
   if (job === undefined) return <p role="status">{COPY.review.loading}</p>;
   if (job === null) return <p>{COPY.detail.notFound} <Link to="/">{COPY.detail.back}</Link></p>;
 
   const issues = parseIssues(job.issues);
-  const fields = collectFields(job.fields);
-  const evidence = fields.find(([p]) => p === selected)?.[1].evidence ?? null;
   const classification = classificationOf(job.classification);
 
   return (
@@ -61,18 +58,39 @@ export function DocumentDetailPage({ jobId }: { jobId: Id<"jobs"> }) {
             </ul>
           </Panel>
         )}
-        <Panel title={COPY.detail.fields}>
-          <FieldsTable fields={job.fields} issues={issues} selected={selected} onSelect={setSelected} />
-        </Panel>
-        {selected && (
-          <Panel title={COPY.review.evidence} tabWidth={220}>
-            <EvidencePanel path={selected} evidence={evidence} pages={pages} />
-          </Panel>
-        )}
+        <FieldsAndSource job={job} />
         <ReferenceGraph jobId={jobId} pages={pages} />
         <RunHistory jobId={jobId} />
       </div>
     </>
+  );
+}
+
+const STACKED = "(max-width: 900px)";
+
+function FieldsAndSource({ job }: { job: Doc<"jobs"> }) {
+  const [picked, setPicked] = useState<{ path: string } | null>(null);
+  const rowRef = useRef<HTMLButtonElement>(null);
+  const sourceRef = useRef<HTMLDivElement>(null);
+  const evidence = useMemo(() => collectFields(job.fields).find(([p]) => p === picked?.path)?.[1].evidence ?? null, [job.fields, picked]);
+  const selection = useMemo(() => picked && { path: picked.path, evidence }, [picked, evidence]);
+
+  function onSelect(path: string) {
+    setPicked({ path });
+    if (window.matchMedia(STACKED).matches) sourceRef.current?.scrollIntoView({ block: "start" });
+  }
+
+  return (
+    <div className="doc-grid">
+      <Panel title={COPY.detail.fields}>
+        <FieldsTable fields={job.fields} issues={parseIssues(job.issues)} selected={picked?.path ?? null} rowRef={rowRef} onSelect={onSelect} />
+      </Panel>
+      <div className="doc-source" ref={sourceRef}>
+        <Panel title={COPY.viewer.title} className="split">
+          <DocumentViewer jobId={job._id} selection={selection} startPage={job.pageRange?.start} onBack={() => rowRef.current?.focus()} />
+        </Panel>
+      </div>
+    </div>
   );
 }
 
@@ -124,24 +142,6 @@ function Summary({ job, confidence }: { job: Doc<"jobs">; confidence: string | n
       </Tile>
       <Tile label={COPY.detail.pages} value={job.pageCount ?? "-"} />
       <Tile label={COPY.detail.cost} value={cost == null ? COPY.detail.unknown : formatUsd(cost)} />
-    </div>
-  );
-}
-
-type Pages = { page: number; text: string }[] | undefined;
-
-function EvidencePanel({ path, evidence, pages }: { path: string; evidence: Evidence | null; pages: Pages }) {
-  const pageText = evidence ? pages?.find((p) => p.page === evidence.page)?.text : undefined;
-  if (!evidence) return <p aria-live="polite">{COPY.detail.noEvidence}</p>;
-  return (
-    <div aria-live="polite">
-      <h3>{COPY.detail.evidence} {path}</h3>
-      <blockquote>{evidence.quote}</blockquote>
-      {pageText !== undefined ? (
-        <div className="paper-col"><PageView page={evidence.page} text={pageText} quote={evidence.quote} /></div>
-      ) : (
-        <p className="muted">{pages === undefined ? COPY.detail.loadingPage : COPY.review.pageMissing}</p>
-      )}
     </div>
   );
 }
