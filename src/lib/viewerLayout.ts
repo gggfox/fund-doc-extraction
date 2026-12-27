@@ -46,6 +46,19 @@ export function anchorAt(layout: ViewerLayout, scroll: ScrollPoint, view: ViewSi
   return { page, x: (scroll.left + view.width / 2 - box.left) / box.width, y: (scroll.top + view.height / 2 - box.top) / box.height };
 }
 
+export type Focus = { page: number; rect: PageRect };
+
+export function zoomAnchor(layout: ViewerLayout, scroll: ScrollPoint, view: ViewSize, focus: Focus | null): Anchor | null {
+  const box = focus ? layout.pages[focus.page - 1] : undefined;
+  if (!focus || !box) return anchorAt(layout, scroll, view);
+  const x = (focus.rect.l + focus.rect.r) / 2;
+  const y = (focus.rect.t + focus.rect.b) / 2;
+  const top = box.top + y * box.height - scroll.top;
+  const left = box.left + x * box.width - scroll.left;
+  const inView = top >= 0 && top <= view.height && left >= 0 && left <= view.width;
+  return inView ? { page: focus.page, x, y } : anchorAt(layout, scroll, view);
+}
+
 export function scrollToAnchor(layout: ViewerLayout, anchor: Anchor, view: ViewSize): ScrollPoint | null {
   const box = layout.pages[anchor.page - 1];
   if (!box) return null;

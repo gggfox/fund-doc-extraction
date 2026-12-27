@@ -1,5 +1,5 @@
 import type { PDFPageProxy } from "pdfjs-dist";
-import { useCallback, useEffect, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from "react";
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { PageRect } from "../../lib/pdfText";
 import { COPY } from "../copy";
@@ -64,9 +64,11 @@ export function DocumentViewer({ jobId, selection, startPage, viewRef, markRef, 
   const pages = state.status === "ready" ? state.pdf.pages : NO_PAGES;
   const [region, setRegion] = useState<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(1);
-  const scroll = useViewerScroll(region, pages, zoom);
-  const { layout, near, goToPage } = scroll;
   const finding = useEvidence(jobId, selection, pages);
+  const shown = finding?.located.kind === "shown" ? finding.located : null;
+  const focus = useMemo(() => (shown?.rects[0] ? { page: shown.page, rect: shown.rects[0] } : null), [shown]);
+  const scroll = useViewerScroll(region, pages, zoom, focus);
+  const { layout, near, goToPage } = scroll;
   const ready = pages.length > 0 && region !== null;
   useStartPage(startPage, ready, goToPage);
   useFollowEvidence(finding, selection, scroll, ready);
@@ -78,7 +80,6 @@ export function DocumentViewer({ jobId, selection, startPage, viewRef, markRef, 
     },
     [viewRef],
   );
-  const shown = finding?.located.kind === "shown" ? finding.located : null;
 
   return (
     <div className="paper-col viewer">

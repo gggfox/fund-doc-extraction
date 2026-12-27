@@ -66,7 +66,7 @@ export function DocumentDetailPage({ jobId }: { jobId: Id<"jobs"> }) {
   );
 }
 
-const STACKED = "(max-width: 900px)";
+const STACKED = "(max-width: 1200px)";
 
 function FieldsAndSource({ job }: { job: Doc<"jobs"> }) {
   const [picked, setPicked] = useState<{ path: string } | null>(null);

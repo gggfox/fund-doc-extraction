@@ -2,11 +2,21 @@ import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { z } from "zod";
 import { EICAR } from "../eicar";
-import { golden } from "../fixtures";
+import { BUSINESS_NAME, golden } from "../fixtures";
 
 const Body = z.object({ response_format: z.object({ json_schema: z.object({ name: z.string() }) }) });
 
 const answers: Record<string, unknown> = { classification: golden.llm.classification, w9: golden.llm.w9 };
+
+const NOT_FOUND = { value: null, status: "not_found", evidence: null, confidence: 0.9 };
+
+function answerFor(body: unknown): unknown {
+  const parsed = Body.safeParse(body);
+  if (!parsed.success) return undefined;
+  const { name } = parsed.data.response_format.json_schema;
+  if (name !== "w9" || JSON.stringify(body).includes(BUSINESS_NAME)) return answers[name];
+  return { ...golden.llm.w9, business_name: NOT_FOUND };
+}
 
 async function readBody(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
@@ -47,8 +57,7 @@ export function startStub(port: number): Promise<Server> {
       return;
     }
     void (async () => {
-      const parsed = req.method === "POST" && req.url?.endsWith("/chat/completions") ? Body.safeParse(await readBody(req)) : null;
-      const answer = parsed?.success ? answers[parsed.data.response_format.json_schema.name] : undefined;
+      const answer = req.method === "POST" && req.url?.endsWith("/chat/completions") ? answerFor(await readBody(req)) : undefined;
       if (answer === undefined) {
         res.writeHead(400).end("No recorded answer.");
         return;

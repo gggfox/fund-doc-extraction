@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anchorAt, layoutPages, nextZoom, PAGE_GAP, parsePageNumber, scrollToAnchor, scrollToPage, scrollToRect, windowOf } from "../src/lib/viewerLayout";
+import { anchorAt, layoutPages, nextZoom, PAGE_GAP, parsePageNumber, scrollToAnchor, scrollToPage, scrollToRect, windowOf, zoomAnchor } from "../src/lib/viewerLayout";
 
 const view = { width: 632, height: 500 };
 const sizes = Array.from({ length: 100 }, () => ({ width: 600, height: 800 }));
@@ -43,6 +43,20 @@ describe("anchors", () => {
     const after = anchorAt(zoomed, moved, view);
     expect(after?.page).toBe(anchor.page);
     expect(after?.y).toBeCloseTo(anchor.y);
+  });
+});
+
+describe("zoomAnchor", () => {
+  const rect = { l: 0.1, t: 0.1, r: 0.3, b: 0.1 };
+
+  it("keeps the evidence in view when it is in view", () => {
+    expect(zoomAnchor(fit, { left: 0, top: 0 }, view, { page: 1, rect })).toEqual({ page: 1, x: 0.2, y: 0.1 });
+  });
+
+  it("keeps the center when the evidence is not in view", () => {
+    const scroll = { left: 0, top: 5000 };
+    expect(zoomAnchor(fit, scroll, view, { page: 1, rect })).toEqual(anchorAt(fit, scroll, view));
+    expect(zoomAnchor(fit, scroll, view, null)).toEqual(anchorAt(fit, scroll, view));
   });
 });
 

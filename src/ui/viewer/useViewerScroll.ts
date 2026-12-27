@@ -1,7 +1,7 @@
 import type { PDFPageProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PageRect } from "../../lib/pdfText";
-import { anchorAt, layoutPages, scrollToAnchor, scrollToPage, scrollToRect, windowOf, type Anchor, type PageWindow, type ScrollPoint, type ViewerLayout } from "../../lib/viewerLayout";
+import { layoutPages, scrollToAnchor, scrollToPage, scrollToRect, windowOf, zoomAnchor, type Focus, type PageWindow, type ScrollPoint, type ViewerLayout } from "../../lib/viewerLayout";
 import { useMotionOff } from "../kit/prefs";
 
 const START: PageWindow = { first: 1, last: 1, current: 1 };
@@ -30,23 +30,29 @@ export type ViewerScroll = {
   goToRect: (page: number, rect: PageRect) => void;
 };
 
-export function useViewerScroll(region: HTMLElement | null, pages: readonly PDFPageProxy[], zoom: number): ViewerScroll {
+export function useViewerScroll(region: HTMLElement | null, pages: readonly PDFPageProxy[], zoom: number, focus: Focus | null): ViewerScroll {
   const width = useClientWidth(region);
   const layout = useMemo(() => layoutPages(pages.map((p) => p.getViewport({ scale: 1 })), width, zoom), [pages, width, zoom]);
   const [near, setNear] = useState(START);
-  const anchor = useRef<Anchor | null>(null);
+  const seen = useRef<ScrollPoint>({ left: 0, top: 0 });
+  const focused = useRef(focus);
   const latest = useRef(layout);
   const still = useMotionOff();
 
   useLayoutEffect(() => {
+    focused.current = focus;
+  }, [focus]);
+
+  useLayoutEffect(() => {
+    const before = latest.current;
     latest.current = layout;
     if (!region) return;
-    const kept = anchor.current && scrollToAnchor(layout, anchor.current, sizeOf(region));
+    const anchor = before === layout ? null : zoomAnchor(before, seen.current, sizeOf(region), focused.current);
+    const kept = anchor && scrollToAnchor(layout, anchor, sizeOf(region));
     if (kept) region.scrollTo({ ...kept, behavior: "instant" });
     const measure = () => {
-      const view = sizeOf(region);
-      anchor.current = anchorAt(layout, { left: region.scrollLeft, top: region.scrollTop }, view);
-      const next = windowOf(layout, region.scrollTop, view);
+      seen.current = { left: region.scrollLeft, top: region.scrollTop };
+      const next = windowOf(layout, region.scrollTop, sizeOf(region));
       setNear((prev) => (sameWindow(prev, next) ? prev : next));
     };
     measure();

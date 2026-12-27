@@ -10,7 +10,7 @@
 
 .side {
   padding: 10px 26px 10px 16px;
-  max-height: 44rem;
+  max-height: calc(min(44rem, 75vh) + 100px);
   overflow-y: auto;
 }
 .flist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -56,6 +56,7 @@
 }
 .paper-note { margin: 0; padding: 8px 18px; font-size: 0.8125rem; color: var(--paper-muted); }
 .paper-empty { margin: 0; padding: 24px 24px 24px 18px; color: var(--paper-muted); }
+.source { display: grid; }
 .viewer { --cs: 8px; min-width: 0; }
 .viewer-bar {
   display: flex;
@@ -125,6 +126,12 @@
 .doc-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
 .doc-grid > * { min-width: 0; }
 .doc-source { position: sticky; top: calc(var(--header-h, 0px) + 12px); }
+.doc-grid .fpick { min-width: 8.5rem; }
+@media (max-width: 1200px) {
+  .doc-grid { grid-template-columns: minmax(0, 1fr); }
+  .doc-source { position: static; }
+  .doc-source .btn.viewer-back { display: inline-flex; }
+}
 
 .beam { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 5; }
 .beam path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
@@ -181,8 +188,6 @@
   .split-grid { grid-template-columns: minmax(0, 1fr); }
   .side { max-height: none; overflow: visible; padding-right: 16px; }
   .beam { display: none; }
-  .doc-grid { grid-template-columns: minmax(0, 1fr); }
-  .doc-source { position: static; }
   .btn.viewer-show, .btn.viewer-back { display: inline-flex; }
   .paper-col { clip-path: polygon(0 0, calc(100% - var(--c) + 1px) 0, 100% calc(var(--c) - 1px), 100% 100%, 0 100%); }
 }

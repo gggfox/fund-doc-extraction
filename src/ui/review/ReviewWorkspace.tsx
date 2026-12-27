@@ -67,6 +67,7 @@ export function ReviewWorkspace({ job }: { job: Doc<"jobs"> }) {
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const rootRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLButtonElement>(null);
+  const sourceRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<HTMLElement | null>(null);
   const [mark, setMark] = useState<HTMLElement | null>(null);
   const current = items.find((i) => i.path === selected);
@@ -74,7 +75,7 @@ export function ReviewWorkspace({ job }: { job: Doc<"jobs"> }) {
   const selection = useMemo(() => (picked.path === null ? null : { path: picked.path, evidence }), [picked, evidence]);
   const onSelect = useCallback((path: string) => setPicked({ path }), []);
   const onShow = useCallback(() => {
-    view?.scrollIntoView({ block: "center" });
+    sourceRef.current?.scrollIntoView({ block: "start" });
     view?.focus({ preventScroll: true });
   }, [view]);
 
@@ -95,7 +96,9 @@ export function ReviewWorkspace({ job }: { job: Doc<"jobs"> }) {
           <div className="side">
             <FieldList jobId={job._id} items={items} selected={selected} checked={checked} rowRef={rowRef} onSelect={onSelect} onShow={onShow} onChecked={onChecked} />
           </div>
-          <DocumentViewer jobId={job._id} selection={selection} startPage={job.pageRange?.start} viewRef={setView} markRef={setMark} onBack={() => rowRef.current?.focus()} />
+          <div className="source" ref={sourceRef}>
+            <DocumentViewer jobId={job._id} selection={selection} startPage={job.pageRange?.start} viewRef={setView} markRef={setMark} onBack={() => rowRef.current?.focus()} />
+          </div>
           <Beam rootRef={rootRef} rowRef={rowRef} mark={mark} view={view} watch={`${selected ?? ""}:${checked.size}:${items.length}`} />
         </div>
       </Panel>
