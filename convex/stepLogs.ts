@@ -26,18 +26,28 @@ function logRow(r: Doc<"stepRuns">) {
 type Filter = { since: number; errorsOnly: boolean; step?: Stage | undefined };
 
 function newestFirst(ctx: TenantQueryCtx, { since, errorsOnly, step }: Filter) {
-  const table = ctx.db.query("stepRuns");
-  const { tenantId } = ctx;
   if (step !== undefined && errorsOnly) {
-    return table.withIndex("by_tenant_step_state_started", (q) => q.eq("tenantId", tenantId).eq("step", step).eq("state", "failed").gte("startedAt", since)).order("desc");
+    return ctx.db
+      .query("stepRuns")
+      .withIndex("by_tenant_step_state_started", (q) => q.eq("tenantId", ctx.tenantId).eq("step", step).eq("state", "failed").gte("startedAt", since))
+      .order("desc");
   }
   if (step !== undefined) {
-    return table.withIndex("by_tenant_step_started", (q) => q.eq("tenantId", tenantId).eq("step", step).gte("startedAt", since)).order("desc");
+    return ctx.db
+      .query("stepRuns")
+      .withIndex("by_tenant_step_started", (q) => q.eq("tenantId", ctx.tenantId).eq("step", step).gte("startedAt", since))
+      .order("desc");
   }
   if (errorsOnly) {
-    return table.withIndex("by_tenant_state_started", (q) => q.eq("tenantId", tenantId).eq("state", "failed").gte("startedAt", since)).order("desc");
+    return ctx.db
+      .query("stepRuns")
+      .withIndex("by_tenant_state_started", (q) => q.eq("tenantId", ctx.tenantId).eq("state", "failed").gte("startedAt", since))
+      .order("desc");
   }
-  return table.withIndex("by_tenant_started", (q) => q.eq("tenantId", tenantId).gte("startedAt", since)).order("desc");
+  return ctx.db
+    .query("stepRuns")
+    .withIndex("by_tenant_started", (q) => q.eq("tenantId", ctx.tenantId).gte("startedAt", since))
+    .order("desc");
 }
 
 async function filenames(ctx: TenantQueryCtx, jobIds: Id<"jobs">[]) {
