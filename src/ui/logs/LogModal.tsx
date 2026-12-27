@@ -4,8 +4,6 @@ import { shapeClass } from "../kit/Shape";
 
 type Props = { title: string; filename: string | null; onClose: () => void; children: ReactNode };
 
-const LIGHT_DISMISS = { closedby: "any" } as const;
-
 function closeOnBackdrop(e: MouseEvent<HTMLDialogElement>) {
   const dialog = e.currentTarget;
   if ("closedBy" in HTMLDialogElement.prototype || e.target !== dialog) return;
@@ -22,7 +20,7 @@ export function LogModal({ title, filename, onClose, children }: Props) {
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
   return (
-    <dialog ref={ref} className="log-modal" aria-labelledby={titleId} onClose={onClose} onClick={closeOnBackdrop} {...LIGHT_DISMISS}>
+    <dialog ref={ref} className="log-modal" aria-labelledby={titleId} onClose={onClose} onClick={closeOnBackdrop} closedby="any">
       <form method="dialog" className="log-head">
         <h2 id={titleId}>{title}</h2>
         <button type="submit" className={shapeClass("cut", true, "btn")}>

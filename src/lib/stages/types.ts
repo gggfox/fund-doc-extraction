@@ -4,20 +4,9 @@ import type { LlmUsage } from "../llm";
 import type { PageRange, SplitPlan } from "../packet";
 import type { FormVariant } from "../lpaVariant";
 import type { PageFooter } from "../types";
+import { STAGES, type Stage } from "../stageNames";
 
-export const STAGES = [
-  "ingest",
-  "scan",
-  "parse",
-  "classify",
-  "evidence",
-  "extract",
-  "verify",
-  "review",
-  "store",
-  "evaluate",
-] as const;
-export type Stage = (typeof STAGES)[number];
+export { STAGES, type Stage };
 
 export type Halt = { ok: false; issue: Issue; usage?: LlmUsage; guards?: GuardResult[] };
 

@@ -207,7 +207,7 @@ main:focus { outline: none; }
 @media (max-width: 520px) {
   .dock { flex-direction: column; align-items: stretch; width: 100%; gap: 4px; }
   .dock nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
-  .dock a { padding: 0 10px; white-space: nowrap; }
+  .dock a { white-space: nowrap; }
   .dock .tools { justify-content: flex-end; }
   .dock .tl {
     position: absolute;

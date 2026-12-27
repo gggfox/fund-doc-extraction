@@ -1,8 +1,5 @@
-import { STAGES, type Stage } from "./stages/types";
+import { STAGES, type Stage } from "./stageNames";
 import type { Badge, StepView } from "./stepProgress";
-
-export { STAGES };
-export type { Stage };
 
 export const NODE_WIDTH = 188;
 export const NODE_HEIGHT = 112;

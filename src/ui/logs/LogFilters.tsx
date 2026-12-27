@@ -1,4 +1,4 @@
-import { STAGES, type Stage } from "../../lib/pipelineGraph";
+import { STAGES, type Stage } from "../../lib/stageNames";
 import { COPY } from "../copy";
 
 export const RANGES = ["hour", "day", "week", "all"] as const;
