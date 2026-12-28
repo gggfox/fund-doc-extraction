@@ -1,6 +1,7 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useOauth, useSignInWithGithub } from "@convex-dev/auth/methods/github/react";
 import { useSignUpWithUsernamePassword } from "@convex-dev/auth/methods/username-password/react";
+import { Link } from "@tanstack/react-router";
 import { useConvexAuth, useQuery } from "convex/react";
 import { useState, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
@@ -68,6 +69,12 @@ function SignOut() {
   );
 }
 
+function LogsLink() {
+  const { isAuthenticated } = useConvexAuth();
+  const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
+  return me?.role === "admin" && me.hasTenant ? <Link to="/logs">{COPY.nav.logs}</Link> : null;
+}
+
 function RoleGate({ children }: { children: ReactNode }) {
   const me = useQuery(api.users.me);
   if (me === undefined) return <p role="status">{A.checking}</p>;
@@ -93,6 +100,10 @@ const onServer = () => typeof window === "undefined";
 
 export function SignOutButton() {
   return onServer() ? null : <SignOut />;
+}
+
+export function AdminNav() {
+  return onServer() ? null : <LogsLink />;
 }
 
 export function AuthGate({ children }: { children: ReactNode }) {

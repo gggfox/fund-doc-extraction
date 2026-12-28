@@ -187,4 +187,7 @@ html[data-motion="off"] .react-flow__edge-path.trace.run { animation: none; }
 .tip dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tip .bad dd { color: var(--bad); }
 .react-flow__node:hover .tip,
-.react-flow__node:focus-visible .tip { display: flex; }
+.react-flow__node:focus-visible .tip,
+.react-flow__node:has(.node-open:focus-visible) .tip { display: flex; }
+.node-open { position: absolute; inset: 0; z-index: 2; width: 100%; padding: 0; background: transparent; border: 0; cursor: pointer; }
+.node-open:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

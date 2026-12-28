@@ -1,10 +1,13 @@
 import { useQuery } from "convex/react";
+import { useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Doc } from "../../../convex/_generated/dataModel";
 import { humanCountFor } from "../../lib/pipelineGraph";
+import type { Stage } from "../../lib/stageNames";
 import { COPY } from "../copy";
 import { Panel } from "../kit/Panel";
 import { Tile } from "../kit/Tile";
+import { PipelineStepModal } from "../logs/PipelineStepModal";
 import { UploadPanel } from "../UploadPanel";
 import { JobList } from "./JobList";
 import { PipelineGraph } from "./PipelineGraph";
@@ -13,9 +16,16 @@ type Props = { selected: string | undefined; onSelect: (id: string) => void };
 
 function GraphPanel({ job }: { job: Doc<"jobs"> }) {
   const view = useQuery(api.progress.forJob, { jobId: job._id });
+  const isAdmin = useQuery(api.users.me)?.role === "admin";
+  const [open, setOpen] = useState<Stage | null>(null);
   if (view === undefined) return <p role="status">{COPY.pipeline.loading}</p>;
   if (view === null) return <p>{COPY.pipeline.noJob}</p>;
-  return <PipelineGraph view={view} humanCount={humanCountFor(job.status, job.issues)} />;
+  return (
+    <>
+      <PipelineGraph view={view} humanCount={humanCountFor(job.status, job.issues)} onOpenStep={isAdmin ? setOpen : null} />
+      {open && <PipelineStepModal jobId={job._id} filename={job.filename} step={open} onClose={() => setOpen(null)} />}
+    </>
+  );
 }
 
 const count = (jobs: Doc<"jobs">[], statuses: string[]) => jobs.filter((j) => statuses.includes(j.status)).length;

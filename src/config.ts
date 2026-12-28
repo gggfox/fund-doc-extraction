@@ -29,6 +29,7 @@ export const CONFIG = {
     retrievalMaxSections: 200,
     maxGuardsPerStep: 40,
     maxStepRows: 50,
+    maxLogRows: 200,
     activeJobs: 20,
     maxEvalFields: 200,
     maxHiddenTextItems: 200,
