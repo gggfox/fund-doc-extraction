@@ -8,6 +8,7 @@ const EnvSchema = z.object({
   DOCLING_TOKEN: z.string().min(16).optional(),
   CONVEX_URL: z.url().optional(),
   CONVEX_CLOUD_URL: z.url().optional(),
+  CONVEX_SITE_URL: z.url().optional(),
   EVAL_INGEST_TOKEN: z.string().min(16).optional(),
   MALWARE_SCANNER_URL: z.url({ protocol: /^https?$/ }).optional(),
   MALWARE_SCANNER_API_KEY: z.string().min(16).optional(),

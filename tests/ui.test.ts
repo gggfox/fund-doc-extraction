@@ -1,25 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { highlightQuote } from "../src/lib/highlight";
 import { formatValue, parseCorrection, reviewItems } from "../src/lib/reviewQueue";
 
 const field = (value: unknown) => ({ value, status: "found", evidence: { quote: "q", page: 1 }, confidence: 0.9 });
-
-describe("highlightQuote", () => {
-  it("marks the quote and ignores case and whitespace differences", () => {
-    expect(highlightQuote("Name: Acme  Corp\nInc. end", "acme corp inc.")).toEqual([
-      { text: "Name: ", match: false },
-      { text: "Acme  Corp\nInc.", match: true },
-      { text: " end", match: false },
-    ]);
-  });
-  it("escapes regex characters", () => {
-    expect(highlightQuote("cost (a+b) total", "(a+b)").some((s) => s.match)).toBe(true);
-  });
-  it("returns the whole text when nothing matches", () => {
-    expect(highlightQuote("abc", "xyz")).toEqual([{ text: "abc", match: false }]);
-    expect(highlightQuote("abc", null)).toEqual([{ text: "abc", match: false }]);
-  });
-});
 
 describe("reviewItems", () => {
   it("keeps only fields with issues", () => {

@@ -4,27 +4,26 @@ import { computeBeam, type Beam as BeamShape } from "./beamGeometry";
 type Props = {
   rootRef: RefObject<HTMLElement | null>;
   rowRef: RefObject<HTMLElement | null>;
-  markRef: RefObject<HTMLElement | null>;
-  viewRef: RefObject<HTMLElement | null>;
+  mark: HTMLElement | null;
+  view: HTMLElement | null;
   watch: string;
 };
 
-export function Beam({ rootRef, rowRef, markRef, viewRef, watch }: Props) {
+export function Beam({ rootRef, rowRef, mark, view, watch }: Props) {
   const [beam, setBeam] = useState<BeamShape | null>(null);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
-    const view = viewRef.current;
-    if (!root || !view) return;
+    if (!root || !mark || !view) return setBeam(null);
     const measure = () => {
       const row = rowRef.current;
-      const mark = markRef.current;
-      if (!row || !mark) return setBeam(null);
+      if (!row) return setBeam(null);
       setBeam(computeBeam(root.getBoundingClientRect(), row.getBoundingClientRect(), mark.getBoundingClientRect(), view.getBoundingClientRect()));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(root);
+    observer.observe(mark);
     view.addEventListener("scroll", measure, { passive: true });
     window.addEventListener("resize", measure);
     return () => {
@@ -32,7 +31,7 @@ export function Beam({ rootRef, rowRef, markRef, viewRef, watch }: Props) {
       view.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measure);
     };
-  }, [rootRef, rowRef, markRef, viewRef, watch]);
+  }, [rootRef, rowRef, mark, view, watch]);
 
   if (!beam) return null;
   return (

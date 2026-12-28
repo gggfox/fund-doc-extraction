@@ -1,7 +1,7 @@
-import { useMutation, useQuery } from "convex/react";
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useMutation } from "convex/react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { variantIssue, type ReviewItem } from "../../lib/reviewQueue";
-import { parseIssues, type Evidence } from "../../lib/types";
+import { parseIssues } from "../../lib/types";
 import { collectFields } from "../../lib/verify";
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
@@ -10,7 +10,7 @@ import { LabelList } from "../golden/LabelList";
 import { sampleKeyForSha } from "../../lib/golden";
 import { Panel } from "../kit/Panel";
 import { shapeClass } from "../kit/Shape";
-import { PageView } from "../PageView";
+import { DocumentViewer } from "../viewer/DocumentViewer";
 import { Beam } from "./Beam";
 import { FieldList } from "./FieldList";
 import { GoldenBar } from "./GoldenBar";
@@ -21,18 +21,6 @@ const TAB_WIDTH = 300;
 function allItems(job: Doc<"jobs">): ReviewItem[] {
   const issues = parseIssues(job.issues);
   return collectFields(job.fields).map(([path, field]) => ({ path, field, issues: issues.filter((i) => i.path === path) }));
-}
-
-function useScrollToMark(markRef: RefObject<HTMLElement | null>, viewRef: RefObject<HTMLElement | null>, key: string) {
-  useEffect(() => {
-    const mark = markRef.current;
-    const view = viewRef.current;
-    if (!mark || !view) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset["motion"] === "off";
-    const m = mark.getBoundingClientRect();
-    const v = view.getBoundingClientRect();
-    view.scrollTo({ top: view.scrollTop + (m.top - v.top) - v.height / 2 + m.height / 2, behavior: still ? "auto" : "smooth" });
-  }, [markRef, viewRef, key]);
 }
 
 function DecisionActions({ jobId }: { jobId: Id<"jobs"> }) {
@@ -60,22 +48,6 @@ function DecisionActions({ jobId }: { jobId: Id<"jobs"> }) {
   );
 }
 
-type PagePaneProps = {
-  path: string | null;
-  evidence: Evidence | null;
-  pages: Doc<"pages">[] | undefined;
-  viewRef: RefObject<HTMLDivElement | null>;
-  markRef: RefObject<HTMLElement | null>;
-};
-
-function PagePane({ path, evidence, pages, viewRef, markRef }: PagePaneProps) {
-  if (!path) return <p className="paper-empty">{COPY.review.noPage}</p>;
-  if (!evidence) return <p className="paper-empty">{COPY.review.noEvidence}</p>;
-  const pageText = pages?.find((p) => p.page === evidence.page)?.text;
-  if (pageText === undefined) return <p className="paper-empty">{pages === undefined ? COPY.review.pageLoading : COPY.review.pageMissing}</p>;
-  return <PageView page={evidence.page} text={pageText} quote={evidence.quote} scrollRef={viewRef} markRef={markRef} />;
-}
-
 function DocumentChecks({ job }: { job: Doc<"jobs"> }) {
   const issue = variantIssue(parseIssues(job.issues));
   if (!job.formVariant && !issue) return null;
@@ -90,17 +62,22 @@ function DocumentChecks({ job }: { job: Doc<"jobs"> }) {
 export function ReviewWorkspace({ job }: { job: Doc<"jobs"> }) {
   const items = useMemo(() => allItems(job), [job]);
   const first = items.find((i) => i.issues.length > 0) ?? items[0];
-  const [selected, setSelected] = useState<string | null>(first?.path ?? null);
+  const [picked, setPicked] = useState({ path: first?.path ?? null });
+  const selected = picked.path;
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const rootRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLButtonElement>(null);
-  const viewRef = useRef<HTMLDivElement>(null);
-  const markRef = useRef<HTMLElement>(null);
-  const pages = useQuery(api.views.pages, { jobId: job._id });
+  const sourceRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<HTMLElement | null>(null);
+  const [mark, setMark] = useState<HTMLElement | null>(null);
   const current = items.find((i) => i.path === selected);
   const evidence = current?.field.evidence ?? null;
-  const key = `${selected ?? ""}:${evidence?.page ?? 0}:${evidence?.quote ?? ""}`;
-  useScrollToMark(markRef, viewRef, `${key}:${pages === undefined}`);
+  const selection = useMemo(() => (picked.path === null ? null : { path: picked.path, evidence }), [picked, evidence]);
+  const onSelect = useCallback((path: string) => setPicked({ path }), []);
+  const onShow = useCallback(() => {
+    sourceRef.current?.scrollIntoView({ block: "start" });
+    view?.focus({ preventScroll: true });
+  }, [view]);
 
   const onChecked = useCallback((path: string, on: boolean) => {
     setChecked((prev) => {
@@ -117,12 +94,12 @@ export function ReviewWorkspace({ job }: { job: Doc<"jobs"> }) {
       <Panel title={COPY.review.fields} tabWidth={TAB_WIDTH} className="split">
         <div className="split-grid" ref={rootRef}>
           <div className="side">
-            <FieldList jobId={job._id} items={items} selected={selected} checked={checked} rowRef={rowRef} onSelect={setSelected} onChecked={onChecked} />
+            <FieldList jobId={job._id} items={items} selected={selected} checked={checked} rowRef={rowRef} onSelect={onSelect} onShow={onShow} onChecked={onChecked} />
           </div>
-          <div className="paper-col">
-            <PagePane path={selected} evidence={evidence} pages={pages} viewRef={viewRef} markRef={markRef} />
+          <div className="source" ref={sourceRef}>
+            <DocumentViewer jobId={job._id} selection={selection} startPage={job.pageRange?.start} viewRef={setView} markRef={setMark} onBack={() => rowRef.current?.focus()} />
           </div>
-          <Beam rootRef={rootRef} rowRef={rowRef} markRef={markRef} viewRef={viewRef} watch={`${key}:${pages?.length ?? -1}:${checked.size}:${items.length}`} />
+          <Beam rootRef={rootRef} rowRef={rowRef} mark={mark} view={view} watch={`${selected ?? ""}:${checked.size}:${items.length}`} />
         </div>
       </Panel>
       <Panel title={COPY.review.decision} tabWidth={220}>

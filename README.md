@@ -139,10 +139,12 @@ The UI is a TanStack Start app in SPA mode. It uses the Convex React client for 
 | Route | Screen |
 | --- | --- |
 | `/` | Documents: upload a PDF, status, type, created time. |
-| `/documents/$id` | Document detail: fields, evidence quote, page text with the quote highlighted. |
-| `/review` | Review queue: approve a value or save a correction (`review.correct`). |
+| `/documents/$id` | Document detail: fields, evidence quote, and the source PDF. A field goes to its evidence and highlights it. |
+| `/review` | Review queue: approve a value or save a correction (`review.correct`) next to the source PDF. |
 | `/runs` | Immutable runs with `prompt_version` and `schema_version`. |
 | `/settings` | The model and context limit of each step. Read only. |
+
+The document viewer (`src/ui/viewer`) uses pdf.js. It gets the file from the Convex HTTP action `/documents/source` with the user's token. The action checks the tenant and the malware scan state for each request, and no storage URL goes to the browser. `vite.pdfjs.ts` serves the pdf.js worker, fonts and character maps from the app's own origin.
 
 ![Document detail](docs/screenshots/document-detail.jpg)
 

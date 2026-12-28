@@ -23,5 +23,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "tests", "scripts", "e2e", "playwright.config.ts", "vite.config.ts", "vitest.config.ts", "convex/_generated"]
+  "include": ["src", "tests", "scripts", "e2e", "playwright.config.ts", "vite.config.ts", "vite.pdfjs.ts", "vitest.config.ts", "convex/_generated"]
 }
